@@ -872,6 +872,35 @@ Spiel `oesterreich` (`lib/oesterreich-inhalt.ts`, `lib/oesterreich.ts`, `compone
   Danach verschwindet es.
 - **Gezählt**: `geo.oesterreich`; Runden in `spielrunden`. Kein Tablet (`/geraet`), kein Duell.
 
+## Physik-Labor (Physik, 3. Klasse)
+
+niko 2026-11-29 mit Heft und Buch (S. 51) eines Schülers der 3. Klasse Gymnasium: „erstelle ein spiel dafür“, dann
+„es soll nicht wie die bestehende spiele sein eher ein physik spiel damit er es versteht und lernt“. Darum keine
+Kartenfragen, sondern ein Labor mit Simulationen: ausprobieren, vorhersagen, beobachten, dann erst die Frage. Spiel
+`physik` (`lib/physik.ts`, `components/lernen/physik/`, `physik.css`), ohne KI und ohne Bilder (alles SVG).
+
+- **Laborplan**: 9 Stationen, alle offen, je 4–8 Aufträge, Sterne je Station. 1 Im Zug (Bezugssystem, Sicht Bahnsteig
+  oder Zug), 2 Auto fahren (Bildfolge, Tabelle, Weg-Zeit-Diagramm wachsen mit, gerade/steiler/Pause), 3 Wie schnell?
+  (Rennen gegen die Uhr, v = s : t, Tacho, km/h ↔ m/s), 4 Formeldreieck (antippen, abdecken, rechnen), 5 Schlitten
+  schieben (F · t = m · v mit Reglern, Messprotokoll, Beschleunigung je Sekunde), 6 Im Bus (Beharrung beim Bremsen und
+  Anfahren, Puck auf Eis/Teppich), 7 Rollbretter (Wechselwirkung, gleich große Gegenkraft, schwereres Kind rollt
+  langsamer), 8 Kraftpfeile (Wirkungen, Pfeil auf Karopapier zeichnen: Länge, Richtung, Angriffspunkt, Maßstab), 9
+  Kräfte-Spielplatz (Gravitation, Reibung, Feder, Zentripetalkraft, Magnet über Dinge ziehen, zwei Magnete, geriebene
+  Ballons, Buch S. 51 Aufgabe 4.1.3 zuordnen).
+- **Ablauf je Auftrag**: Auftrag oben, Versuch, Vorhersage oder Rechnung (Zahl mit Komma oder Punkt, Einheit darf
+  dabeistehen), Fachwort schreiben (kleine Tippfehler zählen). Nach dem ersten Fehler ein Tipp, nach dem zweiten die
+  Lösung. Danach „Merke“ und „Nächster Auftrag“; am Ende der Lernzettel der Station.
+- **Stoff richtiggestellt** (im Heft falsch): 2500 m in 300 s sind 8,33 m/s = 30 km/h (nicht 29,88, das kommt vom
+  Rechnen mit gerundeten Zahlen); Magnete ziehen nur Eisen, Nickel, Kobalt (Stahl) an, nicht alle Metalle; abstoßen
+  können sich nur Magnete untereinander.
+- **Gezählt**: `physik.bewegung-kraefte`; jeder Auftrag ist eine Karte `ph:<station>:<auftrag>` in `spielrunden`
+  (`ja` = beim ersten Versuch, `fast` = später geschafft). Sterne: alle beim ersten Versuch 3, höchstens einer später 2,
+  sonst 1; es zählen die besten Runden (`phStand`). Verlassen mitten in der Station speichert das Geschaffte.
+- **Wer es sieht** (`physikWahl`): ein geplanter Physik-Test in den nächsten 60 Tagen (6.–8. Schulstufe oder Bewegung
+  und Kräfte im Stoff) bringt das Labor ganz oben in Spiele, mit „Test in n Tagen“; sonst alle der 7. Schulstufe, die
+  6. und 8. mit Physik im Profil oder einer Physik-Einheit in den letzten 60 Tagen, und der Test-Schüler. Nicht bei den
+  Fach-Kacheln, kein Tablet, kein Duell.
+
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 
 niko 2026-11-17: „spiele sind da was fehlt ist stoff“. Vorher hatten die meisten Themen des Lehrplans kein Spiel

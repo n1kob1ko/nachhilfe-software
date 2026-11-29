@@ -1,0 +1,1151 @@
+/*
+ * Physik-Labor (components/lernen/physik/PhysikLabor.tsx): blaue Bühne wie die anderen Lernspiele, darauf weiße
+ * Laborkarten mit den Experimenten. Die Experimente sind einfache, beschriftete Zeichnungen; Farben kommen aus den
+ * Variablen unten, damit hell und dunkel passen. Kraftpfeile immer orange-rot, Geschwindigkeit blau, Reibung violett.
+ */
+
+.ls.ph {
+  --ph-blau: #2f6fe0;
+  --ph-rosa: #e0567f;
+  --ph-gruen: #1f9a5a;
+  --ph-kraft: #e8590c;
+  --ph-reib: #7c3aed;
+  --ph-himmel: #eaf4ff;
+  --ph-wiese: #cfe9c4;
+  --ph-baum: #6cbf6a;
+  --ph-stamm: #8a6142;
+  --ph-strasse: #9aa4b1;
+  --ph-strich: #4b5563;
+  --ph-metall: #6b7280;
+  --ph-hell: #ffffff;
+  --ph-karo: #d5e2f2;
+  --ph-papier: #fbfdff;
+}
+:root[data-theme="dark"] .ls.ph {
+  --ph-blau: #6ea2ff;
+  --ph-rosa: #ff86a8;
+  --ph-gruen: #5fd08f;
+  --ph-kraft: #ff8a4c;
+  --ph-reib: #b794ff;
+  --ph-himmel: #1b2940;
+  --ph-wiese: #24432c;
+  --ph-baum: #3f8a4c;
+  --ph-stamm: #7a5a40;
+  --ph-strasse: #3c4656;
+  --ph-strich: #c3ccd8;
+  --ph-metall: #a7b0bd;
+  --ph-hell: #0f1826;
+  --ph-karo: #2a3a52;
+  --ph-papier: #121c2c;
+}
+
+.ph .ls-mitte {
+  max-width: 780px;
+}
+.ph .ls-mitte > * {
+  flex-shrink: 0;
+}
+
+/* ---------- Laborplan ---------- */
+
+.ph-stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ph-stand-zahl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ls-glas);
+  color: var(--ls-gold);
+  font-weight: 800;
+  font-size: 15px;
+}
+.ph-sprech {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ls-on-2);
+}
+.ph-plan {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 720px) {
+  .ph-plan {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ph-station {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 6px 0 rgba(10, 40, 110, 0.35);
+  transition:
+    transform 160ms var(--ls-ease-out),
+    box-shadow 160ms var(--ls-ease-out);
+}
+.ph-station:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 rgba(10, 40, 110, 0.35);
+}
+.ph-station[data-jetzt] {
+  outline: 3px solid var(--ls-gold);
+  outline-offset: 2px;
+}
+.ph-station small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ph-station b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.ph-station-kurz {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+.ph-station-bild {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--f);
+  color: #fff;
+}
+.ph-station-stand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--ink-3);
+}
+.ph-station-sterne {
+  display: flex;
+  gap: 1px;
+}
+.ph-station-sterne svg[data-an] {
+  color: #f2a600;
+}
+.ph-zettel-knopf {
+  gap: 8px;
+  height: 52px;
+  margin-top: 18px;
+  padding: 0 22px;
+  align-self: flex-start;
+}
+
+/* ---------- Lernzettel, Ende ---------- */
+
+.ph-zettel {
+  margin-top: 14px;
+  padding: 16px 18px;
+}
+.ph-zettel h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+.ph-zettel h2 small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.ph-zettel ul {
+  margin-top: 8px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.ph-zettel li + li {
+  margin-top: 5px;
+}
+.ph-ende-sterne {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.ph-ende-sterne svg[data-an] {
+  color: var(--ls-gold);
+}
+
+/* ---------- Kopf: Punkte für die Aufträge ---------- */
+
+.ph-punkte {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+.ph-punkte i {
+  width: 22px;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: background 220ms ease;
+}
+.ph-punkte i[data-jetzt] {
+  background: rgba(255, 255, 255, 0.6);
+}
+.ph-punkte i[data-fertig] {
+  background: var(--ls-gold);
+}
+
+/* ---------- In der Station ---------- */
+
+.ph-in {
+  gap: 12px;
+}
+.ph-auftrag {
+  margin-top: 6px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  animation: ls-hoch 300ms var(--ls-ease-out) both;
+}
+.ph-auftrag-nr {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ls-gold);
+}
+.ph-auftrag p {
+  margin-top: 2px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.ph-labor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 36px -14px rgba(8, 30, 90, 0.5);
+}
+.ph-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ph-zeichnen {
+  touch-action: none;
+  cursor: crosshair;
+}
+.ph-klein {
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+.ph-frage {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ph-merke {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #fff7d6;
+  color: #3d2c00;
+  font-size: 16px;
+  line-height: 1.45;
+  animation: ls-hoch 320ms var(--ls-ease-out) both;
+}
+:root[data-theme="dark"] .ph-merke {
+  background: #3a2f0c;
+  color: #ffeab0;
+}
+.ph-merke .ls-knopf {
+  height: 52px;
+}
+
+/* Umschalter (Sicht, Boden, Masse) */
+.ph-umschalter {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--panel);
+  align-self: flex-start;
+  max-width: 100%;
+}
+.ph-umschalter button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.ph-umschalter button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+.ph-umschalter button:disabled {
+  opacity: 0.5;
+}
+
+/* Knöpfe und Regler */
+.ph-steuer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ph-steuer-drei > * {
+  flex: 1 1 180px;
+}
+.ph-knopf {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 60%, #000);
+  transition:
+    transform 140ms var(--ls-ease-out),
+    box-shadow 140ms var(--ls-ease-out),
+    opacity 140ms ease;
+}
+.ph-knopf:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 60%, #000);
+}
+.ph-knopf:disabled {
+  opacity: 0.45;
+}
+.ph-knopf[data-zweit] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--line-strong);
+}
+.ph-knopf-klein {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.ph-regler {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ph-regler-kopf {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ph-regler-kopf b {
+  color: var(--ink);
+  font-size: 16px;
+}
+.ph-regler input {
+  width: 100%;
+  height: 44px;
+  accent-color: var(--accent);
+}
+.ph-regler[data-gesperrt] {
+  opacity: 0.6;
+}
+.ph-ziel-text {
+  font-size: 15px;
+  padding-bottom: 12px;
+}
+
+/* Hinweise */
+.ph-hinweis {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.ph-hinweis svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ph-hinweis[data-art="gut"] {
+  background: var(--green-wash);
+  color: var(--green);
+}
+.ph-hinweis[data-art="falsch"] {
+  background: var(--amber-wash);
+  color: var(--amber);
+}
+:root[data-theme="dark"] .ph-hinweis[data-art="gut"],
+:root[data-theme="dark"] .ph-hinweis[data-art="falsch"] {
+  color: var(--ink);
+}
+
+/* Antwortkacheln */
+.ph-wahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ph-wahl-klein {
+  grid-template-columns: 1fr;
+}
+.ph-kachel {
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15.5px;
+  line-height: 1.25;
+  transition:
+    transform 140ms var(--ls-ease-out),
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.ph-kachel small {
+  display: block;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.ph-kachel:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ph-kachel[data-gewaehlt] {
+  border-color: var(--accent);
+}
+.ph-kachel[data-richtig] {
+  border-color: var(--green);
+  background: var(--green-wash);
+  color: var(--green);
+}
+.ph-kachel[data-falsch] {
+  border-color: var(--red);
+  background: var(--red-wash);
+  color: var(--red);
+  animation: ph-wackeln 300ms ease;
+}
+.ph-kachel:disabled:not([data-richtig]):not([data-falsch]):not([data-gewaehlt]) {
+  opacity: 0.55;
+}
+@keyframes ph-wackeln {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-kachel[data-falsch] {
+    animation: none;
+  }
+}
+
+/* Selbst schreiben */
+.ph-schreib {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ph-schreib-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ph-feld {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+.ph-feld:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ph-feld[data-gut] {
+  border-color: var(--green);
+  background: var(--green-wash);
+}
+.ph-einheit {
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ph-loesung {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+  font-size: 15px;
+}
+.ph-loesung .ph-knopf {
+  align-self: flex-start;
+}
+
+/* Tabellen, Diagramm */
+.ph-zwei {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ph-diagramm {
+  flex: 2 1 260px;
+  max-width: 420px;
+  height: auto;
+  border-radius: 12px;
+  background: var(--ph-papier);
+}
+.ph-tabelle {
+  flex: 1 1 140px;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.ph-tabelle caption {
+  text-align: left;
+  font-weight: 800;
+  padding-bottom: 4px;
+}
+.ph-tabelle th,
+.ph-tabelle td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.ph-tabelle th:first-child,
+.ph-tabelle td:first-child {
+  text-align: left;
+}
+.ph-tabelle th {
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+/* Formeln */
+.ph-formel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.ph-formel-klein {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.ph-bruch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.ph-bruch > span:first-child {
+  border-bottom: 2px solid currentColor;
+  padding: 0 4px;
+}
+.ph-karte-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+}
+.ph-umrechner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 18px;
+}
+.ph-umrechner-pfeile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 16px;
+}
+.ph-umrechner small {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.ph-tacho {
+  display: block;
+  width: min(280px, 100%);
+  margin: 0 auto;
+}
+
+/* Formeldreieck */
+.ph-dreieck-rahmen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.ph-dreieck {
+  width: min(260px, 100%);
+  height: auto;
+}
+.ph-dreieck-feld {
+  cursor: pointer;
+}
+.ph-dreieck-feld:focus-visible {
+  outline: none;
+}
+.ph-dreieck-feld:focus-visible .ph-dreieck-treffer {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.ph-dreieck-formel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+.ph-dreieck-formel b {
+  font-size: 30px;
+}
+.ph-formeln {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.ph-formeln li[data-da] {
+  color: var(--green);
+}
+
+/* Szenen (Wirkungen von Kräften) */
+.ph-szenen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.ph-szene {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+}
+.ph-szene[data-richtig] {
+  border-color: var(--green);
+}
+.ph-szene-bild {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ph-buchbild {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.ph-buchbild small {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-3);
+  font-weight: 700;
+}
+.ph-buchbild b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+.ph-buchbild-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ---------- Zeichnungen (SVG) ---------- */
+
+.ph-himmel {
+  fill: var(--ph-himmel);
+}
+.ph-halle {
+  fill: color-mix(in srgb, var(--ph-himmel) 70%, #9fb4cc);
+}
+.ph-wiese {
+  fill: var(--ph-wiese);
+}
+.ph-berg {
+  fill: color-mix(in srgb, var(--ph-himmel) 55%, #7d8ea8);
+}
+.ph-baum {
+  fill: var(--ph-baum);
+}
+.ph-stamm {
+  fill: var(--ph-stamm);
+}
+.ph-bahnsteig {
+  fill: #b8c0cc;
+}
+.ph-schiene {
+  fill: #6b7280;
+}
+.ph-wagen {
+  fill: #e2483d;
+}
+.ph-fenster {
+  fill: #cde7ff;
+  stroke: #33475f;
+  stroke-width: 2;
+}
+.ph-rad {
+  fill: #2b3442;
+}
+.ph-kopf {
+  fill: #f2c9a5;
+}
+.ph-label {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ph-label-du {
+  fill: var(--ph-blau);
+  font-size: 17px;
+}
+.ph-label-f {
+  fill: var(--ph-kraft);
+}
+.ph-mini {
+  fill: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ph-ja {
+  fill: var(--green);
+  font-weight: 800;
+}
+.ph-nein {
+  fill: var(--red);
+  font-weight: 800;
+}
+.ph-spur {
+  fill: var(--ph-blau);
+}
+/* Am Handy wird die Szene klein: Beschriftungen größer, damit man sie lesen kann */
+@media (max-width: 560px) {
+  .ph-svg .ph-label {
+    font-size: 21px;
+  }
+  .ph-svg .ph-label-du {
+    font-size: 23px;
+  }
+  .ph-svg .ph-mini {
+    font-size: 17px;
+  }
+}
+.ph-strasse {
+  fill: var(--ph-strasse);
+}
+.ph-strassenstrich {
+  fill: #fff;
+  opacity: 0.85;
+}
+.ph-strich {
+  stroke: var(--ph-strich);
+  stroke-width: 2;
+}
+.ph-auto {
+  fill: #ef6c3a;
+}
+.ph-vpfeil {
+  stroke: var(--ph-blau);
+  stroke-width: 4;
+}
+.ph-vpfeil-spitze {
+  fill: var(--ph-blau);
+}
+.ph-fpfeil {
+  stroke: var(--ph-kraft);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ph-fpfeil-spitze {
+  fill: var(--ph-kraft);
+}
+.ph-rpfeil {
+  stroke: var(--ph-reib);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ph-rpfeil-spitze {
+  fill: var(--ph-reib);
+}
+.ph-gitter {
+  stroke: var(--ph-karo);
+  stroke-width: 1;
+}
+.ph-achse {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.ph-linie {
+  fill: none;
+  stroke: var(--ph-kraft);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.ph-linie-alt {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+}
+.ph-start {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.ph-ziel {
+  fill: var(--ink);
+}
+.ph-uhr {
+  fill: #172033;
+}
+.ph-uhr-text {
+  fill: #7cf5b0;
+  font-size: 18px;
+  font-weight: 800;
+  font-family: ui-monospace, monospace;
+}
+.ph-band {
+  fill: var(--ph-blau);
+}
+.ph-tacho-bogen {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.ph-tacho-strich {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+}
+.ph-tacho-nadel {
+  stroke: var(--ph-kraft);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.ph-tacho-mitte {
+  fill: var(--ink);
+}
+.ph-tacho-wert {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+.ph-dreieck-flaeche {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.ph-dreieck-linie {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.ph-dreieck-treffer {
+  fill: transparent;
+}
+.ph-dreieck-buchstabe {
+  fill: var(--ink);
+  font-size: 44px;
+  font-weight: 800;
+  font-style: italic;
+  pointer-events: none;
+}
+.ph-dreieck-hand {
+  fill: #f2c9a5;
+  stroke: #c79a74;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.ph-eis {
+  fill: #dff3fb;
+}
+:root[data-theme="dark"] .ph .ph-eis {
+  fill: #19394a;
+}
+.ph-eis-strich {
+  stroke: #9fd3ea;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.ph-holz {
+  fill: #d8b48a;
+}
+:root[data-theme="dark"] .ph .ph-holz {
+  fill: #5b4430;
+}
+.ph-teppich {
+  fill: #c0617a;
+}
+:root[data-theme="dark"] .ph .ph-teppich {
+  fill: #6b2f40;
+}
+.ph-schlitten {
+  fill: #b5651d;
+}
+.ph-kufe {
+  fill: none;
+  stroke: #6b7280;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.ph-kiste {
+  fill: #c98b4c;
+  stroke: #8a5a2b;
+  stroke-width: 2;
+}
+.ph-arm {
+  stroke: #f2c9a5;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.ph-bus {
+  fill: #f2b416;
+}
+.ph-bus-innen {
+  fill: #fff6d9;
+}
+:root[data-theme="dark"] .ph .ph-bus-innen {
+  fill: #3a3320;
+}
+.ph-ball {
+  fill: #e2483d;
+}
+.ph-puck,
+.ph-puck-oben {
+  fill: #1f2937;
+}
+.ph-puck-oben {
+  fill: #374151;
+}
+:root[data-theme="dark"] .ph .ph-puck {
+  fill: #9ca3af;
+}
+:root[data-theme="dark"] .ph .ph-puck-oben {
+  fill: #d1d5db;
+}
+.ph-boden {
+  fill: color-mix(in srgb, var(--ph-strasse) 60%, var(--ph-himmel));
+}
+.ph-brett {
+  fill: #8a5a2b;
+}
+.ph-seil {
+  fill: none;
+  stroke: #a16207;
+  stroke-width: 3;
+}
+.ph-karopapier {
+  fill: var(--ph-papier);
+}
+.ph-karo {
+  stroke: var(--ph-karo);
+  stroke-width: 1;
+}
+.ph-angriff {
+  fill: #e11d48;
+}
+.ph-wirkungslinie {
+  stroke: var(--ink-3);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+}
+.ph-apfel {
+  fill: #e2483d;
+}
+.ph-stiel {
+  fill: none;
+  stroke: #6b4f2a;
+  stroke-width: 3;
+}
+.ph-schuh {
+  fill: #2b3442;
+}
+.ph-rad-ring {
+  fill: none;
+  stroke: #2b3442;
+  stroke-width: 4;
+}
+:root[data-theme="dark"] .ph .ph-rad-ring {
+  stroke: #cbd5e1;
+}
+.ph-rahmen {
+  fill: none;
+  stroke: var(--ph-blau);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.ph-weg {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.ph-wand {
+  fill: #9ca3af;
+}
+.ph-feder {
+  fill: none;
+  stroke: var(--ph-metall);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.ph-gewicht {
+  fill: #4b5563;
+}
+.ph-kreisbahn {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+}
+.ph-hand {
+  fill: #f2c9a5;
+}
+.ph-magnet {
+  fill: #d03a2f;
+}
+.ph-pol-n {
+  fill: #d03a2f;
+}
+.ph-pol-s {
+  fill: #1f9a5a;
+}
+.ph-pol-text {
+  fill: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.ph-metall {
+  fill: #6b7280;
+}
+.ph-draht {
+  fill: none;
+  stroke: #6b7280;
+  stroke-width: 3;
+}
+.ph-alu {
+  fill: #cbd5e1;
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+.ph-kupfer {
+  fill: none;
+  stroke: #c2662d;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ph-gold {
+  fill: none;
+  stroke: #d4a017;
+  stroke-width: 5;
+}
+.ph-nickel {
+  fill: #a8b0ba;
+  stroke: #6b7280;
+  stroke-width: 2;
+}
+.ph-gummi {
+  fill: #f0a3b5;
+}
+.ph-haar {
+  fill: none;
+  stroke: #5b3a1e;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: d 500ms ease;
+}
+.ph-ballon {
+  fill: #5b8def;
+}
+.ph-ladung {
+  fill: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.ph-plus {
+  fill: #e11d48;
+}
+.ph-faden {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
