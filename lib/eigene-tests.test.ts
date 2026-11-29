@@ -201,3 +201,20 @@ test("Chemie-Probetest 5. Klasse: wie auf dem Blatt, 79 Punkte, halbe Punkte, No
   assert.equal(noteNachPunkten(39.5, CH.notenschluessel!), "Nicht genügend (5)");
   assert.equal(noteFuer(Math.round((59 / 79) * 100)), "Befriedigend (3)"); // darum der eigene Schlüssel
 });
+
+test("GWB-Test Europa: nur Fragen zum Ankreuzen, 6 Teile, 34 Fragen, 56 Punkte", () => {
+  const gwb = eigenerTest("gwb-europa-4");
+  assert.ok(gwb);
+  const fragen = gwb.teile.flatMap((t) => t.fragen);
+  assert.equal(fragen.length, 34);
+  assert.equal(gesamtPunkte(gwb), 56);
+  assert.ok(fragen.every((f) => f.art !== "offen" && f.art !== "luecken"), "alles zum Ankreuzen");
+  // Gibraltar, nicht Bosporus; alle sechs EU-Gründer
+  const a2 = fragen.find((f) => f.id === "A2");
+  assert.ok(a2?.art === "mc" && a2.optionen[a2.richtig] === "Straße von Gibraltar");
+  const c1 = fragen.find((f) => f.id === "C1");
+  assert.ok(c1?.art === "mehrfach");
+  assert.deepEqual(c1.richtige.map((i) => c1.optionen[i]).sort(), ["Belgien", "Deutschland", "Frankreich", "Italien", "Luxemburg", "Niederlande"]);
+  // keine Lösung in der Ansicht für den Schüler
+  assert.ok(!JSON.stringify(testAnsicht(gwb)).includes('"richtig'));
+});

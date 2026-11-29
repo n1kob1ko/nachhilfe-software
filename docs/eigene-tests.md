@@ -9,7 +9,7 @@ geprüft am Server, das Ergebnis bei der Lehrkraft statt in Discord.
 |---|---|
 | Fragen, Ansicht ohne Lösungen, Bewertung, Note (ohne Datenbank, auch im Browser) | `lib/eigene-tests.ts` |
 | Liste der Tests (nur Server: die Dateien enthalten die Lösungen) | `lib/eigene-tests-liste.ts` |
-| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF) |
+| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg` |
 | Freigabe, Abgaben, Punkte der offenen Fragen | `lib/eigene-tests-speicher.ts`, Tabellen `eigene_test_freigaben`, `eigene_test_abgaben` |
 | Aktionen | `app/eigene-test-actions.ts` |
 | Schüler-App: Test | `app/lernen/[token]/test/[key]/page.tsx`, `components/lernen/EigenerTest.tsx` |
@@ -52,6 +52,20 @@ prüft die App als Lücken (Komma oder Punkt, mit oder ohne Einheit, „6“ ist
   Lücken verteilt (12: sechs Aussagen zu je 0,5 P.). Halbe Punkte zeigt `punkteZahl` mit Komma.
 - `notenschluessel`: ab 70 / 59 / 50 / 40 Punkten wie auf dem Blatt; ohne ihn gelten die Prozent oben.
 - 20 ist zweigeteilt: die Reihenfolge als Auswahl aus vier Reihenfolgen (2 P.), die Frage dazu offen (2 P.).
+
+## GWB-Test Europa zum Üben (aus einem Foto)
+
+niko, 2026-11-29: „Das ist der Geo Test. Mach daraus die Fragen online fürs lernen“ und „Also mach so multiple Choice“.
+Vorlage war Leonies benoteter GWB-Test (4B, 23.11.2026, 9 Aufgaben, 22 Punkte). Jede Aufgabe ist hier eine oder mehrere
+Fragen zum Ankreuzen (Richtig/Falsch, Multiple Choice, Mehrfachwahl, beim Klimadiagramm eine Auswahl je Buchstabe), keine
+offene Frage: 34 Fragen, 56 Punkte, etwa 20 Minuten, „Nochmal machen“ zum Üben.
+
+- Die falschen Aussagen vom Blatt stehen als „falsch“ in A1, die richtige Antwort jeweils als eigene Frage (Gibraltar statt
+  Bosporus, Atlantik statt Pazifik, Westwind- statt Ostwindzone).
+- EU-Gründer: alle sechs (Belgien, Deutschland, Frankreich, Italien, Luxemburg, Niederlande), nicht nur vier wie am Blatt.
+- Das Klimadiagramm (Berlin, gerundete Mittelwerte, Ø 9,8 °C, 537 mm) zeichnet `scripts/gwb-klimadiagramm.mjs`
+  (`node scripts/gwb-klimadiagramm.mjs public/spiele/tests/gwb-europa-4/klimadiagramm.svg`). Statt der Nummern 1–4 vom
+  Blatt hat es die Buchstaben A–F.
 
 ## Einen weiteren Test übernehmen
 
