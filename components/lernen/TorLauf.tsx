@@ -22,6 +22,7 @@ import {
   reiheBei,
   reihenAbstand,
   SICHT,
+  RUTSCH_DAUER,
   SPRUNG_DAUER,
   sprungHoehe,
   streckeNach,
@@ -116,6 +117,8 @@ type Welt = {
   kameraV: number;
   ziel: number;
   sprung: number | null;
+  /** seit wann er sich duckt und rutscht (s), null: er läuft aufrecht */
+  rutsch: number | null;
   /** seit der Landung (für das Zusammendrücken) */
   landung: number;
   dinge: Ding[];
@@ -161,6 +164,7 @@ export function TorLauf({
   onHerzen,
   heute = 0,
   onTorRichtig,
+  wiederholung = false,
 }: {
   /** die nächste Frage (null, solange die nächsten Karten geholt werden) */
   karte: SpielKarte | null;
@@ -181,6 +185,8 @@ export function TorLauf({
   heute?: number;
   /** nach jedem richtigen Tor (das Spiel zählt das Tagesziel weiter) */
   onTorRichtig?: () => void;
+  /** diese Frage war im Lauf schon einmal falsch und kommt wieder: sie steht auf einem Goldtor (zweite Chance) */
+  wiederholung?: boolean;
 }) {
   const leinwand = useRef<HTMLCanvasElement | null>(null);
   const flaeche = useRef<HTMLDivElement | null>(null);
@@ -197,6 +203,7 @@ export function TorLauf({
     kameraV: 0,
     ziel: 1,
     sprung: null,
+    rutsch: null,
     landung: 1,
     dinge: [],
     weg: [],
@@ -223,7 +230,7 @@ export function TorLauf({
     bilder.current = ladeBilder();
   }, []);
 
-  const [frage, setFrage] = useState<{ id: string; karte: SpielKarte; optionen: string[]; stand: { i: number; ok: boolean } | null; gold: boolean } | null>(null);
+  const [frage, setFrage] = useState<{ id: string; karte: SpielKarte; optionen: string[]; stand: { i: number; ok: boolean } | null; gold: boolean; nochmal: boolean } | null>(null);
   const [herzen, setHerzen] = useState(() => startHerzen(anfang?.herzen, TOR_HERZEN));
   const [serie, setSerie] = useState(0);
   const [ziel, setZiel] = useState(1);
@@ -239,7 +246,9 @@ export function TorLauf({
   useEffect(() => onHerzen?.(herzen), [herzen, onHerzen]);
   const serieRef = useRef(0);
   const toreRef = useRef(0);
-  const offen = useRef<{ frageId: string; karte: SpielKarte; optionen: string[] } | null>(null);
+  const offen = useRef<{ frageId: string; karte: SpielKarte; optionen: string[]; gold: boolean } | null>(null);
+  /** der Tipp zum Ducken kam schon (einmal je Lauf, beim ersten Balken) */
+  const balkenTipp = useRef(false);
   const warte = useRef(false);
   const rekordGeknackt = useRef(false);
   const uebersprungen = useRef(0);
@@ -265,7 +274,7 @@ export function TorLauf({
     const w = welt.current;
     const o = offen.current;
     if (!o) return;
-    w.tor = { s: torStelle(w.spieler, w.front, streckeNach(toreRef.current)), frageId: o.frageId, optionen: o.optionen, durch: false, gold: istGoldtor(toreRef.current) };
+    w.tor = { s: torStelle(w.spieler, w.front, streckeNach(toreRef.current)), frageId: o.frageId, optionen: o.optionen, durch: false, gold: o.gold };
   }, []);
 
   useEffect(() => {
@@ -278,10 +287,11 @@ export function TorLauf({
       return;
     }
     uebersprungen.current = 0;
-    offen.current = { frageId, karte, optionen };
-    setFrage({ id: frageId, karte, optionen, stand: null, gold: istGoldtor(toreRef.current) });
+    const gold = istGoldtor(toreRef.current, wiederholung);
+    offen.current = { frageId, karte, optionen, gold };
+    setFrage({ id: frageId, karte, optionen, stand: null, gold, nochmal: wiederholung });
     planeTor();
-  }, [karte, frageId, planeTor]);
+  }, [karte, frageId, planeTor, wiederholung]);
 
   // ---------- Bildschirm-Koordinaten (für Funken und Ansagen) ----------
 
@@ -512,6 +522,10 @@ export function TorLauf({
             w.landung = 0;
           }
         }
+        if (w.rutsch !== null) {
+          w.rutsch += dt;
+          if (w.rutsch >= RUTSCH_DAUER) w.rutsch = null;
+        }
         w.landung += dt;
         w.unverwundbar = Math.max(0, w.unverwundbar - dt);
         w.stolpern = Math.max(0, w.stolpern - dt);
@@ -522,7 +536,7 @@ export function TorLauf({
         // treffen und einsammeln
         for (const d of w.dinge) {
           if (d.s > w.spieler + 1) break;
-          if (!trifft(d, w.spieler, w.spur, hoehe, w.magnet > 0)) continue;
+          if (!trifft(d, w.spieler, w.spur, hoehe, w.magnet > 0, w.rutsch !== null)) continue;
           if (istPower(d.art)) {
             d.s = -1e9;
             if (d.art === "magnet") w.magnet = MAGNET_DAUER;
@@ -552,6 +566,11 @@ export function TorLauf({
             const a = aufSchirm(w.spur, 0, 1.4);
             if (weh && w.aus === null) sage("Autsch!", "aua", inProzent(a.x, a.y));
           }
+        }
+        // der erste Balken im Lauf: einmal sagen, wie man duckt
+        if (!balkenTipp.current && w.dinge.some((d) => d.art === "balken" && d.s - w.spieler < tempo(w.spieler) * 2.2 && d.s > w.spieler)) {
+          balkenTipp.current = true;
+          sage("Balken! Wisch runter zum Ducken", "lob");
         }
         // knapp vorbei: eine Kiste zieht gerade am Läufer vorbei, während er noch die Spur wechselt
         for (const d of w.dinge) {
@@ -636,8 +655,21 @@ export function TorLauf({
   const springe = useCallback(() => {
     const w = welt.current;
     if (w.aus !== null || !w.laeuft || w.sprung !== null) return;
+    // aus dem Rutschen heraus springen geht (eine Hürde gleich hinter einem Balken)
+    w.rutsch = null;
     w.sprung = 0;
     klang.sprung();
+  }, []);
+  const ducke = useCallback(() => {
+    const w = welt.current;
+    if (w.aus !== null || !w.laeuft) return;
+    // im Sprung: schnell landen und gleich rutschen
+    if (w.sprung !== null) {
+      w.sprung = null;
+      w.landung = 0;
+    }
+    w.rutsch = 0;
+    klang.rutsch();
   }, []);
 
   useEffect(() => {
@@ -645,13 +677,14 @@ export function TorLauf({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const w = welt.current;
       // gedrückt halten wechselt nicht Spur um Spur
-      if (e.repeat && /^(Arrow(Left|Right|Up)|[aAdDwW ])$/.test(e.key)) {
+      if (e.repeat && /^(Arrow(Left|Right|Up|Down)|[aAdDwWsS ])$/.test(e.key)) {
         e.preventDefault();
         return;
       }
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") geheZu(w.ziel - 1);
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") geheZu(w.ziel + 1);
       else if (e.key === "ArrowUp" || e.key === " " || e.key === "w" || e.key === "W") springe();
+      else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") ducke();
       else if (/^[1-3]$/.test(e.key)) {
         const o = offen.current?.optionen;
         const n = Number(e.key) - 1;
@@ -662,7 +695,7 @@ export function TorLauf({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [geheZu, springe]);
+  }, [geheZu, springe, ducke]);
 
   /** ein Finger auf der Strecke; `fertig`: dieser Wisch hat schon gelenkt (je Wisch nur einmal) */
   const geste = useRef<{ id: number; x: number; y: number; t: number; weit: number; fertig: boolean } | null>(null);
@@ -686,6 +719,7 @@ export function TorLauf({
     if (!r) return;
     z.fertig = true;
     if (r === "hoch") springe();
+    else if (r === "runter") ducke();
     else geheZu(welt.current.ziel + (r === "rechts" ? 1 : -1));
   };
   const hoch = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -713,7 +747,7 @@ export function TorLauf({
           ? { text: gesetzt(frage.karte, frage.karte.regel), art: "regel" }
           : { text: `Richtig ist: ${frage.karte.richtig}`, art: "regel" }
       : frage.gold
-        ? { text: frage.karte.auftrag ? `Goldtor, doppelte Punkte · ${frage.karte.auftrag}` : "Goldtor: doppelte Punkte!", art: "gold" }
+        ? { text: `${frage.nochmal ? "Zweite Chance! Goldtor" : "Goldtor"}, doppelte Punkte${frage.karte.auftrag ? ` · ${frage.karte.auftrag}` : ""}`, art: "gold" }
         : frage.karte.auftrag
           ? { text: frage.karte.auftrag, art: "auftrag" }
           : null;
@@ -769,7 +803,7 @@ export function TorLauf({
             if (el) (el as HTMLCanvasElement & { torlauf?: () => unknown }).torlauf = () => ({ ...welt.current, dinge: welt.current.dinge.slice(0, 20) });
           }}
           className="tl-leinwand"
-          aria-label="Laufstrecke: wisch nach links oder rechts, um die Spur zu wechseln, nach oben, um zu springen"
+          aria-label="Laufstrecke: wisch nach links oder rechts, um die Spur zu wechseln, nach oben, um zu springen, nach unten, um dich zu ducken"
           role="img"
         />
         {/* nur drei Anzeigen in einer Zeile: Herzen, Punkte, Fieber */}
@@ -812,7 +846,7 @@ export function TorLauf({
           <p className="tl-tipp">
             Lauf durch das richtige Tor.
             <br />
-            Wisch nach links oder rechts, nach oben springt.
+            Wisch links, rechts, hoch zum Springen, runter zum Ducken.
             {heute < TAGESZIEL && (
               <span className="tl-tipp-ziel">
                 Tagesziel: {heute} von {TAGESZIEL} Toren
@@ -1194,6 +1228,52 @@ export function TorLauf({
         g.moveTo(b / 2 - s * 0.05, -h + s * 0.05);
         g.lineTo(-b / 2 + s * 0.05, -s * 0.05);
         g.stroke();
+      } else if (art === "balken") {
+        // Balken auf Kopfhöhe: zwei hohe Pfosten, ein dicker Balken in Gelb und Schwarz mit Pfeilen nach unten
+        // (darunter passt nur der geduckte Läufer)
+        const b = s * 0.9;
+        const unten = s * 0.4;
+        const bh = s * 0.2;
+        const oben = unten + bh;
+        g.fillStyle = "rgba(0,0,0,0.16)";
+        g.beginPath();
+        g.ellipse(0, 0, b * 0.55, s * 0.06, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#5d6478";
+        g.fillRect(-b / 2, -oben - s * 0.05, s * 0.07, oben + s * 0.05);
+        g.fillRect(b / 2 - s * 0.07, -oben - s * 0.05, s * 0.07, oben + s * 0.05);
+        g.save();
+        rund(g, -b / 2, -oben, b, bh, bh * 0.25);
+        g.clip();
+        g.fillStyle = "#ffc928";
+        g.fillRect(-b / 2, -oben, b, bh);
+        g.fillStyle = "#2b2f3f";
+        for (let x = -b / 2 - bh; x < b / 2; x += bh * 1.1) {
+          g.beginPath();
+          g.moveTo(x, -unten);
+          g.lineTo(x + bh * 0.5, -unten);
+          g.lineTo(x + bh, -oben);
+          g.lineTo(x + bh * 0.5, -oben);
+          g.closePath();
+          g.fill();
+        }
+        g.restore();
+        g.strokeStyle = "#8a6a10";
+        g.lineWidth = Math.max(1, s * 0.02);
+        rund(g, -b / 2, -oben, b, bh, bh * 0.25);
+        g.stroke();
+        // ein Pfeil nach unten in der Mitte: ducken
+        const pr = bh * 0.32;
+        g.fillStyle = "#ffffff";
+        g.strokeStyle = "#2b2f3f";
+        g.lineWidth = Math.max(1, s * 0.015);
+        g.beginPath();
+        g.moveTo(-pr, -oben + bh * 0.22);
+        g.lineTo(pr, -oben + bh * 0.22);
+        g.lineTo(0, -unten - bh * 0.18);
+        g.closePath();
+        g.fill();
+        g.stroke();
       } else {
         // Hürde: zwei Pfosten, ein gestreifter Balken
         const b = s * 0.86;
@@ -1353,9 +1433,12 @@ function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: numb
     g.translate(0, Math.min(r * 0.4, w.aus * r));
   } else g.rotate(Math.max(-0.26, Math.min(0.26, w.spurV * 0.045)));
   g.scale(1 / quetsch, quetsch);
+  // ducken: flach und breit, nach vorn geneigt (rein und raus kurz weich)
+  const duck = w.rutsch !== null && w.aus === null ? Math.max(0, Math.min(1, w.rutsch / 0.08, (RUTSCH_DAUER - w.rutsch) / 0.1)) : 0;
+  if (duck > 0) g.scale(1 + 0.14 * duck, 1 - 0.38 * duck);
   if (w.unverwundbar > 0 && Math.floor(w.unverwundbar * 10) % 2 === 0) g.globalAlpha = 0.45;
   // die gemalte Figur (Higgsfield), wenn sie geladen ist: die Pose passt zu dem, was gerade passiert
-  const pose: Pose = w.aus !== null ? "traurig" : w.stolpern > 0.45 ? "stolpern" : w.sprung !== null ? "sprung" : w.jubel > 0 ? "jubel" : Math.sin(phase) > 0 ? "lauf-a" : "lauf-b";
+  const pose: Pose = w.aus !== null ? "traurig" : w.stolpern > 0.45 ? "stolpern" : w.sprung !== null ? "sprung" : duck > 0 ? "sprung" : w.jubel > 0 ? "jubel" : Math.sin(phase) > 0 ? "lauf-a" : "lauf-b";
   const bildPose = figur?.[pose];
   if (bildPose && bildPose.complete && bildPose.naturalWidth > 0) {
     if (w.aus !== null) g.rotate(-Math.min(1.3, w.aus * 3) * 0.85);
