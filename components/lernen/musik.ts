@@ -11,6 +11,8 @@
 import { aufTon, tonAn } from "./klang";
 
 export const STUECKE = ["/spiele/blockwerk/musik-a.mp3", "/spiele/blockwerk/musik-b.mp3"];
+/** Torlauf (niko 2026-11-29, Higgsfield): ein flottes Laufstück, eine Minute, läuft in Schleife. */
+export const TORLAUF_MUSIK = ["/spiele/torlauf/musik.mp3"];
 const LAUT = 0.32;
 const SCHLUESSEL = "ls-musik";
 
@@ -49,7 +51,7 @@ export function aufMusik(h: (an: boolean) => void) {
 /**
  * Lässt die Musik laufen, solange das Spiel offen ist. Gibt eine Funktion zum Aufhören zurück (für useEffect).
  */
-export function spieleMusik(): () => void {
+export function spieleMusik(stuecke: string[] = STUECKE): () => void {
   if (typeof window === "undefined" || typeof Audio === "undefined") return () => {};
   let nr = 0;
   let el: HTMLAudioElement | null = null;
@@ -59,7 +61,7 @@ export function spieleMusik(): () => void {
 
   const stueck = () => {
     if (!el) {
-      el = new Audio(STUECKE[nr % STUECKE.length]);
+      el = new Audio(stuecke[nr % stuecke.length]);
       el.volume = LAUT;
       el.preload = "auto";
       // nach einer Minute kommt das andere Stück

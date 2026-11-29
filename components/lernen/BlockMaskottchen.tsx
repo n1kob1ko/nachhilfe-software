@@ -21,8 +21,9 @@ export function BlockMaskottchen(props: Parameters<typeof stimmung>[0]) {
   );
 }
 
-/** Die Spielmusik von Blockwerk (musik.ts), solange das Spiel offen ist. */
-export function BlockMusik() {
-  useEffect(() => spieleMusik(), []);
+/** Die Spielmusik von Blockwerk (musik.ts), solange das Spiel offen ist; `stuecke`: andere Musik (Torlauf). */
+export function BlockMusik({ stuecke }: { stuecke?: string[] }) {
+  const liste = stuecke?.join("|");
+  useEffect(() => spieleMusik(liste ? liste.split("|") : undefined), [liste]);
   return null;
 }

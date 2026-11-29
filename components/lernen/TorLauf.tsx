@@ -1,13 +1,21 @@
 "use client";
 
 import "./torlauf.css";
-import { Flame, Heart, Lightbulb } from "lucide-react";
+import { Flame, Heart, Lightbulb, Magnet, Shield, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { SpielKarte } from "@/lib/lernspiele-typen";
 import {
   antwortAufSpur,
   feder,
   FREI_NACH_TOR,
+  GOLD_FAKTOR,
+  istGoldtor,
+  istPower,
+  KNAPP_PUNKTE,
+  knappVorbei,
+  MAGNET_DAUER,
+  powerUpNach,
+  TAGESZIEL,
   FREI_VOR_TOR,
   HERZ_ZURUECK_AB,
   KAMERA_FEDER,
@@ -73,8 +81,30 @@ const LOOKS: (Look & { name: string })[] = [
 ];
 const lookFuer = (strecke: number) => LOOKS[(strecke - 1) % LOOKS.length];
 
+/**
+ * Die gemalten Bilder (niko 2026-11-29 „animation über higgsfield?“, mit Higgsfield gemacht): die Figur in sechs Posen
+ * und ein Himmel je Strecke, in public/spiele/torlauf/. Bis sie geladen sind (oder wenn eines fehlt), zeichnet die
+ * Leinwand Figur und Himmel selbst wie vorher.
+ */
+type Pose = "lauf-a" | "lauf-b" | "sprung" | "stolpern" | "jubel" | "traurig";
+/** Breite und Höhe der Posen in Pixeln (alle im selben Maßstab geschnitten) */
+const FIGUR_GROESSE: Record<Pose, [number, number]> = { "lauf-a": [230, 308], "lauf-b": [223, 301], sprung: [243, 274], stolpern: [254, 283], jubel: [243, 282], traurig: [214, 272] };
+const HIMMEL_DATEI: Record<string, string> = { Morgen: "morgen", Mittag: "mittag", Abend: "abend", Nacht: "nacht", Polarlicht: "polarlicht" };
+type Bilder = { figur: Record<Pose, HTMLImageElement>; himmel: Record<string, HTMLImageElement> };
+function ladeBilder(): Bilder {
+  const lade = (pfad: string) => {
+    const b = new Image();
+    b.decoding = "async";
+    b.src = pfad;
+    return b;
+  };
+  const figur = Object.fromEntries((Object.keys(FIGUR_GROESSE) as Pose[]).map((p) => [p, lade(`/spiele/torlauf/figur-${p}.webp`)])) as Record<Pose, HTMLImageElement>;
+  const himmel = Object.fromEntries(Object.entries(HIMMEL_DATEI).map(([name, datei]) => [name, lade(`/spiele/torlauf/himmel-${datei}.webp`)]));
+  return { figur, himmel };
+}
+
 /** `spur`: durch welche Spur der Läufer gelaufen ist */
-type Tor = { s: number; frageId: string; optionen: string[]; durch: boolean; spur?: number };
+type Tor = { s: number; frageId: string; optionen: string[]; durch: boolean; spur?: number; gold?: boolean };
 type Weg = { s: number; spur: number; art: Ding["art"]; t: number };
 type Welt = {
   spieler: number;
@@ -106,9 +136,15 @@ type Welt = {
   laeuft: boolean;
   /** Fieber-Faktor (1, 2, 3) */
   fieber: number;
+  /** so lange zieht der Magnet noch Sterne an (s) */
+  magnet: number;
+  /** ein Schild fängt den nächsten Stoß ab */
+  schild: boolean;
+  /** so lange jubelt die Figur noch (s), nach einem richtigen Tor */
+  jubel: number;
 };
 
-type Ansage = { n: number; text: string; art: "punkte" | "lob" | "fieber" | "herz" | "strecke" | "aua"; x?: number; y?: number };
+type Ansage = { n: number; text: string; art: "punkte" | "lob" | "fieber" | "herz" | "strecke" | "aua" | "knapp"; x?: number; y?: number };
 
 const LOB = ["Richtig!", "Super!", "Stark!", "Klasse!", "Wahnsinn!", "Unschlagbar!"];
 
@@ -123,6 +159,8 @@ export function TorLauf({
   rekord,
   anfang,
   onHerzen,
+  heute = 0,
+  onTorRichtig,
 }: {
   /** die nächste Frage (null, solange die nächsten Karten geholt werden) */
   karte: SpielKarte | null;
@@ -139,6 +177,10 @@ export function TorLauf({
   anfang?: { punkte: number; herzen: number };
   /** die Herzen nach jeder Änderung (zum Merken) */
   onHerzen?: (herzen: number) => void;
+  /** so viele Tore heute schon richtig (Tagesziel, `TAGESZIEL`) */
+  heute?: number;
+  /** nach jedem richtigen Tor (das Spiel zählt das Tagesziel weiter) */
+  onTorRichtig?: () => void;
 }) {
   const leinwand = useRef<HTMLCanvasElement | null>(null);
   const flaeche = useRef<HTMLDivElement | null>(null);
@@ -172,14 +214,24 @@ export function TorLauf({
     aus: null,
     laeuft: false,
     fieber: 1,
+    magnet: 0,
+    schild: false,
+    jubel: 0,
   });
+  const bilder = useRef<Bilder | null>(null);
+  useEffect(() => {
+    bilder.current = ladeBilder();
+  }, []);
 
-  const [frage, setFrage] = useState<{ id: string; karte: SpielKarte; optionen: string[]; stand: { i: number; ok: boolean } | null } | null>(null);
+  const [frage, setFrage] = useState<{ id: string; karte: SpielKarte; optionen: string[]; stand: { i: number; ok: boolean } | null; gold: boolean } | null>(null);
   const [herzen, setHerzen] = useState(() => startHerzen(anfang?.herzen, TOR_HERZEN));
   const [serie, setSerie] = useState(0);
   const [ziel, setZiel] = useState(1);
   const [countdown, setCountdown] = useState<number | null>(3);
   const [ansage, setAnsage] = useState<Ansage[]>([]);
+  // Power-ups für die Anzeige (die Schleife liest die Welt)
+  const [power, setPower] = useState<{ magnet: boolean; schild: boolean }>({ magnet: false, schild: false });
+  const heuteRef = useRef(heute);
   const faktor = torFaktor(serie);
 
   // die neuesten Werte für die Schleife (sie läuft außerhalb von React)
@@ -192,8 +244,8 @@ export function TorLauf({
   const rekordGeknackt = useRef(false);
   const uebersprungen = useRef(0);
   const zaehler = useRef(0);
-  const cb = useRef({ onPruefe, onWeiter, onUeberspringen, onPunkte, onEnde });
-  cb.current = { onPruefe, onWeiter, onUeberspringen, onPunkte, onEnde };
+  const cb = useRef({ onPruefe, onWeiter, onUeberspringen, onPunkte, onEnde, onTorRichtig });
+  cb.current = { onPruefe, onWeiter, onUeberspringen, onPunkte, onEnde, onTorRichtig };
 
   const sage = useCallback((text: string, art: Ansage["art"], wo?: { x: number; y: number }) => {
     const n = ++zaehler.current;
@@ -213,7 +265,7 @@ export function TorLauf({
     const w = welt.current;
     const o = offen.current;
     if (!o) return;
-    w.tor = { s: torStelle(w.spieler, w.front, streckeNach(toreRef.current)), frageId: o.frageId, optionen: o.optionen, durch: false };
+    w.tor = { s: torStelle(w.spieler, w.front, streckeNach(toreRef.current)), frageId: o.frageId, optionen: o.optionen, durch: false, gold: istGoldtor(toreRef.current) };
   }, []);
 
   useEffect(() => {
@@ -227,7 +279,7 @@ export function TorLauf({
     }
     uebersprungen.current = 0;
     offen.current = { frageId, karte, optionen };
-    setFrage({ id: frageId, karte, optionen, stand: null });
+    setFrage({ id: frageId, karte, optionen, stand: null, gold: istGoldtor(toreRef.current) });
     planeTor();
   }, [karte, frageId, planeTor]);
 
@@ -265,6 +317,18 @@ export function TorLauf({
 
   const verliereHerz = (warum: "kiste" | "tor") => {
     const w = welt.current;
+    // das Schild fängt einen Stoß ab (nicht aber eine falsche Antwort: die zählt immer)
+    if (warum === "kiste" && w.schild) {
+      w.schild = false;
+      w.unverwundbar = 1;
+      w.wackeln = 0.2;
+      vibriere(20);
+      klang.heben();
+      setPower((p) => ({ ...p, schild: false }));
+      const a = aufSchirm(w.spur, 0, 1.4);
+      sage("Schild hält!", "knapp", inProzent(a.x, a.y));
+      return false;
+    }
     herzenRef.current = Math.max(0, herzenRef.current - 1);
     setHerzen(herzenRef.current);
     w.unverwundbar = 1.5;
@@ -278,6 +342,7 @@ export function TorLauf({
       cb.current.onPunkte(Math.floor(w.punkte));
       setTimeout(() => cb.current.onEnde(), 1300);
     }
+    return true;
   };
 
   const torDurch = (tor: Tor) => {
@@ -293,8 +358,7 @@ export function TorLauf({
     if (i < 0) {
       // gegen die Mauer zwischen zwei Toren: keine Antwort, ein Herz weg, die Tore kommen noch einmal
       w.weg.push({ s: tor.s, spur: 1, art: "kiste", t: 0 });
-      verliereHerz("kiste");
-      sage("Autsch!", "aua", inProzent(mitte.x, mitte.y));
+      if (verliereHerz("kiste")) sage("Autsch!", "aua", inProzent(mitte.x, mitte.y));
       if (w.aus === null) planeTor();
       return;
     }
@@ -312,13 +376,28 @@ export function TorLauf({
       setSerie(neu);
       const f = torFaktor(neu);
       w.fieber = f;
-      const p = TOR_PUNKTE.tor * f;
+      const p = TOR_PUNKTE.tor * f * (tor.gold ? GOLD_FAKTOR : 1);
       w.punkte += p;
+      cb.current.onTorRichtig?.();
+      w.jubel = 0.55;
+      heuteRef.current += 1;
+      if (heuteRef.current === TAGESZIEL) {
+        // das Tagesziel ist eben geschafft
+        setTimeout(() => {
+          if (welt.current.aus !== null) return;
+          klang.rekord();
+          funkenRef.current?.regen(["#ffd76e", "#ffffff", "#ff8a3d", "#47d89a"], 60);
+          sage("Tagesziel geschafft!", "strecke");
+        }, 1100);
+      }
       klang.richtig(true);
       vibriere([10, 30, 16]);
       for (const farbe of [TOR_FARBEN[spur], "#ffd76e", "#ffffff", "#47d89a"]) funkenRef.current?.burst(c.x, c.y, farbe, { n: 12, kraft: 1.3 });
       hupf();
-      if (f > vorher) {
+      if (tor.gold) {
+        funkenRef.current?.regen(["#ffd76e", "#fff3b0", "#ffffff"], 40);
+        sage(`Goldtor! +${p}`, "lob");
+      } else if (f > vorher) {
         klang.fieber();
         sage(f === 2 ? "Fieber! Punkte ×2" : "Fieber! Punkte ×3", "fieber");
       } else sage(LOB[Math.min(LOB.length - 1, Math.floor((neu - 1) / 2))], "lob");
@@ -398,7 +477,11 @@ export function TorLauf({
         let s = w.front;
         const tor = w.tor;
         if (tor && s > tor.s - FREI_VOR_TOR && s < tor.s + FREI_NACH_TOR) s = tor.s + FREI_NACH_TOR;
-        w.dinge.push(...reiheBei(s, str, rng.current));
+        const reihe = reiheBei(s, str, rng.current);
+        w.dinge.push(...reihe);
+        const pu = powerUpNach(reihe, s, rng.current, { schonDa: w.dinge.some((d) => istPower(d.art)) || w.magnet > 0, hatSchild: w.schild });
+        // nicht in den freien Platz vor einem Tor
+        if (pu && !(w.tor && pu.s > w.tor.s - FREI_VOR_TOR && pu.s < w.tor.s + FREI_NACH_TOR)) w.dinge.push(pu);
         w.front = s + reihenAbstand(str, rng.current);
       }
     };
@@ -432,13 +515,27 @@ export function TorLauf({
         w.landung += dt;
         w.unverwundbar = Math.max(0, w.unverwundbar - dt);
         w.stolpern = Math.max(0, w.stolpern - dt);
+        w.jubel = Math.max(0, w.jubel - dt);
         w.sternZeit += dt;
         if (w.sternZeit > 1.2) w.sternFolge = 0;
         const hoehe = sprungHoehe(w.sprung ?? 0);
         // treffen und einsammeln
         for (const d of w.dinge) {
           if (d.s > w.spieler + 1) break;
-          if (!trifft(d, w.spieler, w.spur, hoehe)) continue;
+          if (!trifft(d, w.spieler, w.spur, hoehe, w.magnet > 0)) continue;
+          if (istPower(d.art)) {
+            d.s = -1e9;
+            if (d.art === "magnet") w.magnet = MAGNET_DAUER;
+            else w.schild = true;
+            setPower({ magnet: w.magnet > 0, schild: w.schild });
+            klang.fieber();
+            vibriere([10, 20, 10]);
+            const a = aufSchirm(w.spur, 0.5, 0.9 + hoehe);
+            const cl = zuClient(a.x, a.y);
+            funkenRef.current?.burst(cl.x, cl.y, d.art === "magnet" ? "#ff4d6d" : "#5ad1ff", { n: 14, kraft: 1 });
+            sage(d.art === "magnet" ? "Magnet! Alle Sterne fliegen zu dir" : "Schild! Ein Stoß tut nicht weh", "lob");
+            continue;
+          }
           if (d.art === "stern") {
             d.s = -1e9;
             const p = TOR_PUNKTE.stern * w.fieber;
@@ -451,10 +548,25 @@ export function TorLauf({
           } else if (w.unverwundbar <= 0) {
             w.weg.push({ s: d.s, spur: d.spur, art: d.art, t: 0 });
             d.s = -1e9;
-            verliereHerz("kiste");
+            const weh = verliereHerz("kiste");
             const a = aufSchirm(w.spur, 0, 1.4);
-            if (w.aus === null) sage("Autsch!", "aua", inProzent(a.x, a.y));
+            if (weh && w.aus === null) sage("Autsch!", "aua", inProzent(a.x, a.y));
           }
+        }
+        // knapp vorbei: eine Kiste zieht gerade am Läufer vorbei, während er noch die Spur wechselt
+        for (const d of w.dinge) {
+          if (d.s <= alt || d.s > w.spieler) continue;
+          if (!knappVorbei(d, w.spur)) continue;
+          const p = KNAPP_PUNKTE * w.fieber;
+          w.punkte += p;
+          klang.stern(4);
+          const a = aufSchirm(w.spur, 0, 1.6);
+          sage(`Knapp! +${p}`, "knapp", inProzent(a.x, a.y));
+        }
+        // der Magnet läuft ab
+        if (w.magnet > 0) {
+          w.magnet = Math.max(0, w.magnet - dt);
+          if (w.magnet === 0) setPower((p) => ({ ...p, magnet: false }));
         }
         w.dinge = w.dinge.filter((d) => d.s > w.spieler - 3).sort((a, b) => a.s - b.s);
         if (w.tor && !w.tor.durch && alt < w.tor.s && w.spieler >= w.tor.s) torDurch(w.tor);
@@ -600,19 +712,22 @@ export function TorLauf({
         : frage.karte.regel
           ? { text: gesetzt(frage.karte, frage.karte.regel), art: "regel" }
           : { text: `Richtig ist: ${frage.karte.richtig}`, art: "regel" }
-      : frage.karte.auftrag
-        ? { text: frage.karte.auftrag, art: "auftrag" }
-        : null;
+      : frage.gold
+        ? { text: frage.karte.auftrag ? `Goldtor, doppelte Punkte · ${frage.karte.auftrag}` : "Goldtor: doppelte Punkte!", art: "gold" }
+        : frage.karte.auftrag
+          ? { text: frage.karte.auftrag, art: "auftrag" }
+          : null;
 
   return (
     <div className="tl" data-fieber={faktor > 1 ? faktor : undefined} data-aus={herzen <= 0 ? "" : undefined} data-testid="tl">
       <Funkenregen ref={funkenRef} />
-      <div className="tl-frage" data-leer={frage ? undefined : ""} data-stand={frage?.stand ? (frage.stand.ok ? "richtig" : "falsch") : undefined}>
+      <div className="tl-frage" data-gold={frage?.gold && !frage.stand ? "" : undefined} data-leer={frage ? undefined : ""} data-stand={frage?.stand ? (frage.stand.ok ? "richtig" : "falsch") : undefined}>
         {frage ? (
           <div className="bwf-blatt tl-blatt" key={frage.id} data-testid="tl-frage">
             {zeile && (
               <p className="bwf-auftrag tl-zeile" data-art={zeile.art} role={zeile.art === "regel" ? "status" : undefined}>
                 {zeile.art === "regel" && frage.karte.regel && <Lightbulb size={15} aria-hidden />}
+                {zeile.art === "gold" && <Sparkles size={15} aria-hidden />}
                 <span>{zeile.text}</span>
               </p>
             )}
@@ -663,6 +778,8 @@ export function TorLauf({
             {Array.from({ length: TOR_HERZEN }, (_, i) => (
               <Heart key={i} size={18} strokeWidth={2.2} fill="currentColor" data-an={i < herzen ? "" : undefined} aria-hidden />
             ))}
+            {power.schild && <Shield className="tl-power" data-art="schild" size={17} strokeWidth={2.4} aria-label="Schild" data-testid="tl-schild" />}
+            {power.magnet && <Magnet className="tl-power" data-art="magnet" size={17} strokeWidth={2.4} aria-label="Magnet" data-testid="tl-magnet" />}
           </div>
           <div className="tl-punkte" aria-hidden data-testid="tl-punkte">
             <b ref={punkteEl}>0</b>
@@ -696,6 +813,11 @@ export function TorLauf({
             Lauf durch das richtige Tor.
             <br />
             Wisch nach links oder rechts, nach oben springt.
+            {heute < TAGESZIEL && (
+              <span className="tl-tipp-ziel">
+                Tagesziel: {heute} von {TAGESZIEL} Toren
+              </span>
+            )}
           </p>
         )}
       </div>
@@ -715,63 +837,72 @@ export function TorLauf({
       const a = w.wackeln * 22;
       g.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 0.6);
     }
-    // Himmel
-    const himmel = g.createLinearGradient(0, 0, 0, horizont);
-    himmel.addColorStop(0, look.oben);
-    himmel.addColorStop(1, look.unten);
-    g.fillStyle = himmel;
-    g.fillRect(-20, -20, W + 40, horizont + 22);
-    if (look.nacht) {
-      g.fillStyle = "#ffffff";
-      for (const st of himmelSterne) {
-        g.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(w.t * 1.3 + st.x * 20));
-        g.beginPath();
-        g.arc(st.x * W, st.y * horizont * 0.9, st.r, 0, Math.PI * 2);
-        g.fill();
+    // Himmel: das gemalte Bild der Strecke (Higgsfield, public/spiele/torlauf/himmel-*.webp), unten bündig am Horizont;
+    // solange es nicht geladen ist, der gezeichnete Himmel
+    const bild = bilder.current?.himmel[look.name];
+    if (bild && bild.complete && bild.naturalWidth > 0) {
+      const breite = W + 40;
+      const hoch = Math.max(horizont + 22, (breite * bild.naturalHeight) / bild.naturalWidth);
+      g.drawImage(bild, -20 + (w.kamera - 1) * -6, horizont + 1 - hoch, breite, hoch);
+    } else zeichneHimmel();
+    function zeichneHimmel() {
+      const himmel = g.createLinearGradient(0, 0, 0, horizont);
+      himmel.addColorStop(0, look.oben);
+      himmel.addColorStop(1, look.unten);
+      g.fillStyle = himmel;
+      g.fillRect(-20, -20, W + 40, horizont + 22);
+      if (look.nacht) {
+        g.fillStyle = "#ffffff";
+        for (const st of himmelSterne) {
+          g.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(w.t * 1.3 + st.x * 20));
+          g.beginPath();
+          g.arc(st.x * W, st.y * horizont * 0.9, st.r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1;
       }
-      g.globalAlpha = 1;
-    }
-    if (look.licht) {
-      // Polarlicht: weiche Bänder, die sich langsam wiegen
-      for (let b = 0; b < 3; b++) {
-        g.beginPath();
-        g.moveTo(0, horizont * (0.3 + b * 0.12));
-        for (let x = 0; x <= W; x += 20) g.lineTo(x, horizont * (0.3 + b * 0.12) + Math.sin(x / 60 + w.t * 0.6 + b) * 14);
-        g.lineTo(W, 0);
-        g.lineTo(0, 0);
-        g.closePath();
-        g.fillStyle = b === 1 ? "rgba(80, 255, 190, 0.12)" : "rgba(120, 140, 255, 0.10)";
-        g.fill();
+      if (look.licht) {
+        // Polarlicht: weiche Bänder, die sich langsam wiegen
+        for (let b = 0; b < 3; b++) {
+          g.beginPath();
+          g.moveTo(0, horizont * (0.3 + b * 0.12));
+          for (let x = 0; x <= W; x += 20) g.lineTo(x, horizont * (0.3 + b * 0.12) + Math.sin(x / 60 + w.t * 0.6 + b) * 14);
+          g.lineTo(W, 0);
+          g.lineTo(0, 0);
+          g.closePath();
+          g.fillStyle = b === 1 ? "rgba(80, 255, 190, 0.12)" : "rgba(120, 140, 255, 0.10)";
+          g.fill();
+        }
       }
+      // Sonne oder Mond
+      const sx = W * 0.78;
+      const sy = horizont * 0.42;
+      const glanz = g.createRadialGradient(sx, sy, 2, sx, sy, 60);
+      glanz.addColorStop(0, look.sonne);
+      glanz.addColorStop(0.35, look.sonne + "aa");
+      glanz.addColorStop(1, look.sonne + "00");
+      g.fillStyle = glanz;
+      g.beginPath();
+      g.arc(sx, sy, 60, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = look.sonne;
+      g.beginPath();
+      g.arc(sx, sy, 18, 0, Math.PI * 2);
+      g.fill();
+      // Berge (ein wenig Bewegung mit der Spur)
+      const verschieb = (w.kamera - 1) * -8;
+      g.fillStyle = look.berge;
+      g.beginPath();
+      g.moveTo(-30, horizont + 1);
+      berge.forEach((b, i) => {
+        const x = -30 + b.x * (W + 60) + verschieb;
+        g.lineTo(x - 30, horizont - b.h * 40 * (i % 2 ? 0.7 : 1));
+        g.lineTo(x + 10, horizont - b.h * 26);
+      });
+      g.lineTo(W + 30, horizont + 1);
+      g.closePath();
+      g.fill();
     }
-    // Sonne oder Mond
-    const sx = W * 0.78;
-    const sy = horizont * 0.42;
-    const glanz = g.createRadialGradient(sx, sy, 2, sx, sy, 60);
-    glanz.addColorStop(0, look.sonne);
-    glanz.addColorStop(0.35, look.sonne + "aa");
-    glanz.addColorStop(1, look.sonne + "00");
-    g.fillStyle = glanz;
-    g.beginPath();
-    g.arc(sx, sy, 60, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = look.sonne;
-    g.beginPath();
-    g.arc(sx, sy, 18, 0, Math.PI * 2);
-    g.fill();
-    // Berge (ein wenig Bewegung mit der Spur)
-    const verschieb = (w.kamera - 1) * -8;
-    g.fillStyle = look.berge;
-    g.beginPath();
-    g.moveTo(-30, horizont + 1);
-    berge.forEach((b, i) => {
-      const x = -30 + b.x * (W + 60) + verschieb;
-      g.lineTo(x - 30, horizont - b.h * 40 * (i % 2 ? 0.7 : 1));
-      g.lineTo(x + 10, horizont - b.h * 26);
-    });
-    g.lineTo(W + 30, horizont + 1);
-    g.closePath();
-    g.fill();
     // Wiese
     const wiese = g.createLinearGradient(0, horizont, 0, H);
     wiese.addColorStop(0, look.wieseFern);
@@ -925,7 +1056,40 @@ export function TorLauf({
     liste.sort((a, b) => b.z - a.z);
     for (const x of liste) if (x.z > 0.3) x.mal();
     // der Läufer
-    laeufer(g, w, camX, pr0.boden, spurBreite, hoehe);
+    laeufer(g, w, camX, pr0.boden, spurBreite, hoehe, bilder.current?.figur);
+    // Schild: eine Blase um den Läufer; Magnet: ein roter Ring, der pulsiert
+    if (w.schild || w.magnet > 0) {
+      const lx = camX + (w.spur - 1) * spurBreite;
+      const lr = spurBreite * 0.24;
+      const ly = pr0.boden - hoehe * spurBreite * 0.75 - lr * 1.15;
+      if (w.schild) {
+        g.save();
+        g.globalAlpha = 0.55 + Math.sin(w.t * 5) * 0.12;
+        g.strokeStyle = "#7fd8ff";
+        g.lineWidth = Math.max(2, lr * 0.12);
+        g.fillStyle = "rgba(120, 210, 255, 0.16)";
+        g.beginPath();
+        g.ellipse(lx, ly, lr * 1.55, lr * 1.65, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+      if (w.magnet > 0) {
+        const bald = w.magnet < 2 && Math.floor(w.t * 8) % 2 === 0;
+        if (!bald) {
+          g.save();
+          g.globalAlpha = 0.5;
+          g.strokeStyle = "#ff4d6d";
+          g.lineWidth = Math.max(2, lr * 0.1);
+          g.setLineDash([lr * 0.3, lr * 0.25]);
+          g.lineDashOffset = -w.t * 40;
+          g.beginPath();
+          g.ellipse(lx, pr0.boden + lr * 0.05, lr * 2.3, lr * 0.5, 0, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
+      }
+    }
     // was schon am Läufer vorbei ist, liegt davor
     for (const x of liste) if (x.z <= 0.3) x.mal();
     g.restore();
@@ -960,6 +1124,45 @@ export function TorLauf({
         g.closePath();
         g.fill();
         g.shadowBlur = 0;
+        g.stroke();
+      } else if (art === "magnet" || art === "schild") {
+        // Power-up: eine leuchtende Kugel, die schwebt und pulsiert
+        const r = s * 0.24;
+        const schweb = Math.sin(w.t * 3.5 + z) * s * 0.06;
+        g.translate(0, -s * 0.55 + schweb);
+        const puls = 1 + Math.sin(w.t * 6) * 0.06;
+        g.scale(puls, puls);
+        const farbe = art === "magnet" ? "#ff4d6d" : "#2fb6ff";
+        g.shadowColor = farbe;
+        g.shadowBlur = Math.min(22, r * 1.2);
+        const kugel = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+        kugel.addColorStop(0, "#ffffff");
+        kugel.addColorStop(0.35, art === "magnet" ? "#ff9db0" : "#9fe3ff");
+        kugel.addColorStop(1, farbe);
+        g.fillStyle = kugel;
+        g.beginPath();
+        g.arc(0, 0, r, 0, Math.PI * 2);
+        g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = "#ffffff";
+        g.lineWidth = Math.max(1, r * 0.16);
+        g.lineCap = "round";
+        g.beginPath();
+        if (art === "magnet") {
+          // ein Hufeisen
+          g.arc(0, -r * 0.05, r * 0.42, Math.PI, 0, true);
+          g.moveTo(-r * 0.42, -r * 0.05);
+          g.lineTo(-r * 0.42, -r * 0.4);
+          g.moveTo(r * 0.42, -r * 0.05);
+          g.lineTo(r * 0.42, -r * 0.4);
+        } else {
+          // ein Schild
+          g.moveTo(0, -r * 0.55);
+          g.lineTo(r * 0.45, -r * 0.35);
+          g.quadraticCurveTo(r * 0.42, r * 0.3, 0, r * 0.55);
+          g.quadraticCurveTo(-r * 0.42, r * 0.3, -r * 0.45, -r * 0.35);
+          g.closePath();
+        }
         g.stroke();
       } else if (art === "kiste") {
         const b = s * 0.78;
@@ -1046,7 +1249,7 @@ export function TorLauf({
         const b = s * 0.94;
         const h = s * 1.05;
         const pfosten = Math.max(2, s * 0.07);
-        g.fillStyle = TOR_DUNKEL[spur];
+        g.fillStyle = tor.gold ? "#c79a12" : TOR_DUNKEL[spur];
         g.fillRect(q.x - b / 2, q.y - h, pfosten, h);
         g.fillRect(q.x + b / 2 - pfosten, q.y - h, pfosten, h);
         if (!tor.durch || tor.spur !== spur) {
@@ -1083,10 +1286,15 @@ export function TorLauf({
             });
           }
         }
-        // Balken oben
-        g.fillStyle = TOR_FARBEN[spur];
+        // Balken oben (beim Goldtor golden und leuchtend)
+        if (tor.gold) {
+          g.shadowColor = "#ffd34d";
+          g.shadowBlur = Math.min(18, s * 0.25);
+        }
+        g.fillStyle = tor.gold ? "#ffcf3d" : TOR_FARBEN[spur];
         rund(g, q.x - b / 2 - s * 0.03, q.y - h - s * 0.1, b + s * 0.06, s * 0.13, s * 0.05);
         g.fill();
+        g.shadowBlur = 0;
       });
     }
   }
@@ -1123,7 +1331,7 @@ function baum(g: CanvasRenderingContext2D, x: number, y: number, s: number, sort
 }
 
 /** Der Läufer von hinten: ein runder Flitzer mit Schulrucksack. */
-function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: number, spurBreite: number, hoehe: number) {
+function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: number, spurBreite: number, hoehe: number, figur?: Record<Pose, HTMLImageElement>) {
   const x = camX + (w.spur - 1) * spurBreite;
   const r = spurBreite * 0.24;
   const lauf = w.aus === null && w.laeuft;
@@ -1146,6 +1354,23 @@ function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: numb
   } else g.rotate(Math.max(-0.26, Math.min(0.26, w.spurV * 0.045)));
   g.scale(1 / quetsch, quetsch);
   if (w.unverwundbar > 0 && Math.floor(w.unverwundbar * 10) % 2 === 0) g.globalAlpha = 0.45;
+  // die gemalte Figur (Higgsfield), wenn sie geladen ist: die Pose passt zu dem, was gerade passiert
+  const pose: Pose = w.aus !== null ? "traurig" : w.stolpern > 0.45 ? "stolpern" : w.sprung !== null ? "sprung" : w.jubel > 0 ? "jubel" : Math.sin(phase) > 0 ? "lauf-a" : "lauf-b";
+  const bildPose = figur?.[pose];
+  if (bildPose && bildPose.complete && bildPose.naturalWidth > 0) {
+    if (w.aus !== null) g.rotate(-Math.min(1.3, w.aus * 3) * 0.85);
+    if (w.fieber > 1) {
+      g.shadowColor = w.fieber === 3 ? "#ff5dc8" : "#ffb21f";
+      g.shadowBlur = r * 0.9;
+    }
+    // so groß wie die gezeichnete Figur: die Laufpose ist 2,6 r hoch
+    const k = (r * 2.6) / FIGUR_GROESSE["lauf-a"][1];
+    const [bw, bh] = FIGUR_GROESSE[pose];
+    g.drawImage(bildPose, (-bw * k) / 2, -bh * k + r * 0.1, bw * k, bh * k);
+    g.shadowBlur = 0;
+    g.restore();
+    return;
+  }
   // Beine
   const bein = lauf ? Math.sin(phase) * r * 0.32 : 0;
   g.fillStyle = "#24305e";

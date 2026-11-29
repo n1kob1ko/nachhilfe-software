@@ -44,7 +44,7 @@ import { nochAufPapier, textDoc, textsForUnit, wordsLabel } from "@/lib/texts";
 import { runningUnits } from "@/lib/units";
 import { shortNames } from "@/lib/vornamen";
 import { ensureBoardForUnit } from "@/lib/whiteboard";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { wienerDatum } from "@/lib/planung/zeit";
 import { analyzeStudent } from "@/lib/service";
 
@@ -304,6 +304,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
           bloeckeRekord={bloeckeRekord(student.id)}
           funkelRekord={punkteRekord(student.id, "funkel")}
           torRekord={punkteRekord(student.id, "tor")}
+          torHeute={torHeuteRichtig(student.id)}
           bestenliste={brett ? punkteBestenliste(student, brett) : undefined}
           bloeckeLink="/geraet/ansicht?zu=bloecke:"
           funkelLink="/geraet/ansicht?zu=funkel:"

@@ -449,3 +449,79 @@
     transform: none;
   }
 }
+
+/* Tagesziel auf der Kachel im Tab „Spiele“: eine Zeile mit kleinem Balken, geschafft mit Stern */
+.sp-tagesziel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.sp-tagesziel i {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.sp-tagesziel i::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--anteil);
+  border-radius: inherit;
+  background: #ff8a3d;
+}
+.sp-tagesziel[data-geschafft] {
+  color: #d99400;
+}
+
+/* Goldtor: die Karte leuchtet golden, solange die Frage offen ist */
+.tl-frage[data-gold] .tl-blatt {
+  box-shadow:
+    0 0 0 3px #ffcf3d,
+    0 0 24px rgba(255, 200, 60, 0.6),
+    0 14px 30px -14px rgba(8, 30, 90, 0.7);
+}
+.tl-zeile[data-art="gold"] {
+  color: #b07a00;
+}
+.tl-zeile[data-art="gold"] svg {
+  color: #e0a100;
+}
+/* Power-ups neben den Herzen */
+.tl-herzen .tl-power {
+  margin-left: 3px;
+  animation: tl-power 900ms ease-in-out infinite alternate;
+}
+.tl-herzen .tl-power[data-art="schild"] {
+  color: #7fd8ff;
+}
+.tl-herzen .tl-power[data-art="magnet"] {
+  color: #ff8aa0;
+}
+@keyframes tl-power {
+  to {
+    transform: scale(1.15);
+  }
+}
+.tl-tipp-ziel {
+  display: block;
+  margin-top: 6px;
+  color: #ffd76e;
+  font-size: 13px;
+}
+/* „Knapp!“ und „Schild hält!“: klein, dort wo es passiert */
+.tl .tl-ansage[data-tl="knapp"] {
+  font-size: 22px;
+  background-image: linear-gradient(180deg, #ffffff 0%, #bdf4ff 55%, #2fb6ff 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-herzen .tl-power {
+    animation: none;
+  }
+}

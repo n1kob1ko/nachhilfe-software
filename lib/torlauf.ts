@@ -73,9 +73,14 @@ export function antwortAufSpur(anzahl: number, spur: number): number {
 
 // ---------- Hindernisse ----------
 
-/** Kiste: hoch, nur ausweichen. Hürde: niedrig, ausweichen oder darüber springen. Stern: einsammeln. */
-export type DingArt = "kiste" | "huerde" | "stern";
+/**
+ * Kiste: hoch, nur ausweichen. Hürde: niedrig, ausweichen oder darüber springen. Stern: einsammeln.
+ * Magnet und Schild (niko 2026-11-29 „was noch um das spiel zu verbessern?“): selten, einsammeln wie einen Stern.
+ */
+export type DingArt = "kiste" | "huerde" | "stern" | PowerArt;
+export type PowerArt = "magnet" | "schild";
 export type Ding = { s: number; spur: number; art: DingArt };
+export const istPower = (art: DingArt): art is PowerArt => art === "magnet" || art === "schild";
 
 /** Abstand zwischen zwei Reihen Hindernisse (m); auf späteren Strecken dichter. */
 export const reihenAbstand = (strecke: number, rng: () => number) => Math.max(9, 15 - strecke) + rng() * 5;
@@ -106,6 +111,43 @@ export function reiheBei(s: number, strecke: number, rng: () => number): Ding[] 
   // Kiste und Hürde: ausweichen oder springen
   return [{ s, spur, art: "kiste" }, { s, spur: andere, art: "huerde" }, ...sterne(freieSpur([spur, andere]))];
 }
+
+// ---------- Power-ups ----------
+
+/** So oft liegt nach einer Reihe ein Power-up auf einer freien Spur. */
+export const POWER_CHANCE = 0.09;
+/** So lange zieht der Magnet alle Sterne an (s). */
+export const MAGNET_DAUER = 8;
+
+/**
+ * Vielleicht ein Power-up hinter der Reihe `reihe` (an der Stelle `s`): auf einer Spur ohne Kiste und Hürde, ein Stück
+ * dahinter, damit man nach dem Ausweichen hinlaufen kann. Nur eines zugleich auf der Strecke (`schonDa`). Ein Schild
+ * kommt nur, wenn man keines hat.
+ */
+export function powerUpNach(reihe: Ding[], s: number, rng: () => number, o: { schonDa: boolean; hatSchild: boolean }): Ding | null {
+  if (o.schonDa || rng() >= POWER_CHANCE) return null;
+  const frei = [0, 1, 2].filter((sp) => !reihe.some((d) => d.spur === sp && (d.art === "kiste" || d.art === "huerde")));
+  if (!frei.length) return null;
+  const spur = frei[Math.floor(rng() * frei.length)];
+  const art: PowerArt = o.hatSchild || rng() < 0.5 ? "magnet" : "schild";
+  return { s: s + 5, spur, art };
+}
+
+// ---------- Knapp vorbei, Goldtor, Tagesziel ----------
+
+/**
+ * Knapp vorbei: eine Kiste zieht am Läufer vorbei, während er gerade noch die Spur wechselt (näher als eine Spur, aber
+ * nicht so nah, dass sie trifft). Wer erst im letzten Moment ausweicht, bekommt einen kleinen Bonus.
+ */
+export const KNAPP_PUNKTE = 25;
+export const knappVorbei = (d: Ding, spur: number) => d.art === "kiste" && Math.abs(d.spur - spur) > 0.42 && Math.abs(d.spur - spur) < 0.9;
+
+/** Das letzte Tor jeder Strecke ist ein Goldtor: doppelte Punkte (mal Fieber). */
+export const istGoldtor = (toreBisher: number) => toreBisher % TORE_JE_STRECKE === TORE_JE_STRECKE - 1;
+export const GOLD_FAKTOR = 2;
+
+/** So viele richtige Tore am Tag sind das Tagesziel. */
+export const TAGESZIEL = 10;
 
 /** Kann man an dieser Reihe vorbei? Mindestens eine Spur ohne Kiste. */
 export const passierbar = (reihe: Ding[]) => [0, 1, 2].some((spur) => !reihe.some((d) => d.spur === spur && d.art === "kiste"));
@@ -182,8 +224,11 @@ export function torSpurBeim(spur: number, ziel: number): number {
  * Trifft der Läufer dieses Ding? `spur` ist die Stelle des Läufers zwischen 0 und 2 (beim Wechseln dazwischen),
  * `hoehe` die Sprunghöhe. Ein Stern „trifft“ auch, er wird eingesammelt.
  */
-export function trifft(d: Ding, spieler: number, spur: number, hoehe: number): boolean {
+export function trifft(d: Ding, spieler: number, spur: number, hoehe: number, magnet = false): boolean {
   if (Math.abs(d.s - spieler) > NAEHE) return false;
+  // der Magnet holt Sterne von allen Spuren, auch im Sprung
+  if (magnet && d.art === "stern") return true;
+  if (istPower(d.art)) return Math.abs(d.spur - spur) <= 0.6 && hoehe < 1.1;
   // Kisten und Hürden treffen erst, wenn der Läufer schon fast auf ihrer Spur ist (beim Ausweichen streift man sie nicht)
   if (Math.abs(d.spur - spur) > (d.art === "stern" ? 0.6 : 0.42)) return false;
   if (d.art === "huerde") return hoehe < HUERDE_HOEHE;

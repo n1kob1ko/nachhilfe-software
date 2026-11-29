@@ -1190,6 +1190,21 @@ export function punkteRekord(studentId: number, spiel: PunkteSpiel, ohne?: numbe
 }
 export const bloeckeRekord = (studentId: number, ohne?: number) => punkteRekord(studentId, "bloecke", ohne);
 
+/**
+ * Torlauf-Tagesziel (lib/torlauf.ts `TAGESZIEL`): so viele Tore hat der Schüler heute (Wiener Tag) richtig durchlaufen,
+ * über alle Läufe. Gezählt werden die fertigen Runden eines Laufs, der als Torlauf begonnen hat (die erste Runde trägt
+ * `tor`, die Fortsetzungen zeigen über `endlos` auf sie).
+ */
+export function torHeuteRichtig(studentId: number, heute = wienerDatum()): number {
+  const zeilen = db()
+    .prepare(
+      `SELECT r.richtig, r.created_at FROM spielrunden r JOIN spielrunden l ON l.id = r.endlos
+       WHERE r.student_id = ? AND l.tor IS NOT NULL AND r.beendet_at IS NOT NULL AND r.created_at >= datetime('now', '-2 days')`,
+    )
+    .all(studentId) as { richtig: number; created_at: string }[];
+  return zeilen.filter((z) => wienerDatum(new Date(z.created_at.replace(" ", "T") + "Z")) === heute).reduce((a, z) => a + z.richtig, 0);
+}
+
 /** So viele Plätze zeigt eine Bestenliste. */
 export const BESTENLISTE_PLAETZE = 10;
 

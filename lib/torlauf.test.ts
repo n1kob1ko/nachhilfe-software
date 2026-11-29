@@ -8,6 +8,11 @@ import { festerZufall } from "./lernspiele-typen";
 import {
   antwortAufSpur,
   feder,
+  istGoldtor,
+  knappVorbei,
+  POWER_CHANCE,
+  powerUpNach,
+  TORE_JE_STRECKE,
   FREI_VOR_TOR,
   gueltigeTorPunkte,
   HUERDE_HOEHE,
@@ -174,4 +179,43 @@ test("am Tor zählt die Spur, auf die der Läufer schon fast gewechselt hat", ()
   assert.equal(torSpurBeim(1.55, 2), 2);
   assert.equal(torSpurBeim(1.3, 2), 1);
   assert.equal(torSpurBeim(0.2, 0), 0);
+});
+
+test("Power-ups: selten, nur auf einer freien Spur, eines zugleich, ein Schild nur ohne Schild", () => {
+  const reihe = [
+    { s: 40, spur: 0, art: "kiste" as const },
+    { s: 40, spur: 1, art: "huerde" as const },
+  ];
+  // immer würfeln, dass eines kommt
+  const sicher = () => 0;
+  const pu = powerUpNach(reihe, 40, sicher, { schonDa: false, hatSchild: false });
+  assert.ok(pu);
+  assert.equal(pu!.spur, 2, "nur die freie Spur");
+  assert.ok(pu!.s > 40);
+  assert.equal(powerUpNach(reihe, 40, sicher, { schonDa: true, hatSchild: false }), null);
+  assert.equal(powerUpNach(reihe, 40, () => POWER_CHANCE + 0.01, { schonDa: false, hatSchild: false }), null);
+  assert.equal(powerUpNach(reihe, 40, () => 0.6, { schonDa: false, hatSchild: true }), null, "0,6 liegt über der Chance");
+  const mitSchild = powerUpNach(reihe, 40, sicher, { schonDa: false, hatSchild: true });
+  assert.equal(mitSchild!.art, "magnet");
+  // über viele Reihen: ungefähr jede zehnte
+  const r = festerZufall(7);
+  let n = 0;
+  for (let i = 0; i < 2000; i++) if (powerUpNach([], i, r, { schonDa: false, hatSchild: false })) n++;
+  assert.ok(n > 80 && n < 300, `${n} von 2000`);
+  // der Magnet holt Sterne von jeder Spur, ein Power-up nur auf der eigenen
+  assert.ok(trifft({ s: 50, spur: 2, art: "stern" }, 50, 0, 0, true));
+  assert.ok(!trifft({ s: 50, spur: 2, art: "stern" }, 50, 0, 0, false));
+  assert.ok(trifft({ s: 50, spur: 1, art: "schild" }, 50, 1, 0));
+  assert.ok(!trifft({ s: 50, spur: 2, art: "magnet" }, 50, 1, 0));
+});
+
+test("knapp vorbei nur bei einer Kiste, die man gerade noch verfehlt; das letzte Tor jeder Strecke ist golden", () => {
+  const kiste = { s: 50, spur: 1, art: "kiste" as const };
+  assert.ok(knappVorbei(kiste, 1.6));
+  assert.ok(knappVorbei(kiste, 0.4));
+  assert.ok(!knappVorbei(kiste, 1.3), "das hätte getroffen");
+  assert.ok(!knappVorbei(kiste, 2), "ganz auf der anderen Spur");
+  assert.ok(!knappVorbei({ ...kiste, art: "huerde" }, 1.6));
+  const gold = Array.from({ length: 12 }, (_, i) => i).filter(istGoldtor);
+  assert.deepEqual(gold, [TORE_JE_STRECKE - 1, 2 * TORE_JE_STRECKE - 1]);
 });
