@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { deviceContext } from "@/lib/device-context";
-import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
+import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
 import { vergibPunkte } from "@/lib/liga";
 import { gueltigePunkte } from "@/lib/blockwerk";
 import { merkeStand, offenesBlockwerk, vergissStand, type BlockwerkStand } from "@/lib/blockwerk-stand";
@@ -16,6 +16,7 @@ import { hatEndlos, istSpielArt, type SpielAntwort, type SpielErgebnis, type Spi
 import { BIO_THEMEN, levelVon, type BioAuswahl, type BioModus } from "@/lib/biolabor";
 import { uebung as biotestUebung } from "@/lib/biotest";
 import { levelVon as oeLevelVon, type OeWunsch } from "@/lib/oesterreich";
+import { istStation } from "@/lib/physik";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
 import { analyzeStudent } from "@/lib/service";
@@ -90,6 +91,13 @@ export async function oesterreichStartenAction(token: string, wunsch: OeWunsch):
   const student = repo.getStudentByToken(token);
   if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
   return oesterreichStarten(student, wunsch);
+}
+
+/** Physik-Labor (lib/physik.ts): eine Station mit ihren Aufträgen. */
+export async function physikStartenAction(token: string, station: string): Promise<SpielStart> {
+  const student = repo.getStudentByToken(token);
+  if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
+  return physikStarten(student, station);
 }
 
 /** Europa (lib/europa.ts): Üben, wie im Test, großer Test, Rennen oder Verwechsler; dazu Thema und Region. */
@@ -232,6 +240,7 @@ function starten(student: repo.Student, art: string, endlos?: "neu" | number, bl
   if (bioBlock && !bioWahl(student, wienerDatum())) return { fehler: "Das Biolabor gibt es für dich gerade nicht." };
   if (art === "biotest") return biotestStarten(student, "primaten");
   if (art === "oesterreich") return oesterreichStarten(student, { was: "level", level: 1 });
+  if (art === "physik") return physikStarten(student, "zug");
   if (art === "phantom" || art === "vorlage") return phantomStarten(student, art === "phantom" ? "fall" : "text", typeof endlos === "number" ? endlos : undefined);
   const heute = wienerDatum();
   const lernstand = lernstandVon(student.id, skillFuerSpiel(student, art, heute));
@@ -312,6 +321,13 @@ function biotestStarten(student: repo.Student, uebungId: string, nur?: string[])
   return runde;
 }
 
+function physikStarten(student: repo.Student, station: string): SpielStart {
+  if (!physikWahl(student, wienerDatum())) return { fehler: "Dieses Spiel gibt es für dich gerade nicht." };
+  // nur bekannte Stationen (die Aktion ist öffentlich)
+  if (!istStation(station)) return { fehler: "Diese Station gibt es nicht." };
+  return starteRunde(student, "physik", { physik: { station } });
+}
+
 function oesterreichStarten(student: repo.Student, w: OeWunsch): SpielStart {
   if (!oesterreichWahl(student, wienerDatum())) return { fehler: "Dieses Spiel gibt es für dich gerade nicht." };
   // nur bekannte Werte (die Aktion ist öffentlich)
@@ -377,6 +393,7 @@ function beenden(student: repo.Student, rundeId: number, antworten: SpielAntwort
     bio: zeile?.art === "bio" ? { sicher: bioSicher(student.id), level: bioLevelStand(student.id) } : undefined,
     biotest: zeile?.art === "biotest" ? biotestStand(student.id) : undefined,
     oesterreich: zeile?.art === "oesterreich" ? oesterreichStand(student.id) : undefined,
+    physik: zeile?.art === "physik" ? physikStand(student.id) : undefined,
     europa: zeile?.art === "europa" ? europaErgebnis(student.id, Number(rundeId), zeile.endlos) : undefined,
     glas: zeile?.endlos && spiel === "glas" ? { rekord: punkteRekord(student.id, "glas", zeile.endlos), begriffe: endlosStand(student.id, zeile.endlos), bestenliste: o?.punkte !== undefined ? punkteBestenliste(student, "glas") : undefined } : undefined,
   };

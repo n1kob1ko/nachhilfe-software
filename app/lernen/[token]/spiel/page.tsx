@@ -8,7 +8,8 @@ import { EuropaSpiel } from "@/components/lernen/EuropaSpiel";
 import { BioLabor } from "@/components/lernen/BioLabor";
 import { BioTest } from "@/components/lernen/BioTest";
 import { OesterreichSpiel } from "@/components/lernen/OesterreichSpiel";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { PhysikLabor } from "@/components/lernen/physik/PhysikLabor";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -88,6 +89,13 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
     const wahl = bioWahl(student, heute);
     if (!wahl) redirect(`/lernen/${token}/spiele`);
     return <BioLabor token={token} serie={serie(student.id, heute)} themen={bioThemenStand(student.id)} sicher={bioSicher(student.id)} level={bioLevelStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
+  }
+  // Physik-Labor (lib/physik.ts): Bewegung und Kräfte, 3. Klasse
+  if (modus === "physik" || gewuenscht === "physik") {
+    const wahl = physikWahl(student, heute);
+    if (!wahl) redirect(`/lernen/${token}/spiele`);
+    const st = physikStand(student.id);
+    return <PhysikLabor token={token} geschafft={st.geschafft} sterne={st.sterne} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
   }
   // Österreich erobern (lib/oesterreich.ts): GWB-Test 3. Klasse
   if (modus === "oesterreich" || gewuenscht === "oesterreich") {

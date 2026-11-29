@@ -51,6 +51,7 @@ import { BIOTEST_SKILL, biotestKarten, biotestStand as biotestStandAus } from ".
 import { eintrag as bioEintrag, eintragKarten } from "./biolabor";
 import { europaKarte } from "./europa";
 import { levelStand as oeLevelStandAus, OE_SKILL, oeRunde, oeStand as oeStandAus, type OeWunsch } from "./oesterreich";
+import { PH_SKILL, phStand, stationsKarten, type StationId } from "./physik";
 import { BIO_SKILL, bioRunde, bioStand, levelStand, themenStand, vonKey as bioVonKey, type BioAuswahl, type BioModus } from "./biolabor";
 import { EUROPA_SKILL, europaRunde, europaStand as europaStandAus, grosserTest, LAENDER, LAENDER_JE_RUNDE, rennenKarten, sitzt, TYPISCHE_PAARE, verwechseltMit, verwechslerKarten, verwechslungen, vonKey as europaVonKey, waehleLaender, type EuropaThema, type LandStand, type Paar, type Region, type Teil, type TeilStand } from "./europa";
 import { BLAETTER_JE_RUNDE, BLATT_SKILL, blattKarten, blattStand, PFLANZEN, vonKey, waehleBlaetter, type BlattModus, type BlattStand } from "./blaetter";
@@ -110,6 +111,8 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   biotest: BIOTEST_SKILL,
   // Österreich erobern (lib/oesterreich.ts): Geografie, keine Fähigkeit aus dem Lehrplan
   oesterreich: OE_SKILL,
+  // Physik-Labor (lib/physik.ts): Physik, keine Fähigkeit aus dem Lehrplan
+  physik: PH_SKILL,
   // Quiz: die Fähigkeit hängt am Thema der Runde (themenPlan); diese hier hat niemand im Lernstand
   quizmathe: "spiel.quiz.mathe",
   quizdeutsch: "spiel.quiz.deutsch",
@@ -120,7 +123,7 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   fehler: FEHLER_SKILL,
 };
 /** Ab welcher Schulstufe ein Spiel zum Weiterüben angeboten wird (der Stoff selbst kann es früher bringen). */
-const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99 };
+const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99 };
 /** Fähigkeiten im Stoff und die Spiele dazu, das passendste zuerst. Unterfähigkeiten („….ersatzprobe“) zählen mit. */
 const FUEHRT_ZU: Record<string, SpielArt[]> = {
   "deutsch.grammatik.artikel": ["artikel"],
@@ -206,7 +209,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
   if (eigeneLernwoerter(student.id).length) add(["lernwoerter"], "Deine Lernwörter", "stoff");
 
   for (const art of Object.keys(SPIEL_SKILL) as SpielArt[]) {
-    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "lernwoerter" || istQuiz(art)) continue;
+    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "lernwoerter" || istQuiz(art)) continue;
     const m = o.lernstand?.get(art === "satzbau" || art === "satzglieder" ? satzbauSkill(student) : art === "stilmittel" ? stilPlan(student, o.heute).skillId : SPIEL_SKILL[art]);
     if (m != null && m < UNSICHER) add([art], "Da bist du noch unsicher", "lernstand");
   }
@@ -981,6 +984,8 @@ export function starteRunde(
     ohneSchreiben?: boolean;
     /** Österreich erobern: ein Level, alle Begriffe oder die Fehler (lib/oesterreich.ts) */
     oe?: OeWunsch;
+    /** Physik-Labor: eine Station (lib/physik.ts) */
+    physik?: { station: StationId };
   } = {},
 ): { rundeId: number; karten: SpielKarte[]; endlos?: number; stufe?: number } {
   // nicht beendete Runden von gestern und früher räumen sich selbst weg, außer ein angefangenes Blockwerk-Spiel
@@ -1064,6 +1069,8 @@ export function starteRunde(
     karten = o.biotest ? biotestKarten(o.biotest.uebung, o.biotest.nur) : [];
   } else if (art === "oesterreich") {
     karten = o.oe ? oeRunde(oeStandVon(student.id), o.oe, o.rng ?? Math.random) : [];
+  } else if (art === "physik") {
+    karten = o.physik ? stationsKarten(o.physik.station) : [];
   } else if (art === "vokabeln") {
     const plan = vokabelPlan(student, o.heute ?? wienerDatum());
     karten = waehleVokabeln(plan.pool, {
@@ -1450,4 +1457,48 @@ export function oesterreichStand(studentId: number): { sicher: string[]; falsch:
   const runden = oeRunden(studentId);
   const st = oeStandAus(runden);
   return { sicher: [...st].filter(([, x]) => x.sicher).map(([id]) => id), falsch: [...st].filter(([, x]) => x.zuletztFalsch).map(([id]) => id), level: oeLevelStandAus(runden) };
+}
+
+// ---------- Physik-Labor (lib/physik.ts) ----------
+
+/** Physik: „Physik“, „Ph“. */
+const istPhysik = (fach: string | null | undefined) => /^(physik|ph\b)/i.test((fach ?? "").trim());
+/** Wörter im Test, die zum Physik-Labor passen (Bewegung und Kräfte). */
+const PH_STOFF = /bewegung|geschwindigkeit|tempo|kraft|kräfte|kraefte|newton|beharrung|trägheit|wechselwirk|reibung|bezugssystem|beschleunig/i;
+
+/**
+ * Gibt es das Physik-Labor für diesen Schüler, und warum gerade? Gebaut für Physik der 3. Klasse (7. Schulstufe,
+ * niko 2026-11-29). Mit einem geplanten Physik-Test in den nächsten 60 Tagen (6. bis 8. Schulstufe, oder Bewegung und
+ * Kräfte als Stoff): ganz oben, mit dem Test als Grund. Sonst für alle in der 7. Schulstufe, und für die 6. und 8. mit
+ * Physik im Profil oder einer Physik-Einheit in den letzten 60 Tagen (unter „Weitere Spiele“). Der Test-Schüler von
+ * „Spiele testen“ hat es immer. null: nicht.
+ */
+export function physikWahl(student: repo.Student, heute: string): { grund?: string } | null {
+  const stufe = student.grade || 0;
+  const bis = tagAddieren(heute, BIO_TAGE);
+  const test = repo
+    .listTests(student.id)
+    .filter((t) => (t.status ?? "geplant") === "geplant" && istPhysik(t.subject) && t.date >= heute && t.date <= bis)
+    .filter((t) => (stufe >= 6 && stufe <= 8) || PH_STOFF.test([t.title ?? "", t.topic, ...(t.topics ?? []), t.notes].join(" ")))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (test) {
+    const tage = Math.round((Date.parse(test.date) - Date.parse(heute)) / 86_400_000);
+    const wann = tage === 0 ? "heute" : tage === 1 ? "morgen" : `in ${tage} Tagen`;
+    return { grund: `${test.title || test.kind || "Physik-Test"} ${wann}` };
+  }
+  if (student.spiele_test) return {};
+  if (stufe === 7) return {};
+  if (stufe < 6 || stufe > 8) return null;
+  if (student.subjects.some(istPhysik)) return {};
+  const seit = tagAddieren(heute, -BIO_TAGE);
+  return repo.listLessons(student.id).some((l) => istPhysik(l.subject) && l.starts_at.slice(0, 10) >= seit) ? {} : null;
+}
+
+/** Geschaffte Missionen und die besten Sterne je Station aus allen beendeten Runden im Physik-Labor. */
+export function physikStand(studentId: number): { geschafft: string[]; sterne: Record<string, number> } {
+  const runden = (db().prepare("SELECT antworten FROM spielrunden WHERE student_id = ? AND art = 'physik' AND beendet_at IS NOT NULL ORDER BY id").all(studentId) as { antworten: string }[]).map((r) => ({
+    antworten: json<GespeicherteAntwort[]>(r.antworten, []),
+  }));
+  const st = phStand(runden);
+  return { geschafft: st.geschafft, sterne: st.sterne as Record<string, number> };
 }

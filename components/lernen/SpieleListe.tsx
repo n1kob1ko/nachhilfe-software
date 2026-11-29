@@ -1,7 +1,7 @@
 import "@/components/lernen/spiele.css";
 import "@/components/lernen/torlauf.css";
 import Link from "next/link";
-import { Brain, CalendarDays, ChevronRight, Flame, MapPinned } from "lucide-react";
+import { Atom, Brain, CalendarDays, ChevronRight, Flame, MapPinned } from "lucide-react";
 import { serie, skillFuerSpiel, spielWoher } from "@/lib/lernspiele";
 import { hatEndlos, istNeuesSpiel, torTauglich, type BestenZeile, SPIEL_ARTEN, SPIEL_DEKO, SPIEL_FACH, SPIEL_KURZ, SPIEL_TITEL, type SpielArt, type SpielVorschlag } from "@/lib/lernspiele-typen";
 import { Aufklappen } from "@/components/ui";
@@ -39,6 +39,7 @@ export function SpieleListe({
   bio,
   biotest,
   oesterreich,
+  physik,
   europa,
 }: {
   student: repo.Student;
@@ -70,6 +71,8 @@ export function SpieleListe({
   biotest?: { href: string; grund?: string; sicher: number };
   /** Österreich erobern (lib/oesterreich.ts): wohin, warum gerade (dann ganz oben), wie viele Bundesländer erobert sind */
   oesterreich?: { href: string; grund?: string; erobert: number };
+  /** Physik-Labor (lib/physik.ts): wohin, warum gerade (dann ganz oben), wie viele Stationen geschafft sind */
+  physik?: { href: string; grund?: string; stationen: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
   europa?: { href: string; grund?: string; erobert: number };
 }) {
@@ -166,7 +169,7 @@ export function SpieleListe({
   };
   // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass aufgeklappt
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
-  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, europa && !europa.grund].filter(Boolean).length;
+  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, europa && !europa.grund].filter(Boolean).length;
   return (
     <>
       {/* das Spiel, das gerade am besten passt */}
@@ -193,6 +196,7 @@ export function SpieleListe({
         <Kaertchen art={erstes.art} gross />
       </section>
 
+      {physik?.grund && <PhysikKachel {...physik} className="mt-3" />}
       {oesterreich?.grund && <OesterreichKachel {...oesterreich} className="mt-3" />}
       {biotest?.grund && <BioTestKachel {...biotest} className="mt-3" />}
       {bio?.grund && <BioKachel {...bio} className="mt-3" />}
@@ -367,6 +371,7 @@ export function SpieleListe({
               {bio && !bio.grund && <BioKachel {...bio} />}
               {blatt && !blatt.grund && blattKachel}
               {oesterreich && !oesterreich.grund && <OesterreichKachel {...oesterreich} />}
+              {physik && !physik.grund && <PhysikKachel {...physik} />}
               {europa && !europa.grund && europaKachel}
             </div>
           </Aufklappen>
@@ -463,6 +468,26 @@ export function OesterreichKachel({ href, grund, erobert, className = "" }: { hr
         <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-oesterreich-stand">
           {grund ?? (erobert > 0 ? `${erobert} von 9 Bundesländern erobert` : "Neu")}
           {grund && erobert > 0 ? ` · ${erobert} von 9 erobert` : ""}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/** Die Kachel „Physik-Labor“ (lib/physik.ts): Experimente zu Bewegung und Kräften. */
+export function PhysikKachel({ href, grund, stationen, className = "" }: { href: string; grund?: string; stationen: number; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-physik">
+      <span className="sp-bio-bild sp-ph-bild" aria-hidden>
+        <Atom size={32} strokeWidth={2.2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="sp-titel">Physik-Labor</span>
+        <span className="sp-kurz">Bewegung und Kräfte zum Ausprobieren: Auto, Schlitten, Bus, Magnete, Kraftpfeile.</span>
+        <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-physik-stand">
+          {grund ?? (stationen > 0 ? `${stationen} von 9 Stationen geschafft` : "Neu")}
+          {grund && stationen > 0 ? ` · ${stationen} von 9 geschafft` : ""}
         </span>
       </span>
       <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />

@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import { BestenlisteTafel } from "@/components/lernen/BestenlisteTafel";
 import { Aufklappen } from "@/components/ui";
 import { SeitenKopf } from "@/components/lernen/SeitenKopf";
-import { BioKachel, BioTestKachel, EuropaKachelBild, OesterreichKachel, SpieleListe } from "@/components/lernen/SpieleListe";
+import { BioKachel, BioTestKachel, EuropaKachelBild, OesterreichKachel, PhysikKachel, SpieleListe } from "@/components/lernen/SpieleListe";
 import { meineDuelle } from "@/lib/duelle";
-import { bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, europaSitzt, europaWahl, blaetterWahl, glasThemen, phantomWahl, punkteBestenliste, spielVorschlaege, wortThemen } from "@/lib/lernspiele";
+import { bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, europaSitzt, europaWahl, blaetterWahl, glasThemen, phantomWahl, punkteBestenliste, spielVorschlaege, wortThemen } from "@/lib/lernspiele";
 import { hatEndlos, torTauglich } from "@/lib/lernspiele-typen";
 import { ligaTabelle } from "@/lib/liga";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -38,12 +38,14 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
     const nurBio = bioWahl(student, heute);
     const nurBiotest = biotestWahl(student, heute);
     const nurOe = oesterreichWahl(student, heute);
+    const nurPh = physikWahl(student, heute);
     const nurBlatt = nurBio?.grund ? null : blaetterWahl(student, heute);
     const eu = europaWahl(student, heute);
     return (
       <>
         <Frisch />
         <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
+        {nurPh && <PhysikKachel href={`${base}/spiel?modus=physik`} grund={nurPh.grund} stationen={Object.keys(physikStand(student.id).sterne).length} className="mt-6" />}
         {nurOe && <OesterreichKachel href={`${base}/spiel?modus=oesterreich`} grund={nurOe.grund} erobert={Object.keys(oesterreichStand(student.id).level).length} className="mt-6" />}
         {nurBiotest && <BioTestKachel href={`${base}/spiel?modus=biotest`} grund={nurBiotest.grund} sicher={biotestStand(student.id).sicher.length} className="mt-6" />}
         {nurBio && <BioKachel href={`${base}/spiel?modus=bio`} grund={nurBio.grund} sicher={bioSicher(student.id).length} className="mt-6" />}
@@ -114,6 +116,8 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
   const biotest = biotestWahl(student, heute);
   // Österreich erobern: GWB-Test 3. Klasse (lib/oesterreich.ts); mit Test steht es statt Europa oben
   const oe = oesterreichWahl(student, heute);
+  // Physik-Labor: Bewegung und Kräfte (lib/physik.ts)
+  const ph = physikWahl(student, heute);
   // Europa: für alle (lib/europa.ts)
   const eu = europaWahl(student, heute);
   const euSitzt = europaSitzt(student.id);
@@ -125,7 +129,7 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
       <Frisch />
       <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
 
-      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} />
+      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} physik={ph ? { href: `${base}/spiel?modus=physik`, grund: ph.grund, stationen: Object.keys(physikStand(student.id).sterne).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} />
 
       <section className="mt-9" aria-labelledby="spiele-gegeneinander" data-testid="spiele-gegeneinander">
         <h2 id="spiele-gegeneinander" className="mb-3 text-[18px] font-semibold">

@@ -433,6 +433,13 @@
   border-radius: 10px;
   background: #fff;
 }
+/* Physik-Labor (components/lernen/physik/PhysikLabor.tsx): ein Atom auf Orange */
+.sp-ph-bild {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(160deg, #ff9f43, #e2551b);
+}
 .sp-biotest-bild {
   display: grid;
   place-items: center;
