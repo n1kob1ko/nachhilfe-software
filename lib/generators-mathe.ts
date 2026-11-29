@@ -142,6 +142,8 @@ export function rechenwegTask(skillId: string, difficulty: Difficulty, rng: Rng 
   switch (base) {
     case "mathe.gleichungen.einfach": {
       const g = gleichungEinfach(rng, lv);
+      // „Probe machen“: dieselbe Gleichung, am Ende die Lösung in die Angabe einsetzen (die Zeile „Probe: …“ prüft die App mit)
+      if (skillId.endsWith(".probe")) return gleichungsWeg(skillId, difficulty, g, `Löse die Gleichung und mach am Ende die Probe: setz deine Lösung in beide Seiten der Angabe ein. ${WRITE}`, g.lines.length > 3 ? 300 : 210);
       return gleichungsWeg(skillId, difficulty, g, `Löse die Gleichung. ${WRITE}`, g.lines.length > 3 ? 240 : 150);
     }
     case "mathe.gleichungen.klammern": {

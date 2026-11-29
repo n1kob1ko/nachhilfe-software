@@ -3,6 +3,7 @@ import test from "node:test";
 import { CURRICULUM, DIFFICULTIES } from "./curriculum";
 import { generateBuiltIn, hasBuiltInGenerator } from "./generators";
 import { maturaRichtigeAntwort } from "./matura-formate";
+import { checkOwnSolution } from "./math-task";
 import { checkAnswer, kreisZahl, parseNumber, type TaskDraft } from "./tasks";
 import { masteryAt, taskScore } from "./analysis";
 
@@ -30,6 +31,11 @@ test("every built-in task accepts its own solution and rejects its typical error
                 ? JSON.stringify(t.answer.blanks.map((b) => b[0]))
                 : (t.answer.accepted?.[0] ?? ""));
           if (t.type === "free") continue;
+          // Rechenweg (eine Teilfähigkeit ohne eigenen Generator nimmt den der Oberfähigkeit): der eigene Musterweg stimmt
+          if (t.type === "rechenweg" || t.type === "sachaufgabe") {
+            assert.equal(checkOwnSolution(t), null, `${skill.id}: own working of "${t.data.start ?? t.prompt}"`);
+            continue;
+          }
           assert.equal(checkAnswer(t, right).correct, true, `${skill.id}: "${t.prompt}" rejects its own answer ${right}`);
           for (const e of t.errorMap) {
             // Matura-Formate (lib/matura-formate.ts): der typische Fehler in einer sonst richtigen Antwort

@@ -1219,6 +1219,10 @@ export function generateBuiltIn(req: GenerateRequest): TaskDraft[] {
       t = fuerSkill(figurFuerTyp(figId, req, rng))!;
     } else if (!GEN[skill.id] && (quiz = quizAufgabe(skill.id, req.taskType, req.difficulty, rng))) {
       t = quiz;
+    } else if (req.taskType !== "free" && !GEN[skill.id] && skill.id.startsWith("mathe.") && (quiz = fuerSkill(rechenwegTask(skill.id, req.difficulty, rng)))) {
+      // eine Mathe-Fähigkeit ohne eigenen Generator und ohne Quizfragen (oft eine Teilfähigkeit wie „Probe machen“): ein Rechenweg
+      // vom Generator der Oberfähigkeit statt „Erfinde eine eigene Aufgabe zu …“ (niko 29.11.2026: „was ist das für eine schlechte Übung“)
+      t = quiz;
     } else if (req.taskType === "free" || req.taskType === "rechenweg" || req.taskType === "sachaufgabe" || !GEN[skill.id]) {
       t = freeTask(skill.id, skill.name, req.difficulty, runde);
       if (seen.has(t.prompt.split("\n")[0])) {
