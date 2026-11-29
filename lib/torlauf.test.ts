@@ -7,6 +7,7 @@ import test from "node:test";
 import { festerZufall } from "./lernspiele-typen";
 import {
   antwortAufSpur,
+  feder,
   FREI_VOR_TOR,
   gueltigeTorPunkte,
   HUERDE_HOEHE,
@@ -24,8 +25,11 @@ import {
   torFaktor,
   torOptionen,
   torSpuren,
+  torSpurBeim,
   torStelle,
   trifft,
+  wischRichtung,
+  wischSchwelle,
 } from "./torlauf";
 
 const karte = (key: string, faecher: string[], richtig: string) => ({ key, faecher, richtig });
@@ -132,4 +136,42 @@ test("Fieber und Punkte", () => {
   assert.equal(gueltigeTorPunkte("viel"), 0);
   assert.equal(gueltigeTorPunkte(Number.POSITIVE_INFINITY), 0);
   assert.equal(gueltigeTorPunkte(9e12), 5_000_000);
+});
+
+test("die Feder gleitet weich auf die neue Spur: langsam los, kein Überschießen, nach gut 0,2 s drüben", () => {
+  let z = { x: 1, v: 0 };
+  const wege: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    z = feder(z.x, z.v, 2, 1 / 60);
+    wege.push(z.x);
+    assert.ok(z.x <= 2 + 1e-9, "schießt nicht über die Spur hinaus");
+  }
+  // im ersten Frame nur ein kleines Stück (vorher fast ein Viertel der Spur auf einmal)
+  assert.ok(wege[0] - 1 < 0.1, `erster Frame ${wege[0]}`);
+  assert.ok(wege[14] > 1.9, `nach 0,25 s fast drüben: ${wege[14]}`);
+  assert.equal(z.x, 2);
+  assert.equal(z.v, 0);
+  // auch bei einem langen Frame (Tab kurz weg) bleibt sie ruhig
+  const lang = feder(1, 0, 2, 0.05);
+  assert.ok(lang.x > 1 && lang.x < 2);
+});
+
+test("ein Wisch braucht mehr Weg, wechselt nur eine Spur, und springen braucht einen klar senkrechten Wisch", () => {
+  assert.equal(wischSchwelle(360), 34);
+  assert.equal(wischSchwelle(1000), 64);
+  assert.ok(wischSchwelle(560) > 26);
+  const s = wischSchwelle(400);
+  assert.equal(wischRichtung(20, 2, s), null, "ein kurzes Verrutschen lenkt nicht");
+  assert.equal(wischRichtung(s + 1, 5, s), "rechts");
+  assert.equal(wischRichtung(-s - 1, -5, s), "links");
+  assert.equal(wischRichtung(2, -s - 1, s), "hoch");
+  assert.equal(wischRichtung(s, -s, s), null, "schräg: weder Spur noch Sprung");
+  assert.equal(wischRichtung(0, s + 10, s), null, "nach unten tut nichts");
+});
+
+test("am Tor zählt die Spur, auf die der Läufer schon fast gewechselt hat", () => {
+  assert.equal(torSpurBeim(1, 1), 1);
+  assert.equal(torSpurBeim(1.55, 2), 2);
+  assert.equal(torSpurBeim(1.3, 2), 1);
+  assert.equal(torSpurBeim(0.2, 0), 0);
 });

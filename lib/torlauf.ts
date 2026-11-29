@@ -121,13 +121,71 @@ export const HUERDE_HOEHE = 0.45;
 /** So nah (m) ist ein Ding am Läufer, wenn es trifft. */
 export const NAEHE = 0.7;
 
+// ---------- Steuern (niko 2026-11-29: „steuerung smoother, gerade sehr sensibel“) ----------
+
+/**
+ * Wie schnell der Läufer auf die neue Spur gleitet: eine kritisch gedämpfte Feder. Sie fährt weich an, bremst weich ab
+ * und schießt nie über die Spur hinaus (vorher sprang er mit voller Geschwindigkeit los). Bei 20 ist er nach gut 0,2 s
+ * auf der neuen Spur.
+ */
+export const SPUR_FEDER = 20;
+/** Die Kamera folgt dem Läufer noch weicher (die Welt schiebt sich ruhig mit, statt zu rucken). */
+export const KAMERA_FEDER = 7;
+
+/**
+ * Ein Schritt der Feder: von `x` mit der Geschwindigkeit `v` Richtung `ziel`, `dt` Sekunden lang. In kleinen
+ * Teilschritten gerechnet, damit sie auch bei ruckelnden Frames ruhig bleibt.
+ */
+export function feder(x: number, v: number, ziel: number, dt: number, staerke = SPUR_FEDER): { x: number; v: number } {
+  const n = Math.max(1, Math.ceil(dt / (1 / 240)));
+  const h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const a = staerke * staerke * (ziel - x) - 2 * staerke * v;
+    v += a * h;
+    x += v * h;
+  }
+  if (Math.abs(ziel - x) < 0.002 && Math.abs(v) < 0.02) return { x: ziel, v: 0 };
+  return { x, v };
+}
+
+/**
+ * Wie weit (px) man wischen muss, bis die Spur wechselt: auf großen Bildschirmen (Tablet) etwas weiter, damit ein
+ * zufälliges Verrutschen des Fingers nicht schon lenkt. Vorher waren es überall 26 px.
+ */
+export const wischSchwelle = (breite: number) => Math.round(Math.min(64, Math.max(34, breite * 0.09)));
+/** So wenig (px) darf sich ein Finger bewegen, damit es noch ein Antippen ist. */
+export const TIPP_WEG = 12;
+/** So kurz (ms) ist ein Antippen. */
+export const TIPP_ZEIT = 280;
+
+/**
+ * Was ein Wisch bedeutet. Je Wisch höchstens EIN Spurwechsel (vorher ging ein langer Wisch über zwei Spuren, und ein
+ * leicht schräger Wisch nach oben wechselte oft die Spur statt zu springen). Springen braucht einen klar senkrechten Wisch.
+ */
+export function wischRichtung(dx: number, dy: number, schwelle: number): "links" | "rechts" | "hoch" | null {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (ax >= schwelle && ax > ay * 1.2) return dx > 0 ? "rechts" : "links";
+  if (dy <= -schwelle && ay > ax * 1.4) return "hoch";
+  return null;
+}
+
+/**
+ * Durch welche Spur der Läufer an einem Tor läuft. Ist er gerade beim Wechseln und schon fast drüben, zählt die Spur,
+ * auf die er will (die Absicht zählt, nicht ein paar Zentimeter).
+ */
+export function torSpurBeim(spur: number, ziel: number): number {
+  return Math.abs(ziel - spur) <= 0.6 ? ziel : Math.round(spur);
+}
+
 /**
  * Trifft der Läufer dieses Ding? `spur` ist die Stelle des Läufers zwischen 0 und 2 (beim Wechseln dazwischen),
  * `hoehe` die Sprunghöhe. Ein Stern „trifft“ auch, er wird eingesammelt.
  */
 export function trifft(d: Ding, spieler: number, spur: number, hoehe: number): boolean {
   if (Math.abs(d.s - spieler) > NAEHE) return false;
-  if (Math.abs(d.spur - spur) > (d.art === "stern" ? 0.6 : 0.5)) return false;
+  // Kisten und Hürden treffen erst, wenn der Läufer schon fast auf ihrer Spur ist (beim Ausweichen streift man sie nicht)
+  if (Math.abs(d.spur - spur) > (d.art === "stern" ? 0.6 : 0.42)) return false;
   if (d.art === "huerde") return hoehe < HUERDE_HOEHE;
   if (d.art === "stern") return hoehe < 1.1;
   return true;

@@ -541,23 +541,33 @@ Läufer mit blauem Schulrucksack) und eigenem Look, kein Nachbau eines bekannten
   Antworten zum Wählen (`torTauglich`: nicht Satzbau, Zahlenstrahl, Glasklar, Wortschloss), eigener Anfang
   (`/lernen/[token]/spiel?modus=tor&art=…`, am Tablet `tor:<art>`). In Lernspiel.tsx ist es das dritte `brett` („tor“).
 - **Laufen**: der Läufer rennt von selbst auf drei Spuren, erst 9 m/s, alle 230 m einen m/s schneller, höchstens 19.
-  Wischen links/rechts wechselt die Spur (lang gewischt zwei), nach oben springt er; Tippen links oder rechts vom
-  Läufer geht auch, am Laptop Pfeile, A/D, W und Leertaste. Kisten muss man umlaufen, über Hürden springt man (oder
+  Ein Wisch links/rechts wechselt genau eine Spur, ein klar senkrechter Wisch nach oben springt; kurzes Antippen links
+  oder rechts vom Läufer geht auch, am Laptop Pfeile, A/D, W und Leertaste. Kisten muss man umlaufen, über Hürden springt man (oder
   läuft vorbei), Sterne sammelt man ein (+10, mit einem höher werdenden Ton). Jede Reihe lässt einen Weg frei; auf der
   ersten Strecke steht nur ein Hindernis je Reihe.
+- **Steuerung** (niko 2026-11-29 „smoother, gerade sehr sensibel“): der Läufer gleitet auf einer kritisch gedämpften
+  Feder zur Spur (`feder`, gut 0,2 s, weich an und ab, kein Überschießen), die Kamera folgt noch ruhiger
+  (`KAMERA_FEDER`), er neigt sich mit der Quergeschwindigkeit. Ein Wisch braucht 9 % der Breite (34–64 px,
+  `wischSchwelle`, vorher 26 px) und wechselt nur eine Spur, gehaltene Pfeiltasten wiederholen nicht. Am Tor zählt die
+  Spur, auf die der Läufer schon fast gewechselt hat (`torSpurBeim`); Kisten treffen erst ab 0,42 Spur Nähe.
+- **Übersicht** (niko 2026-11-29 „unübersichtlich“): oben EINE Karte mit Auftrag, Satz und den drei Antworten; auf der
+  Strecke nur Herzen, Punkte, Fieber (Meter und Streckennummer sind weg). Vor den Toren zeigen Pfeile in der Torfarbe
+  auf jeder Spur nach vorn; eine durchlaufene Torreihe blendet sofort aus. Höchstens zwei Ansagen zugleich, statt „+100“
+  hüpfen die Punkte.
 - **Tore**: oben steht die Frage mit den Antworten (bis zu drei, `torOptionen`: die richtige und die ersten falschen
   der Karte, die richtige je Karte an fester, aber anderer Stelle). Die Torreihe kommt erst, wenn man die Frage mindestens
   6,5 s lesen konnte (später 4,5 s), vor und hinter den Toren bleibt die Strecke frei. Ein Tipp auf eine Antwort oben
   oder die Taste 1–3 schickt den Läufer auf ihre Spur. Bei zwei Antworten stehen die Tore außen, in der Mitte eine Wand.
 - **Richtig**: +100 Punkte mal Fieber, Funken, ein Lobwort; drei richtige am Stück sind **Fieber** (×2, ab sechs ×3,
   wie Blockwerk) und bringen ein verlorenes Herz zurück. **Falsch** oder gegen Kiste oder Wand: ein Herz weg (3 Herzen),
-  die richtige Antwort und die Regel stehen kurz über der Strecke. Ohne Herzen ist der Lauf aus.
+  die richtige Antwort wird grün, die Regel steht oben auf der Karte. Ohne Herzen ist der Lauf aus.
 - **Strecken**: alle fünf Tore beginnt eine neue Strecke mit anderem Himmel (Morgen, Mittag, Abend, Nacht,
   Polarlicht), dichteren Hindernissen und kürzerer Lesezeit.
 - **Punkte**: 1 je Meter, 10 je Stern, 100 je Tor, alles mal Fieber. Gespeichert wie Funkelfeld in `spielrunden.tor`
   mit eigenem Rekord und eigener Bestenliste; der Endlos-Rekord zählt Torlauf nicht mit. Gezählt wird wie im
   Endlos-Modus (Runden hängen aneinander).
-- Bilder und Video: `lernspiele/torlauf-bilder/` und `lernspiele/torlauf-handy.mp4` im Projektordner.
+- Bilder und Video: `lernspiele/torlauf-bilder/` und `lernspiele/torlauf-handy.mp4` im Projektordner; nach dem
+  Umbau 2026-11-29 `lernspiele/torlauf-glatt/`.
 
 ## Glasklar
 
