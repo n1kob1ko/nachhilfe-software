@@ -6,9 +6,11 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import type { SpielKarte } from "@/lib/lernspiele-typen";
 import {
   antwortAufSpur,
+  feder,
   FREI_NACH_TOR,
   FREI_VOR_TOR,
   HERZ_ZURUECK_AB,
+  KAMERA_FEDER,
   reiheBei,
   reihenAbstand,
   SICHT,
@@ -16,14 +18,19 @@ import {
   sprungHoehe,
   streckeNach,
   tempo,
+  TIPP_WEG,
+  TIPP_ZEIT,
   TOR_FIEBER_AB,
   TOR_HERZEN,
   TOR_PUNKTE,
   torFaktor,
   torOptionen,
   torSpuren,
+  torSpurBeim,
   torStelle,
   trifft,
+  wischRichtung,
+  wischSchwelle,
   type Ding,
 } from "@/lib/torlauf";
 import { gesetzt, KartenInhalt, type Stand } from "./KartenInhalt";
@@ -33,9 +40,15 @@ import { vibriere } from "./SpielTeile";
 import { startHerzen, startPunkte } from "./spielstand";
 
 /**
- * Torlauf (lib/torlauf.ts, niko 2026-11-17 „Läufer mit Antwort-Toren“): oben die Frage mit den Antworten in den Farben
- * der Tore, darunter die Strecke. Der Läufer rennt von selbst; Wischen nach links oder rechts (oder links und rechts
- * antippen) wechselt die Spur, nach oben wischen springt. Am Laptop die Pfeiltasten, Leertaste, 1 bis 3.
+ * Torlauf (lib/torlauf.ts, niko 2026-11-17 „Läufer mit Antwort-Toren“): oben EINE Karte mit der Frage und den Antworten
+ * in den Farben der Tore, darunter die Strecke mit nur drei Anzeigen (Herzen, Punkte, Fieber). Der Läufer rennt von
+ * selbst; ein Wisch nach links oder rechts (oder links und rechts antippen) wechselt genau eine Spur, nach oben wischen
+ * springt. Am Laptop die Pfeiltasten, Leertaste, 1 bis 3.
+ *
+ * niko 2026-11-29 „steuerung smoother, gerade sehr sensibel und unübersichtlich“: der Läufer gleitet auf einer Feder
+ * zur Spur (lib/torlauf.ts `feder`), die Kamera folgt noch weicher, ein Wisch braucht mehr Weg und wechselt nur eine
+ * Spur; Meter, Streckennummer und das Regel-Schild über der Strecke sind weg (die Regel steht jetzt auf der Karte), und
+ * eine Torreihe, durch die man gelaufen ist, verschwindet gleich statt groß vor dem Läufer stehen zu bleiben.
  *
  * Gezeichnet wird auf einer Leinwand mit einfacher Perspektive (nur solange das Spiel läuft, ein Bild je Frame), ohne
  * React-Zustand je Frame: Punkte und Meter schreibt die Schleife direkt in die Anzeige. React rendert nur, wenn sich
@@ -66,6 +79,11 @@ type Weg = { s: number; spur: number; art: Ding["art"]; t: number };
 type Welt = {
   spieler: number;
   spur: number;
+  /** Geschwindigkeit quer zur Strecke (Spuren je Sekunde), für die Feder und die Neigung */
+  spurV: number;
+  /** wohin die Kamera schaut (folgt `spur` weich) */
+  kamera: number;
+  kameraV: number;
   ziel: number;
   sprung: number | null;
   /** seit der Landung (für das Zusammendrücken) */
@@ -125,7 +143,6 @@ export function TorLauf({
   const leinwand = useRef<HTMLCanvasElement | null>(null);
   const flaeche = useRef<HTMLDivElement | null>(null);
   const punkteEl = useRef<HTMLElement | null>(null);
-  const meterEl = useRef<HTMLElement | null>(null);
   const funkenRef = useRef<FunkenApi | null>(null);
   const reduziert = useRef(false);
   const rng = useRef(Math.random);
@@ -133,6 +150,9 @@ export function TorLauf({
   const welt = useRef<Welt>({
     spieler: 0,
     spur: 1,
+    spurV: 0,
+    kamera: 1,
+    kameraV: 0,
     ziel: 1,
     sprung: null,
     landung: 1,
@@ -157,7 +177,6 @@ export function TorLauf({
   const [frage, setFrage] = useState<{ id: string; karte: SpielKarte; optionen: string[]; stand: { i: number; ok: boolean } | null } | null>(null);
   const [herzen, setHerzen] = useState(() => startHerzen(anfang?.herzen, TOR_HERZEN));
   const [serie, setSerie] = useState(0);
-  const [strecke, setStrecke] = useState(1);
   const [ziel, setZiel] = useState(1);
   const [countdown, setCountdown] = useState<number | null>(3);
   const [ansage, setAnsage] = useState<Ansage[]>([]);
@@ -178,7 +197,8 @@ export function TorLauf({
 
   const sage = useCallback((text: string, art: Ansage["art"], wo?: { x: number; y: number }) => {
     const n = ++zaehler.current;
-    setAnsage((a) => [...a.slice(-3), { n, text, art, ...wo }]);
+    // höchstens zwei Ansagen zugleich (vorher bis zu vier übereinander)
+    setAnsage((a) => [...a.slice(-1), { n, text, art, ...wo }]);
     setTimeout(() => setAnsage((a) => a.filter((x) => x.n !== n)), art === "lob" || art === "fieber" || art === "strecke" ? 1500 : 1200);
   }, []);
 
@@ -223,7 +243,7 @@ export function TorLauf({
     const spurBreite = Math.min(W * 0.3, 150);
     return { p, y: horizont + (boden - horizont) * p, spurBreite, horizont, boden };
   };
-  const kameraX = () => masse.current.w / 2 - (welt.current.spur - 1) * projektion(0).spurBreite * 0.35;
+  const kameraX = () => masse.current.w / 2 - (welt.current.kamera - 1) * projektion(0).spurBreite * 0.35;
   const aufSchirm = (spur: number, z: number, hoeheM = 0) => {
     const pr = projektion(z);
     const x = kameraX() + (spur - 1) * pr.spurBreite * pr.p;
@@ -235,6 +255,11 @@ export function TorLauf({
     return r ? { x: r.left + x, y: r.top + y } : { x, y };
   };
   const inProzent = (x: number, y: number) => ({ x: (x / masse.current.w) * 100, y: (y / masse.current.h) * 100 });
+  /** Die Punkte hüpfen kurz, wenn ein Tor stimmt (statt einer eigenen „+100“-Ansage auf der Strecke). */
+  const hupf = () => {
+    if (reduziert.current) return;
+    punkteEl.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.28)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" });
+  };
 
   // ---------- Ereignisse in der Schleife ----------
 
@@ -258,7 +283,7 @@ export function TorLauf({
   const torDurch = (tor: Tor) => {
     const w = welt.current;
     tor.durch = true;
-    const spur = Math.round(w.spur);
+    const spur = torSpurBeim(w.spur, w.ziel);
     tor.spur = spur;
     const i = antwortAufSpur(tor.optionen.length, spur);
     const o = offen.current;
@@ -292,7 +317,7 @@ export function TorLauf({
       klang.richtig(true);
       vibriere([10, 30, 16]);
       for (const farbe of [TOR_FARBEN[spur], "#ffd76e", "#ffffff", "#47d89a"]) funkenRef.current?.burst(c.x, c.y, farbe, { n: 12, kraft: 1.3 });
-      sage(`+${p}`, "punkte", inProzent(mitte.x, mitte.y - 30));
+      hupf();
       if (f > vorher) {
         klang.fieber();
         sage(f === 2 ? "Fieber! Punkte ×2" : "Fieber! Punkte ×3", "fieber");
@@ -315,7 +340,6 @@ export function TorLauf({
     // eine neue Strecke alle paar Tore
     const neueStrecke = streckeNach(toreRef.current);
     if (neueStrecke !== streckeNach(toreRef.current - 1)) {
-      setStrecke(neueStrecke);
       setTimeout(() => {
         if (welt.current.aus !== null) return;
         klang.strecke();
@@ -391,8 +415,13 @@ export function TorLauf({
         w.spieler += v * dt;
         w.punkte += (w.spieler - alt) * TOR_PUNKTE.meter * w.fieber;
         w.schritt += v * dt * 0.9;
-        w.spur += (w.ziel - w.spur) * Math.min(1, dt * 16);
-        if (Math.abs(w.ziel - w.spur) < 0.01) w.spur = w.ziel;
+        // weich auf die neue Spur gleiten (Feder statt Sprung), die Kamera folgt noch ruhiger
+        const f = feder(w.spur, w.spurV, w.ziel, dt);
+        w.spur = f.x;
+        w.spurV = f.v;
+        const k = feder(w.kamera, w.kameraV, w.spur, dt, KAMERA_FEDER);
+        w.kamera = k.x;
+        w.kameraV = k.v;
         if (w.sprung !== null) {
           w.sprung += dt;
           if (w.sprung >= SPRUNG_DAUER) {
@@ -429,7 +458,8 @@ export function TorLauf({
         }
         w.dinge = w.dinge.filter((d) => d.s > w.spieler - 3).sort((a, b) => a.s - b.s);
         if (w.tor && !w.tor.durch && alt < w.tor.s && w.spieler >= w.tor.s) torDurch(w.tor);
-        if (w.alt && w.spieler > w.alt.s + 6) w.alt = null;
+        // die Torreihe, durch die er gelaufen ist, gleich weg (sie stand sonst groß vor dem Läufer)
+        if (w.alt && w.spieler > w.alt.s + 1.2) w.alt = null;
         erzeuge();
         // Rekord geknackt (einmal)
         if (rekord > 0 && !rekordGeknackt.current && w.punkte > rekord) {
@@ -449,7 +479,6 @@ export function TorLauf({
       w.weg = w.weg.filter((x) => x.t < 1.2);
       w.wackeln = Math.max(0, w.wackeln - dt);
       if (punkteEl.current) punkteEl.current.textContent = Math.floor(w.punkte).toLocaleString("de-AT");
-      if (meterEl.current) meterEl.current.textContent = `${Math.floor(w.spieler).toLocaleString("de-AT")} m`;
       zeichne(g, w, berge, himmelSterne);
     };
     id = requestAnimationFrame(schritt);
@@ -503,6 +532,11 @@ export function TorLauf({
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const w = welt.current;
+      // gedrückt halten wechselt nicht Spur um Spur
+      if (e.repeat && /^(Arrow(Left|Right|Up)|[aAdDwW ])$/.test(e.key)) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") geheZu(w.ziel - 1);
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") geheZu(w.ziel + 1);
       else if (e.key === "ArrowUp" || e.key === " " || e.key === "w" || e.key === "W") springe();
@@ -518,31 +552,35 @@ export function TorLauf({
     return () => window.removeEventListener("keydown", onKey);
   }, [geheZu, springe]);
 
-  const geste = useRef<{ id: number; x: number; y: number; t: number; bewegt: boolean } | null>(null);
+  /** ein Finger auf der Strecke; `fertig`: dieser Wisch hat schon gelenkt (je Wisch nur einmal) */
+  const geste = useRef<{ id: number; x: number; y: number; t: number; weit: number; fertig: boolean } | null>(null);
   const runter = (e: ReactPointerEvent<HTMLDivElement>) => {
-    geste.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), bewegt: false };
+    if (!e.isPrimary) return;
+    geste.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), weit: 0, fertig: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ohne Capture geht es auch
+    }
   };
   const zieht = (e: ReactPointerEvent<HTMLDivElement>) => {
     const z = geste.current;
     if (!z || z.id !== e.pointerId) return;
     const dx = e.clientX - z.x;
     const dy = e.clientY - z.y;
-    if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy)) {
-      geheZu(welt.current.ziel + (dx > 0 ? 1 : -1));
-      // ein langer Wisch geht über zwei Spuren
-      z.x = e.clientX;
-      z.y = e.clientY;
-      z.bewegt = true;
-    } else if (dy < -26 && Math.abs(dy) > Math.abs(dx) && !z.bewegt) {
-      springe();
-      z.bewegt = true;
-    }
+    z.weit = Math.max(z.weit, Math.hypot(dx, dy));
+    if (z.fertig) return;
+    const r = wischRichtung(dx, dy, wischSchwelle(masse.current.w));
+    if (!r) return;
+    z.fertig = true;
+    if (r === "hoch") springe();
+    else geheZu(welt.current.ziel + (r === "rechts" ? 1 : -1));
   };
   const hoch = (e: ReactPointerEvent<HTMLDivElement>) => {
     const z = geste.current;
     geste.current = null;
-    if (!z || z.id !== e.pointerId || z.bewegt || performance.now() - z.t > 350) return;
-    // antippen: links oder rechts vom Läufer
+    if (!z || z.id !== e.pointerId || z.fertig || z.weit > TIPP_WEG || performance.now() - z.t > TIPP_ZEIT) return;
+    // kurz antippen: links oder rechts vom Läufer (eine Spur)
     const r = e.currentTarget.getBoundingClientRect();
     const laeufer = aufSchirm(welt.current.spur, 0).x;
     geheZu(welt.current.ziel + (e.clientX - r.left < laeufer ? -1 : 1));
@@ -553,18 +591,33 @@ export function TorLauf({
   const kartenStand: Stand = frage?.stand ? { wahl: frage.optionen[frage.stand.i], richtig: frage.stand.ok } : null;
   const spuren = frage ? torSpuren(frage.optionen.length) : [];
   const lang = frage ? frage.optionen.some((o) => o.length > 12) : false;
+  // die eine Zeile über dem Satz: der Auftrag der Karte; nach einer falschen Antwort die Regel (vorher ein Schild über der Strecke)
+  const zeile = !frage
+    ? null
+    : frage.stand
+      ? frage.stand.ok
+        ? { text: "Richtig!", art: "richtig" }
+        : frage.karte.regel
+          ? { text: gesetzt(frage.karte, frage.karte.regel), art: "regel" }
+          : { text: `Richtig ist: ${frage.karte.richtig}`, art: "regel" }
+      : frage.karte.auftrag
+        ? { text: frage.karte.auftrag, art: "auftrag" }
+        : null;
 
   return (
     <div className="tl" data-fieber={faktor > 1 ? faktor : undefined} data-aus={herzen <= 0 ? "" : undefined} data-testid="tl">
       <Funkenregen ref={funkenRef} />
       <div className="tl-frage" data-leer={frage ? undefined : ""} data-stand={frage?.stand ? (frage.stand.ok ? "richtig" : "falsch") : undefined}>
         {frage ? (
-          <>
-            <div className="bwf-blatt tl-blatt" key={frage.id} data-testid="tl-frage">
-              <p className="bwf-auftrag">{frage.stand ? (frage.stand.ok ? "Richtig!" : `Richtig ist: ${frage.karte.richtig}`) : (frage.karte.auftrag ?? "Lauf durch das richtige Tor.")}</p>
-              <div className="bwf-satz">
-                <KartenInhalt karte={frage.karte} stand={kartenStand} />
-              </div>
+          <div className="bwf-blatt tl-blatt" key={frage.id} data-testid="tl-frage">
+            {zeile && (
+              <p className="bwf-auftrag tl-zeile" data-art={zeile.art} role={zeile.art === "regel" ? "status" : undefined}>
+                {zeile.art === "regel" && frage.karte.regel && <Lightbulb size={15} aria-hidden />}
+                <span>{zeile.text}</span>
+              </p>
+            )}
+            <div className="bwf-satz tl-satz">
+              <KartenInhalt karte={frage.karte} stand={kartenStand} />
             </div>
             <div className="tl-antworten" data-lang={lang ? "" : undefined} role="group" aria-label="Antworten: tipp eine an, um auf ihre Spur zu wechseln">
               {frage.optionen.map((o, i) => {
@@ -574,7 +627,7 @@ export function TorLauf({
                     key={o}
                     type="button"
                     className="tl-antwort ohne-druck"
-                    style={{ "--farbe": TOR_FARBEN[spur], "--dunkel": TOR_DUNKEL[spur], gridColumn: spur + 1 } as CSSProperties}
+                    style={{ "--farbe": TOR_FARBEN[spur], "--dunkel": TOR_DUNKEL[spur], "--i": i, gridColumn: spur + 1 } as CSSProperties}
                     data-hier={ziel === spur && !frage.stand ? "" : undefined}
                     data-richtig={frage.stand && frage.optionen[i] === frage.karte.richtig ? "" : undefined}
                     data-falsch={frage.stand && !frage.stand.ok && frage.stand.i === i ? "" : undefined}
@@ -587,7 +640,7 @@ export function TorLauf({
                 );
               })}
             </div>
-          </>
+          </div>
         ) : (
           <p className="tl-warte">{karte ? "Gleich kommt die nächste Frage …" : "Neue Fragen werden gemischt …"}</p>
         )}
@@ -604,42 +657,30 @@ export function TorLauf({
           aria-label="Laufstrecke: wisch nach links oder rechts, um die Spur zu wechseln, nach oben, um zu springen"
           role="img"
         />
+        {/* nur drei Anzeigen in einer Zeile: Herzen, Punkte, Fieber */}
         <div className="tl-stand">
-          <div className="tl-links">
-            <div className="tl-herzen" role="img" aria-label={`${herzen} von ${TOR_HERZEN} Herzen`} data-testid="tl-herzen">
-              {Array.from({ length: TOR_HERZEN }, (_, i) => (
-                <Heart key={i} size={20} strokeWidth={2.2} fill="currentColor" data-an={i < herzen ? "" : undefined} aria-hidden />
-              ))}
-            </div>
-            <span className="bw-serie" data-fieber={faktor > 1 ? "" : undefined} aria-label={faktor > 1 ? `Fieber: Punkte mal ${faktor}` : `${serie} von ${TOR_FIEBER_AB} richtigen Antworten bis zum Fieber`} data-testid="tl-serie">
-              <Flame size={16} strokeWidth={2.2} fill={serie > 0 ? "currentColor" : "none"} aria-hidden />
-              {faktor > 1 ? (
-                <b key={faktor}>×{faktor}</b>
-              ) : (
-                <span className="bw-serie-punkte" aria-hidden>
-                  {Array.from({ length: TOR_FIEBER_AB }, (_, i) => (
-                    <i key={i} data-an={i < serie ? "" : undefined} />
-                  ))}
-                </span>
-              )}
-            </span>
+          <div className="tl-herzen" role="img" aria-label={`${herzen} von ${TOR_HERZEN} Herzen`} data-testid="tl-herzen">
+            {Array.from({ length: TOR_HERZEN }, (_, i) => (
+              <Heart key={i} size={18} strokeWidth={2.2} fill="currentColor" data-an={i < herzen ? "" : undefined} aria-hidden />
+            ))}
           </div>
           <div className="tl-punkte" aria-hidden data-testid="tl-punkte">
             <b ref={punkteEl}>0</b>
-            <small>{rekord > 0 ? `Rekord ${rekord.toLocaleString("de-AT")}` : "Punkte"}</small>
+            {rekord > 0 && <small>Rekord {rekord.toLocaleString("de-AT")}</small>}
           </div>
-          <div className="tl-rechts">
-            <span className="tl-meter" ref={meterEl} aria-hidden>
-              0 m
-            </span>
-            <span className="tl-strecke-nr">Strecke {strecke}</span>
-          </div>
+          <span className="bw-serie tl-serie" data-fieber={faktor > 1 ? "" : undefined} aria-label={faktor > 1 ? `Fieber: Punkte mal ${faktor}` : `${serie} von ${TOR_FIEBER_AB} richtigen Antworten bis zum Fieber`} data-testid="tl-serie">
+            <Flame size={16} strokeWidth={2.2} fill={serie > 0 ? "currentColor" : "none"} aria-hidden />
+            {faktor > 1 ? (
+              <b key={faktor}>×{faktor}</b>
+            ) : (
+              <span className="bw-serie-punkte" aria-hidden>
+                {Array.from({ length: TOR_FIEBER_AB }, (_, i) => (
+                  <i key={i} data-an={i < serie ? "" : undefined} />
+                ))}
+              </span>
+            )}
+          </span>
         </div>
-        {frage?.stand && !frage.stand.ok && frage.karte.regel && (
-          <p className="bwf-regel tl-regel" role="status">
-            <Lightbulb size={16} aria-hidden /> {gesetzt(frage.karte, frage.karte.regel)}
-          </p>
-        )}
         {countdown !== null && (
           <p className="tl-countdown" key={countdown} aria-live="polite">
             {countdown > 0 ? countdown : "Los!"}
@@ -650,7 +691,13 @@ export function TorLauf({
             {a.text}
           </p>
         ))}
-        {countdown !== null && countdown > 0 && <p className="tl-tipp">Wisch nach links und rechts. Nach oben springt.</p>}
+        {countdown !== null && countdown > 0 && (
+          <p className="tl-tipp">
+            Lauf durch das richtige Tor.
+            <br />
+            Wisch nach links oder rechts, nach oben springt.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -713,7 +760,7 @@ export function TorLauf({
     g.arc(sx, sy, 18, 0, Math.PI * 2);
     g.fill();
     // Berge (ein wenig Bewegung mit der Spur)
-    const verschieb = (w.spur - 1) * -8;
+    const verschieb = (w.kamera - 1) * -8;
     g.fillStyle = look.berge;
     g.beginPath();
     g.moveTo(-30, horizont + 1);
@@ -787,6 +834,38 @@ export function TorLauf({
       g.closePath();
       g.fill();
     }
+    // vor der Torreihe zeigen Pfeile in der Farbe jedes Tors auf seiner Spur nach vorn: man sieht schon von weitem,
+    // welche Spur zu welcher Antwort führt
+    if (w.tor && !w.tor.durch) {
+      const zt = w.tor.s - w.spieler;
+      if (zt > 0 && zt < SICHT * 1.3) {
+        for (const sp of torSpuren(w.tor.optionen.length)) {
+          for (let n = 1; n <= 3; n++) {
+            const z0 = zt - 1.5 - n * 3;
+            if (z0 < nah + 1) continue;
+            // ein Winkel „^“, der nach vorn zeigt: hinten offen, vorn die Spitze
+            const l0 = pt(sp - 0.32, z0);
+            const kerbe = pt(sp, z0 + 0.9);
+            const r0 = pt(sp + 0.32, z0);
+            const r1 = pt(sp + 0.32, z0 + 0.6);
+            const spitze = pt(sp, z0 + 1.5);
+            const l1 = pt(sp - 0.32, z0 + 0.6);
+            g.globalAlpha = 0.85 - n * 0.15;
+            g.fillStyle = TOR_FARBEN[sp];
+            g.beginPath();
+            g.moveTo(l0.x, l0.y);
+            g.lineTo(kerbe.x, kerbe.y);
+            g.lineTo(r0.x, r0.y);
+            g.lineTo(r1.x, r1.y);
+            g.lineTo(spitze.x, spitze.y);
+            g.lineTo(l1.x, l1.y);
+            g.closePath();
+            g.fill();
+          }
+        }
+        g.globalAlpha = 1;
+      }
+    }
     // die Spuren: gestrichelte Linien
     g.strokeStyle = "rgba(255,255,255,0.8)";
     for (const seite of [0.5, 1.5]) {
@@ -818,7 +897,8 @@ export function TorLauf({
     const liste: Zeichen[] = [];
     for (const d of w.dinge) {
       const z = d.s - w.spieler;
-      if (z > SICHT || z < -4) continue;
+      // was hinter dem Läufer liegt, nicht mehr groß vor die Kamera malen
+      if (z > SICHT || z < -1.2) continue;
       liste.push({ z, mal: () => ding(g, d.art, d.spur, z, 0, 1) });
     }
     for (const x of w.weg) {
@@ -829,7 +909,18 @@ export function TorLauf({
     for (const tor of [w.tor, w.alt]) {
       if (!tor || tor.s - w.spieler > SICHT * 1.3) continue;
       const z = tor.s - w.spieler;
-      liste.push({ z, mal: () => torReihe(g, tor, z) });
+      if (z < -1.2) continue;
+      // ein Tor, durch das er gerade gelaufen ist, blendet aus
+      const alpha = z >= 0 ? 1 : Math.max(0, 1 + z / 1.2);
+      liste.push({
+        z,
+        mal: () => {
+          g.save();
+          g.globalAlpha = alpha;
+          torReihe(g, tor, z);
+          g.restore();
+        },
+      });
     }
     liste.sort((a, b) => b.z - a.z);
     for (const x of liste) if (x.z > 0.3) x.mal();
@@ -1052,7 +1143,7 @@ function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: numb
     // hingefallen: kippt zur Seite
     g.rotate(Math.min(1.3, w.aus * 3));
     g.translate(0, Math.min(r * 0.4, w.aus * r));
-  } else g.rotate((w.ziel - w.spur) * -0.35);
+  } else g.rotate(Math.max(-0.26, Math.min(0.26, w.spurV * 0.045)));
   g.scale(1 / quetsch, quetsch);
   if (w.unverwundbar > 0 && Math.floor(w.unverwundbar * 10) % 2 === 0) g.globalAlpha = 0.45;
   // Beine
