@@ -25,7 +25,9 @@ import { alsEntwurf, bestandZur, oberfaehigkeit, passtZurFaehigkeit } from "./ma
 import { LERNKONTROLLE } from "./quick-round";
 import { nextSteps } from "./recommend";
 import * as repo from "./repo";
-import { fachAus, schulstufe } from "./school";
+import { fachAus, klassenLabel, schulstufe } from "./school";
+import { ohneAusgeblendete } from "./bewertungen";
+import { istErklaerVorlage } from "./generators";
 import { alleFachNamen } from "./faecher";
 import { analyzeStudent, buildWorksheet, generatorAufgaben, type BuildRequest } from "./service";
 import type { Art } from "./steuerung-regeln";
@@ -1345,6 +1347,48 @@ export function generatorAufgabenZur(unitId: number, skillId: string, anzahl?: n
   return { aufgaben: generatorAufgabenVon({ ...a, count }), difficulty: a.difficulty, count: a.count };
 }
 
+/** Ob die Aufgaben nur aus den allgemeinen Vorlagen bestehen (mindestens die Hälfte), oder es keine gibt. */
+export function nurVorlagen(aufgaben: Pick<TaskDraft, "prompt">[]): boolean {
+  if (!aufgaben.length) return true;
+  return aufgaben.filter((t) => istErklaerVorlage(t.prompt)).length * 2 >= aufgaben.length;
+}
+
+/**
+ * Echte Aufgaben von der KI statt der Vorlagen, für „Übungen senden“ (wie „Neue Aufgaben erstellen“, Funktion `neue_aufgabe`, lib/ki-nachschub.ts):
+ * nur wenn die KI im Unterricht darf (an, Budget, Grenze je Schüler, nicht manuell). Leer, wenn nicht oder wenn nichts Passendes kam.
+ */
+async function kiStattVorlagen(unitId: number, a: Auftrag, teacherId: number | null): Promise<TaskDraft[]> {
+  const { kiTor } = await import("./steuerung");
+  if (!kiTor(a.student.id).erlaubt) return [];
+  try {
+    const { generateWithAI } = await import("./ai/features");
+    const { contextForAI, studentContext, wortartenSetting } = await import("./builder");
+    const ctx = studentContext(a.student.id);
+    const used = (db().prepare("SELECT t.prompt FROM tasks t JOIN assignments x ON x.worksheet_id = t.worksheet_id WHERE x.unit_id = ?").all(unitId) as { prompt: string }[]).map((u) => u.prompt);
+    const tasks = await generateWithAI(
+      {
+        subject: a.skill.subject,
+        level: klassenLabel(a.student.school_type, a.student.klasse),
+        skills: [{ id: a.skill.id, name: a.skill.name, area: a.skill.area, difficulty: a.difficulty }],
+        count: a.count,
+        categories: [],
+        studentContext: ctx ? contextForAI(ctx, [a.skill.id]) : null,
+        focusNote: `${a.kontrolle ? "Kurze Lernkontrolle: ein Versuch, ohne Hilfen. " : ""}Echte Übungsaufgaben zum Rechnen oder Lösen, keine Aufgaben wie „Erkläre …“ oder „Erfinde eine eigene Aufgabe …“.`,
+        avoid: used,
+        wortarten: wortartenSetting([a.skill.id], a.student.school_type, a.student.klasse ?? 1, ctx),
+      },
+      { teacherId, unitId, studentId: a.student.id, trigger: "ohne_aufgaben" },
+      "neue_aufgabe",
+    );
+    return ohneAusgeblendete((tasks ?? []).map((t) => (t.skillId ? t : { ...t, skillId: a.skill.id })))
+      .filter((t) => !t.data.pruefen?.length && !istErklaerVorlage(t.prompt) && passtZurFaehigkeit(t, a.skill.id, oberfaehigkeit))
+      .slice(0, a.count);
+  } catch (e) {
+    console.error("[KI statt Vorlagen]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
 /** Woraus eine bereite Übung gebaut ist; ändert sich etwas davon (Plan, Stufe, Anzahl, Beispiel), passt sie nicht mehr. */
 const schluesselVon = (schrittId: number, a: Auftrag) => JSON.stringify([schrittId, a.skill.id, a.kontrolle, a.difficulty, a.count, a.kind, a.seed, ...(a.ohne.length ? [a.ohne] : [])]);
 
@@ -1472,7 +1516,17 @@ export async function sendeAusGenerator(
   const bereit = !ki && schritt && schritt.id === schrittId && ausDemGenerator(skill.id) ? bereitFuer(unit.id, schritt.id, schluesselVon(schritt.id, a)) : null;
   // otherwise the same tasks the step shows (never the worked example of the skill); writing tasks and word lists as before;
   // `ki`: the tasks of the KI the teacher saw in the preview (lib/ki-nachschub.ts), exactly these
-  const aufgaben = ki ?? bereit ?? (ausDemGenerator(skill.id) ? generatorAufgabenVon(a) : null);
+  let aufgaben = ki ?? bereit ?? (ausDemGenerator(skill.id) ? generatorAufgabenVon(a) : null);
+  // nur Vorlagen („Erkläre …“, „Erfinde eine eigene Aufgabe zu …“) oder gar nichts: die KI erstellt echte Aufgaben, wenn sie darf
+  // (niko 29.11.2026: „wenn es keine aufgaben gibt dann soll die KI Aufgaben erstellen“)
+  let vonKi = Boolean(ki);
+  if (!ki && !bereit && ausDemGenerator(skill.id) && nurVorlagen(aufgaben ?? [])) {
+    const neu = await kiStattVorlagen(unit.id, a, teacherId);
+    if (neu.length) {
+      aufgaben = neu;
+      vonKi = true;
+    }
+  }
   let worksheetId = 0;
   try {
     worksheetId = aufgaben?.length
@@ -1487,7 +1541,7 @@ export async function sendeAusGenerator(
             difficulty: a.difficulty,
             task_type: "mixed",
             kind: a.kind ?? "uebung",
-            source: ki ? "ki" : "generator",
+            source: vonKi ? "ki" : "generator",
             skill_ids: [skill.id],
             student_id: student.id,
             teacher_id: teacherId,
