@@ -26,7 +26,7 @@ import { Abriss, Funken, vibriere } from "./SpielTeile";
 import { BlockFeld, FrageKopf, FrageLeiste, type BlockAntwort, type BlockFrage } from "./BlockFeld";
 import { BrettFrage, brettOptionen } from "./BrettFrage";
 import { aufTon, setzeTon, tonAn } from "./klang";
-import { aufMusik, musikAn, setzeMusik } from "./musik";
+import { aufMusik, musikAn, setzeMusik, TORLAUF_MUSIK } from "./musik";
 import { BlockMusik } from "./BlockMaskottchen";
 import { FunkelFeld, FunkelKopf, type FunkelFrage } from "./FunkelFeld";
 import { FunkelZeichen, MiniFunkel } from "./FunkelSteine";
@@ -161,6 +161,7 @@ export function Lernspiel({
   funkelRekord = 0,
   funkelLink,
   torRekord = 0,
+  torHeute = 0,
   torLink,
   bestenliste: bestenlisteAnfang,
   arenaLink,
@@ -198,6 +199,8 @@ export function Lernspiel({
   funkelLink?: string;
   /** der beste Torlauf-Stand des Schülers (0: noch keiner) */
   torRekord?: number;
+  /** Torlauf: so viele Tore heute schon richtig (Tagesziel; lib/lernspiele.ts `torHeuteRichtig`) */
+  torHeute?: number;
   /** Torlauf: wie `bloeckeLink` („…?modus=tor&art=“) */
   torLink?: string;
   /** Blockwerk oder Funkelfeld: die Bestenliste aller Schüler (lib/lernspiele.ts bloeckeBestenliste) */
@@ -317,6 +320,11 @@ export function Lernspiel({
     if (brettHerzen.current === h) return;
     brettHerzen.current = h;
     setBrettHerzenN((n) => n + 1);
+  }, []);
+  // Torlauf-Tagesziel: der Stand vom Laden der Seite plus die richtigen Tore seither (ein neuer Lauf beginnt damit)
+  const torHeuteJetzt = useRef(torHeute);
+  const torRichtig = useCallback(() => {
+    torHeuteJetzt.current += 1;
   }, []);
   // Blockwerk: zählt jeden Zug am Brett (dann wird der Stand gemerkt)
   const [feldN, setFeldN] = useState(0);
@@ -1051,8 +1059,8 @@ export function Lernspiel({
               {ton ? <Volume2 size={22} aria-hidden /> : <VolumeX size={22} aria-hidden />}
             </button>
           )}
-          {/* Blockwerk: Spielmusik an oder aus (musik.ts); ohne Töne schweigt sie auch */}
-          {brett === "bloecke" && ton && (
+          {/* Blockwerk und Torlauf: Spielmusik an oder aus (musik.ts); ohne Töne schweigt sie auch */}
+          {(brett === "bloecke" || brett === "tor") && ton && (
             <button type="button" className="ls-zu ls-musik treffer" onClick={() => setzeMusik(!musik)} aria-pressed={!musik} aria-label={musik ? "Musik ausschalten" : "Musik einschalten"} data-testid="ls-musik">
               <Music size={21} aria-hidden />
             </button>
@@ -1745,6 +1753,7 @@ export function Lernspiel({
       {kopf}
       {duell?.leiste}
       {brett === "bloecke" && <BlockMusik />}
+      {brett === "tor" && <BlockMusik stuecke={TORLAUF_MUSIK} />}
       {brett === "bloecke" && (
         <BlockFeld
           key={`brett-${blockAnfang.n}`}
@@ -1760,7 +1769,7 @@ export function Lernspiel({
         />
       )}
       {brett === "funkel" && <FunkelFeld key={`brett-${blockAnfang.n}`} aktiv={!frage} antwort={blockAntwort} onFrage={blockFrage} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={funkelRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} />}
-      {brett === "tor" && <TorLauf key={`brett-${blockAnfang.n}`} karte={laedt ? null : aktuell} frageId={`${rundeId}-${pos}`} onPruefe={reihePruefe} onWeiter={reiheWeiter} onUeberspringen={naechste} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={torRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} />}
+      {brett === "tor" && <TorLauf key={`brett-${blockAnfang.n}`} karte={laedt ? null : aktuell} frageId={`${rundeId}-${pos}`} onPruefe={reihePruefe} onWeiter={reiheWeiter} onUeberspringen={naechste} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={torRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} heute={torHeuteJetzt.current} onTorRichtig={torRichtig} />}
       {(!bloecke || (frage && !imBrett)) && inhalt}
       {abriss}
     </div>

@@ -1,7 +1,9 @@
 import "@/components/lernen/spiele.css";
 import "@/components/lernen/torlauf.css";
 import Link from "next/link";
-import { Atom, Brain, CalendarDays, ChevronRight, Flame, MapPinned } from "lucide-react";
+import { Atom, Brain, CalendarDays, ChevronRight, Flame, MapPinned, Star } from "lucide-react";
+import type { CSSProperties } from "react";
+import { TAGESZIEL } from "@/lib/torlauf";
 import { serie, skillFuerSpiel, spielWoher } from "@/lib/lernspiele";
 import { hatEndlos, istNeuesSpiel, torTauglich, type BestenZeile, SPIEL_ARTEN, SPIEL_DEKO, SPIEL_FACH, SPIEL_KURZ, SPIEL_TITEL, type SpielArt, type SpielVorschlag } from "@/lib/lernspiele-typen";
 import { Aufklappen } from "@/components/ui";
@@ -32,6 +34,7 @@ export function SpieleListe({
   funkelPlatz,
   tor,
   torPlatz,
+  torHeute = 0,
   glas,
   wort,
   phantom,
@@ -57,6 +60,8 @@ export function SpieleListe({
   /** Torlauf: wie `bloecke` (lib/torlauf.ts), mit einem Spiel, das Antworten zum Wählen hat; ohne Angabe keine Kachel */
   tor?: (art: SpielArt) => string;
   torPlatz?: BestenZeile | null;
+  /** Torlauf: so viele Tore heute richtig (Tagesziel, lib/torlauf.ts `TAGESZIEL`) */
+  torHeute?: number;
   /** Glasklar (lib/glasklar.ts): wohin die Kachel führt, das passendste Thema und der eigene Platz; ohne Angabe keine Kachel */
   glas?: { href: string; thema: string; platz?: BestenZeile | null };
   /** Wortschloss (lib/wortschloss.ts): wie `glas` */
@@ -250,6 +255,20 @@ export function SpieleListe({
               {istNeuesSpiel("tor", heute) && <span className="sp-schild">Neu</span>}
             </span>
             <span className="sp-kurz">Lauf durch das Tor mit der richtigen Antwort. Fragen aus {SPIEL_TITEL[torArt]}.</span>
+            <span className={torHeute >= TAGESZIEL ? "sp-tagesziel" : "sp-tagesziel text-ink-2"} data-geschafft={torHeute >= TAGESZIEL ? "" : undefined} data-testid="spiele-torlauf-tagesziel">
+              {torHeute >= TAGESZIEL ? (
+                <>
+                  <Star size={13} fill="currentColor" aria-hidden /> Tagesziel geschafft
+                </>
+              ) : (
+                <>
+                  <span className="whitespace-nowrap">
+                    Tagesziel {torHeute} von {TAGESZIEL}
+                  </span>
+                  <i style={{ "--anteil": `${(torHeute / TAGESZIEL) * 100}%` } as CSSProperties} aria-hidden />
+                </>
+              )}
+            </span>
             {torPlatz && (
               <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-torlauf-platz">
                 Platz {torPlatz.platz} · Rekord {torPlatz.punkte.toLocaleString("de-AT")}

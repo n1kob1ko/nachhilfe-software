@@ -554,6 +554,18 @@ Läufer mit blauem Schulrucksack) und eigenem Look, kein Nachbau eines bekannten
   Strecke nur Herzen, Punkte, Fieber (Meter und Streckennummer sind weg). Vor den Toren zeigen Pfeile in der Torfarbe
   auf jeder Spur nach vorn; eine durchlaufene Torreihe blendet sofort aus. Höchstens zwei Ansagen zugleich, statt „+100“
   hüpfen die Punkte.
+- **Mehr Spiel** (niko 2026-11-29 „was noch um das spiel zu verbessern?“, „Beides“): **Power-ups** (`powerUpNach`, nach
+  etwa jeder elften Reihe auf einer freien Spur, eines zugleich): Magnet (8 s holt er Sterne von allen Spuren) und Schild
+  (fängt den nächsten Stoß an Kiste, Hürde oder Wand ab, nie eine falsche Antwort); beide stehen neben den Herzen.
+  **Knapp vorbei** (`knappVorbei`): eine Kiste, die man im Spurwechsel um weniger als eine Spur verfehlt, +25 mal Fieber.
+  **Goldtor** (`istGoldtor`): das letzte Tor jeder Strecke, goldene Balken und Karte, Punkte ×2 (mal Fieber).
+  **Tagesziel** 10 richtige Tore am Tag (`TAGESZIEL`, `torHeuteRichtig` zählt die fertigen Runden eines Torlaufs am
+  Wiener Tag, das Spiel zählt im Lauf weiter): beim Countdown, mit Feier im Lauf und als Balken auf der Kachel im Tab
+  „Spiele“.
+- **Bilder und Musik** (Higgsfield, 2026-11-29, gut 16 Credits): die Figur in sechs Posen (laufen a/b, springen,
+  stolpern, jubeln, traurig) und ein gemalter Himmel je Strecke in `public/spiele/torlauf/`; die Leinwand nimmt sie, wenn
+  sie geladen sind, sonst zeichnet sie Figur und Himmel selbst. Laufmusik `public/spiele/torlauf/musik.mp3` (eine Minute,
+  Schleife) über `musik.ts` wie Blockwerk, mit dem Noten-Knopf im Kopf.
 - **Tore**: oben steht die Frage mit den Antworten (bis zu drei, `torOptionen`: die richtige und die ersten falschen
   der Karte, die richtige je Karte an fester, aber anderer Stelle). Die Torreihe kommt erst, wenn man die Frage mindestens
   6,5 s lesen konnte (später 4,5 s), vor und hinter den Toren bleibt die Strecke frei. Ein Tipp auf eine Antwort oben
