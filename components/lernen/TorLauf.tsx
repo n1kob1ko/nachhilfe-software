@@ -83,13 +83,13 @@ const LOOKS: (Look & { name: string })[] = [
 const lookFuer = (strecke: number) => LOOKS[(strecke - 1) % LOOKS.length];
 
 /**
- * Die gemalten Bilder (niko 2026-11-29 „animation über higgsfield?“, mit Higgsfield gemacht): die Figur in sechs Posen
+ * Die gemalten Bilder (niko 2026-11-29 „animation über higgsfield?“, mit Higgsfield gemacht): die Figur in sieben Posen (die Rutsch-Pose kam mit dem Ducken dazu)
  * und ein Himmel je Strecke, in public/spiele/torlauf/. Bis sie geladen sind (oder wenn eines fehlt), zeichnet die
  * Leinwand Figur und Himmel selbst wie vorher.
  */
-type Pose = "lauf-a" | "lauf-b" | "sprung" | "stolpern" | "jubel" | "traurig";
+type Pose = "lauf-a" | "lauf-b" | "sprung" | "stolpern" | "jubel" | "traurig" | "rutschen";
 /** Breite und Höhe der Posen in Pixeln (alle im selben Maßstab geschnitten) */
-const FIGUR_GROESSE: Record<Pose, [number, number]> = { "lauf-a": [230, 308], "lauf-b": [223, 301], sprung: [243, 274], stolpern: [254, 283], jubel: [243, 282], traurig: [214, 272] };
+const FIGUR_GROESSE: Record<Pose, [number, number]> = { "lauf-a": [230, 308], "lauf-b": [223, 301], sprung: [243, 274], stolpern: [254, 283], jubel: [243, 282], traurig: [214, 272], rutschen: [290, 292] };
 const HIMMEL_DATEI: Record<string, string> = { Morgen: "morgen", Mittag: "mittag", Abend: "abend", Nacht: "nacht", Polarlicht: "polarlicht" };
 type Bilder = { figur: Record<Pose, HTMLImageElement>; himmel: Record<string, HTMLImageElement> };
 function ladeBilder(): Bilder {
@@ -1230,7 +1230,8 @@ export function TorLauf({
         g.stroke();
       } else if (art === "balken") {
         // Balken auf Kopfhöhe: zwei hohe Pfosten, ein dicker Balken in Gelb und Schwarz mit Pfeilen nach unten
-        // (darunter passt nur der geduckte Läufer)
+        // (darunter passt nur der geduckte Läufer; direkt über ihm halb durchsichtig, damit man die Figur sieht)
+        if (z < 0.5) g.globalAlpha *= 0.6;
         const b = s * 0.9;
         const unten = s * 0.4;
         const bh = s * 0.2;
@@ -1435,10 +1436,14 @@ function laeufer(g: CanvasRenderingContext2D, w: Welt, camX: number, boden: numb
   g.scale(1 / quetsch, quetsch);
   // ducken: flach und breit, nach vorn geneigt (rein und raus kurz weich)
   const duck = w.rutsch !== null && w.aus === null ? Math.max(0, Math.min(1, w.rutsch / 0.08, (RUTSCH_DAUER - w.rutsch) / 0.1)) : 0;
-  if (duck > 0) g.scale(1 + 0.14 * duck, 1 - 0.38 * duck);
+  // die gemalte Rutsch-Pose (Higgsfield) ist schon geduckt, sie wird nur etwas flacher; ohne sie wird die Sprung-Pose flach gedrückt
+  const rutschBild = figur?.rutschen;
+  const mitRutschBild = duck > 0.4 && !!rutschBild && rutschBild.complete && rutschBild.naturalWidth > 0;
+  if (mitRutschBild) g.scale(1, 0.72);
+  else if (duck > 0) g.scale(1 + 0.14 * duck, 1 - 0.38 * duck);
   if (w.unverwundbar > 0 && Math.floor(w.unverwundbar * 10) % 2 === 0) g.globalAlpha = 0.45;
   // die gemalte Figur (Higgsfield), wenn sie geladen ist: die Pose passt zu dem, was gerade passiert
-  const pose: Pose = w.aus !== null ? "traurig" : w.stolpern > 0.45 ? "stolpern" : w.sprung !== null ? "sprung" : duck > 0 ? "sprung" : w.jubel > 0 ? "jubel" : Math.sin(phase) > 0 ? "lauf-a" : "lauf-b";
+  const pose: Pose = w.aus !== null ? "traurig" : w.stolpern > 0.45 ? "stolpern" : w.sprung !== null ? "sprung" : mitRutschBild ? "rutschen" : duck > 0 ? "sprung" : w.jubel > 0 ? "jubel" : Math.sin(phase) > 0 ? "lauf-a" : "lauf-b";
   const bildPose = figur?.[pose];
   if (bildPose && bildPose.complete && bildPose.naturalWidth > 0) {
     if (w.aus !== null) g.rotate(-Math.min(1.3, w.aus * 3) * 0.85);

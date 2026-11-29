@@ -566,7 +566,9 @@ Läufer mit blauem Schulrucksack) und eigenem Look, kein Nachbau eines bekannten
   Wisch nach unten (am Laptop Pfeil runter oder S) lässt den Läufer 0,7 s geduckt rutschen (`RUTSCH_DAUER`); im Sprung
   landet er dabei sofort, ein Wisch nach oben beim Rutschen springt. Springen hilft unter einem Balken nicht, ausweichen
   schon. Auf der ersten Strecke kommen einzelne Balken, ab der zweiten auch ein Balken über alle drei Spuren. Beim ersten
-  Balken im Lauf sagt das Spiel einmal, wie Ducken geht.
+  Balken im Lauf sagt das Spiel einmal, wie Ducken geht. Die Figur rutscht in einer eigenen gemalten Pose
+  (`figur-rutschen.webp`, Higgsfield, 1,25 Credits, mit dem Posen-Blatt als Vorlage); fehlt das Bild, wird die
+  Sprung-Pose flach gedrückt.
 - **Zweite Chance** (niko 2026-11-29, „Ducken und Fehler-Goldtor“): eine Frage, die man im Lauf falsch hatte, kommt wie
   in allen Spielen drei Karten später wieder (`reihePruefe`) und steht dann auf einem Goldtor mit doppelten Punkten
   („Zweite Chance! Goldtor“, `istGoldtor(tore, wiederholung)`).
