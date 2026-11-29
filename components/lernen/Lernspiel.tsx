@@ -1769,7 +1769,7 @@ export function Lernspiel({
         />
       )}
       {brett === "funkel" && <FunkelFeld key={`brett-${blockAnfang.n}`} aktiv={!frage} antwort={blockAntwort} onFrage={blockFrage} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={funkelRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} />}
-      {brett === "tor" && <TorLauf key={`brett-${blockAnfang.n}`} karte={laedt ? null : aktuell} frageId={`${rundeId}-${pos}`} onPruefe={reihePruefe} onWeiter={reiheWeiter} onUeberspringen={naechste} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={torRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} heute={torHeuteJetzt.current} onTorRichtig={torRichtig} />}
+      {brett === "tor" && <TorLauf key={`brett-${blockAnfang.n}`} karte={laedt ? null : aktuell} frageId={`${rundeId}-${pos}`} onPruefe={reihePruefe} onWeiter={reiheWeiter} onUeberspringen={naechste} onPunkte={blockPunkteNeu} onEnde={blockEnde} rekord={torRekord} anfang={brettAnfang} onHerzen={brettHerzenNeu} heute={torHeuteJetzt.current} onTorRichtig={torRichtig} wiederholung={!!reihe[pos]?.wiederholung} />}
       {(!bloecke || (frage && !imBrett)) && inhalt}
       {abriss}
     </div>

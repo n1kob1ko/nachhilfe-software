@@ -171,7 +171,8 @@ test("ein Wisch braucht mehr Weg, wechselt nur eine Spur, und springen braucht e
   assert.equal(wischRichtung(-s - 1, -5, s), "links");
   assert.equal(wischRichtung(2, -s - 1, s), "hoch");
   assert.equal(wischRichtung(s, -s, s), null, "schräg: weder Spur noch Sprung");
-  assert.equal(wischRichtung(0, s + 10, s), null, "nach unten tut nichts");
+  assert.equal(wischRichtung(0, s + 10, s), "runter", "nach unten duckt");
+  assert.equal(wischRichtung(s, s, s), null, "schräg nach unten: nichts");
 });
 
 test("am Tor zählt die Spur, auf die der Läufer schon fast gewechselt hat", () => {
@@ -216,6 +217,34 @@ test("knapp vorbei nur bei einer Kiste, die man gerade noch verfehlt; das letzte
   assert.ok(!knappVorbei(kiste, 1.3), "das hätte getroffen");
   assert.ok(!knappVorbei(kiste, 2), "ganz auf der anderen Spur");
   assert.ok(!knappVorbei({ ...kiste, art: "huerde" }, 1.6));
-  const gold = Array.from({ length: 12 }, (_, i) => i).filter(istGoldtor);
+  const gold = Array.from({ length: 12 }, (_, i) => i).filter((i) => istGoldtor(i));
   assert.deepEqual(gold, [TORE_JE_STRECKE - 1, 2 * TORE_JE_STRECKE - 1]);
+  // eine Frage, die man falsch hatte, kommt als Goldtor wieder
+  assert.ok(istGoldtor(1, true));
+});
+
+test("Ducken: unter einem Balken nur geduckt durch, auch im Sprung stößt man sich, ausweichen geht", () => {
+  const balken = { s: 50, spur: 1, art: "balken" as const };
+  assert.ok(trifft(balken, 50, 1, 0));
+  assert.ok(trifft(balken, 50, 1, 1.2), "springen hilft nicht");
+  assert.ok(!trifft(balken, 50, 1, 0, false, true), "geduckt kommt man durch");
+  assert.ok(!trifft(balken, 50, 0, 0), "andere Spur");
+  // geduckt trifft eine Hürde trotzdem (man muss springen)
+  assert.ok(trifft({ s: 50, spur: 1, art: "huerde" }, 50, 1, 0, false, true));
+  assert.ok(passierbar([0, 1, 2].map((spur) => ({ s: 0, spur, art: "balken" as const }))), "unter Balken rutscht man durch");
+  // ein Balken über alle Spuren kommt erst ab Strecke 2, einzelne Balken schon auf der ersten
+  const rng = festerZufall(3);
+  let einzeln = 0;
+  let quer = 0;
+  for (let i = 0; i < 600; i++) {
+    const eins = reiheBei(0, 1, rng).filter((d) => d.art === "balken");
+    einzeln += eins.length;
+    assert.ok(eins.length <= 1);
+    if (reiheBei(0, 3, rng).filter((d) => d.art === "balken").length === 3) quer++;
+  }
+  assert.ok(einzeln > 50, `${einzeln} einzelne Balken`);
+  assert.ok(quer > 20, `${quer} quer`);
+  // kein Power-up unter einem Balken
+  const pu = powerUpNach([{ s: 40, spur: 0, art: "balken" }, { s: 40, spur: 1, art: "kiste" }], 40, () => 0, { schonDa: false, hatSchild: false });
+  assert.equal(pu!.spur, 2);
 });

@@ -562,6 +562,16 @@ Läufer mit blauem Schulrucksack) und eigenem Look, kein Nachbau eines bekannten
   **Tagesziel** 10 richtige Tore am Tag (`TAGESZIEL`, `torHeuteRichtig` zählt die fertigen Runden eines Torlaufs am
   Wiener Tag, das Spiel zählt im Lauf weiter): beim Countdown, mit Feier im Lauf und als Balken auf der Kachel im Tab
   „Spiele“.
+- **Ducken** (niko 2026-11-29 „ducken?“): Balken auf Kopfhöhe (gelb-schwarz, Pfeil nach unten). Ein klar senkrechter
+  Wisch nach unten (am Laptop Pfeil runter oder S) lässt den Läufer 0,7 s geduckt rutschen (`RUTSCH_DAUER`); im Sprung
+  landet er dabei sofort, ein Wisch nach oben beim Rutschen springt. Springen hilft unter einem Balken nicht, ausweichen
+  schon. Auf der ersten Strecke kommen einzelne Balken, ab der zweiten auch ein Balken über alle drei Spuren. Beim ersten
+  Balken im Lauf sagt das Spiel einmal, wie Ducken geht. Die Figur rutscht in einer eigenen gemalten Pose
+  (`figur-rutschen.webp`, Higgsfield, 1,25 Credits, mit dem Posen-Blatt als Vorlage); fehlt das Bild, wird die
+  Sprung-Pose flach gedrückt.
+- **Zweite Chance** (niko 2026-11-29, „Ducken und Fehler-Goldtor“): eine Frage, die man im Lauf falsch hatte, kommt wie
+  in allen Spielen drei Karten später wieder (`reihePruefe`) und steht dann auf einem Goldtor mit doppelten Punkten
+  („Zweite Chance! Goldtor“, `istGoldtor(tore, wiederholung)`).
 - **Bilder und Musik** (Higgsfield, 2026-11-29, gut 16 Credits): die Figur in sechs Posen (laufen a/b, springen,
   stolpern, jubeln, traurig) und ein gemalter Himmel je Strecke in `public/spiele/torlauf/`; die Leinwand nimmt sie, wenn
   sie geladen sind, sonst zeichnet sie Figur und Himmel selbst. Laufmusik `public/spiele/torlauf/musik.mp3` (eine Minute,

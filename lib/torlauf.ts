@@ -76,18 +76,22 @@ export function antwortAufSpur(anzahl: number, spur: number): number {
 /**
  * Kiste: hoch, nur ausweichen. Hürde: niedrig, ausweichen oder darüber springen. Stern: einsammeln.
  * Magnet und Schild (niko 2026-11-29 „was noch um das spiel zu verbessern?“): selten, einsammeln wie einen Stern.
+ * Balken (niko 2026-11-29 „ducken?“): hängt auf Kopfhöhe, ausweichen oder darunter durchrutschen (nach unten wischen).
  */
-export type DingArt = "kiste" | "huerde" | "stern" | PowerArt;
+export type DingArt = "kiste" | "huerde" | "balken" | "stern" | PowerArt;
 export type PowerArt = "magnet" | "schild";
 export type Ding = { s: number; spur: number; art: DingArt };
 export const istPower = (art: DingArt): art is PowerArt => art === "magnet" || art === "schild";
+/** Was ein Herz kostet, wenn man hineinläuft. */
+export const istHindernis = (art: DingArt) => art === "kiste" || art === "huerde" || art === "balken";
 
 /** Abstand zwischen zwei Reihen Hindernisse (m); auf späteren Strecken dichter. */
 export const reihenAbstand = (strecke: number, rng: () => number) => Math.max(9, 15 - strecke) + rng() * 5;
 
 /**
  * Eine Reihe Hindernisse an der Stelle `s`. Nie sind alle drei Spuren mit Kisten zu: es gibt immer eine freie Spur
- * oder eine, über die man springen kann. Auf der ersten Strecke höchstens ein Hindernis je Reihe.
+ * oder eine, über die man springen oder unter der man durchrutschen kann. Auf der ersten Strecke höchstens ein
+ * Hindernis je Reihe; ein Balken über alle drei Spuren (ducken!) kommt erst ab der zweiten.
  */
 export function reiheBei(s: number, strecke: number, rng: () => number): Ding[] {
   const spur = Math.floor(rng() * SPUREN);
@@ -97,19 +101,24 @@ export function reiheBei(s: number, strecke: number, rng: () => number): Ding[] 
   const sterne = (frei: number): Ding[] => (rng() < 0.55 ? Array.from({ length: 5 }, (_, i) => ({ s: s + 2.5 + i * 1.6, spur: frei, art: "stern" as const })) : []);
   const freieSpur = (belegt: number[]) => [0, 1, 2].filter((x) => !belegt.includes(x))[Math.floor(rng() * (SPUREN - belegt.length))];
   if (strecke <= 1 || r < 0.35) {
-    const art: DingArt = rng() < 0.6 ? "kiste" : "huerde";
+    const a = rng();
+    const art: DingArt = a < 0.5 ? "kiste" : a < 0.78 ? "huerde" : "balken";
     return [{ s, spur, art }, ...sterne(freieSpur([spur]))];
   }
-  if (r < 0.55) {
+  if (r < 0.5) {
     // eine Hürde über alle drei Spuren: springen
     return [0, 1, 2].map((x) => ({ s, spur: x, art: "huerde" as const }));
   }
-  if (r < 0.8 || strecke < 3) {
+  if (r < 0.62) {
+    // ein Balken über alle drei Spuren: ducken
+    return [0, 1, 2].map((x) => ({ s, spur: x, art: "balken" as const }));
+  }
+  if (r < 0.82 || strecke < 3) {
     // zwei Kisten, eine Spur bleibt frei
     return [{ s, spur, art: "kiste" }, { s, spur: andere, art: "kiste" }, ...sterne(freieSpur([spur, andere]))];
   }
-  // Kiste und Hürde: ausweichen oder springen
-  return [{ s, spur, art: "kiste" }, { s, spur: andere, art: "huerde" }, ...sterne(freieSpur([spur, andere]))];
+  // Kiste und Hürde oder Balken: ausweichen, springen oder ducken
+  return [{ s, spur, art: "kiste" }, { s, spur: andere, art: rng() < 0.5 ? "huerde" : "balken" }, ...sterne(freieSpur([spur, andere]))];
 }
 
 // ---------- Power-ups ----------
@@ -126,7 +135,7 @@ export const MAGNET_DAUER = 8;
  */
 export function powerUpNach(reihe: Ding[], s: number, rng: () => number, o: { schonDa: boolean; hatSchild: boolean }): Ding | null {
   if (o.schonDa || rng() >= POWER_CHANCE) return null;
-  const frei = [0, 1, 2].filter((sp) => !reihe.some((d) => d.spur === sp && (d.art === "kiste" || d.art === "huerde")));
+  const frei = [0, 1, 2].filter((sp) => !reihe.some((d) => d.spur === sp && istHindernis(d.art)));
   if (!frei.length) return null;
   const spur = frei[Math.floor(rng() * frei.length)];
   const art: PowerArt = o.hatSchild || rng() < 0.5 ? "magnet" : "schild";
@@ -142,8 +151,12 @@ export function powerUpNach(reihe: Ding[], s: number, rng: () => number, o: { sc
 export const KNAPP_PUNKTE = 25;
 export const knappVorbei = (d: Ding, spur: number) => d.art === "kiste" && Math.abs(d.spur - spur) > 0.42 && Math.abs(d.spur - spur) < 0.9;
 
-/** Das letzte Tor jeder Strecke ist ein Goldtor: doppelte Punkte (mal Fieber). */
-export const istGoldtor = (toreBisher: number) => toreBisher % TORE_JE_STRECKE === TORE_JE_STRECKE - 1;
+/**
+ * Das letzte Tor jeder Strecke ist ein Goldtor: doppelte Punkte (mal Fieber). Eine Frage, die man im Lauf falsch hatte,
+ * kommt ein paar Tore später wieder (Lernspiel.tsx `reihePruefe`) und steht dann auch auf einem Goldtor: die zweite
+ * Chance bringt doppelt (niko 2026-11-29, „Ducken und Fehler-Goldtor“).
+ */
+export const istGoldtor = (toreBisher: number, wiederholung = false) => wiederholung || toreBisher % TORE_JE_STRECKE === TORE_JE_STRECKE - 1;
 export const GOLD_FAKTOR = 2;
 
 /** So viele richtige Tore am Tag sind das Tagesziel. */
@@ -162,6 +175,12 @@ export const sprungHoehe = (t: number) => (t <= 0 || t >= SPRUNG_DAUER ? 0 : 4 *
 export const HUERDE_HOEHE = 0.45;
 /** So nah (m) ist ein Ding am Läufer, wenn es trifft. */
 export const NAEHE = 0.7;
+
+/**
+ * Ducken (niko 2026-11-29 „ducken?“): so lange rutscht der Läufer flach über den Boden (s). Ein Wisch nach unten im
+ * Sprung bricht den Sprung ab und rutscht gleich (man landet schnell), ein Wisch nach oben beim Rutschen springt.
+ */
+export const RUTSCH_DAUER = 0.7;
 
 // ---------- Steuern (niko 2026-11-29: „steuerung smoother, gerade sehr sensibel“) ----------
 
@@ -202,13 +221,14 @@ export const TIPP_ZEIT = 280;
 
 /**
  * Was ein Wisch bedeutet. Je Wisch höchstens EIN Spurwechsel (vorher ging ein langer Wisch über zwei Spuren, und ein
- * leicht schräger Wisch nach oben wechselte oft die Spur statt zu springen). Springen braucht einen klar senkrechten Wisch.
+ * leicht schräger Wisch nach oben wechselte oft die Spur statt zu springen). Springen und Ducken brauchen einen klar
+ * senkrechten Wisch.
  */
-export function wischRichtung(dx: number, dy: number, schwelle: number): "links" | "rechts" | "hoch" | null {
+export function wischRichtung(dx: number, dy: number, schwelle: number): "links" | "rechts" | "hoch" | "runter" | null {
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   if (ax >= schwelle && ax > ay * 1.2) return dx > 0 ? "rechts" : "links";
-  if (dy <= -schwelle && ay > ax * 1.4) return "hoch";
+  if (ay >= schwelle && ay > ax * 1.4) return dy < 0 ? "hoch" : "runter";
   return null;
 }
 
@@ -222,9 +242,9 @@ export function torSpurBeim(spur: number, ziel: number): number {
 
 /**
  * Trifft der Läufer dieses Ding? `spur` ist die Stelle des Läufers zwischen 0 und 2 (beim Wechseln dazwischen),
- * `hoehe` die Sprunghöhe. Ein Stern „trifft“ auch, er wird eingesammelt.
+ * `hoehe` die Sprunghöhe, `rutscht`: er duckt sich gerade. Ein Stern „trifft“ auch, er wird eingesammelt.
  */
-export function trifft(d: Ding, spieler: number, spur: number, hoehe: number, magnet = false): boolean {
+export function trifft(d: Ding, spieler: number, spur: number, hoehe: number, magnet = false, rutscht = false): boolean {
   if (Math.abs(d.s - spieler) > NAEHE) return false;
   // der Magnet holt Sterne von allen Spuren, auch im Sprung
   if (magnet && d.art === "stern") return true;
@@ -232,6 +252,8 @@ export function trifft(d: Ding, spieler: number, spur: number, hoehe: number, ma
   // Kisten und Hürden treffen erst, wenn der Läufer schon fast auf ihrer Spur ist (beim Ausweichen streift man sie nicht)
   if (Math.abs(d.spur - spur) > (d.art === "stern" ? 0.6 : 0.42)) return false;
   if (d.art === "huerde") return hoehe < HUERDE_HOEHE;
+  // unter einem Balken kommt man nur geduckt durch (auch im Sprung stößt man sich den Kopf)
+  if (d.art === "balken") return !rutscht;
   if (d.art === "stern") return hoehe < 1.1;
   return true;
 }

@@ -175,6 +175,11 @@ export const klang = {
   sprung() {
     ton(330, { lang: 0.16, welle: "triangle", laut: 0.16, bis: 660 });
   },
+  /** Torlauf: ducken und rutschen (ein Wusch nach unten) */
+  rutsch() {
+    ton(520, { lang: 0.18, welle: "triangle", laut: 0.12, bis: 200 });
+    rauschen({ lang: 0.16, laut: 0.12, tief: 1800 });
+  },
   /** Torlauf: ein Stern; `n`: der wievielte am Stück (höher) */
   stern(n = 0) {
     const f = note(Math.min(12, 5 + (n % 8)));
