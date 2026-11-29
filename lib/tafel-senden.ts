@@ -6,6 +6,7 @@
  *   nicht ein zweites Mal.
  * - Zeigt das Tablet gerade das Whiteboard, landet eine neu gesendete Übung dort und das Tablet bleibt am Whiteboard.
  */
+import { heftBeimSenden } from "./heft";
 import { activeLaptop } from "./laptop";
 import { parseView, showOnTablet, type Delivery } from "./live";
 import * as repo from "./repo";
@@ -43,9 +44,12 @@ export const zeigtWhiteboard = (unit: Pick<UnitView, "device_view">) => parseVie
 
 /**
  * Eine eben gesendete Übung aufs Gerät der Einheit: wie bisher in der Aufgabenansicht, außer das Tablet zeigt gerade
- * das Whiteboard. Dann kommen ihre Aufgaben aufs Whiteboard und das Tablet bleibt dort.
+ * das Whiteboard. Dann kommen ihre Aufgaben aufs Whiteboard und das Tablet bleibt dort. Eine Mathe-Übung wird dabei ein Heft
+ * (`heftBeimSenden`); `heft: false` („Lieber tippen“) lässt die Antwortfelder.
  */
-export function zeigeUebung(unit: UnitView, assignmentId: number): Delivery {
+export function zeigeUebung(unit: UnitView, assignmentId: number, o: { heft?: boolean } = {}): Delivery {
+  // Mathe kommt als Heft zum Schreiben mit dem Stift (lib/heft.ts), außer die Lehrkraft wählt „Lieber tippen“
+  if (o.heft !== false && unit.status === "gestartet") heftBeimSenden(unit, assignmentId);
   // der Laptop hat kein Whiteboard
   if (unit.status === "gestartet" && zeigtWhiteboard(unit) && !activeLaptop(unit.id)) {
     uebungAufsWhiteboard(unit.id, assignmentId);

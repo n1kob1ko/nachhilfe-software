@@ -208,7 +208,7 @@ async function sende(unitId: number, skillId: string, mitStoffBlatt: boolean, he
 function ausgeben(unit: NonNullable<ReturnType<typeof getUnit>>, out: { worksheetId: number; assignmentId: number }, heft = true): never {
   if (heft && gehtAlsHeft(unit)) alsHeft(out.assignmentId);
   noteActivity(unit.student_id);
-  zeigeUebung(unit, out.assignmentId);
+  zeigeUebung(unit, out.assignmentId, { heft });
   pushLive(unit.id);
   revalidatePath("/", "layout");
   redirect(`/einheiten/${unit.id}?gesendet=${out.worksheetId}`);

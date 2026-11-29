@@ -4,8 +4,8 @@ import { fehlerVon } from "@/lib/live-zaehlen";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, Hand, ChevronDown, CircleDashed, Eye, Gamepad2, ListChecks, MonitorPlay, PenLine, Presentation, Printer, RotateCcw, SkipForward, Sparkles, TabletSmartphone, XCircle } from "lucide-react";
-import { assignTabletAction, currentTaskToBoardAction, newExerciseAction, resendAction, retryTaskAction, sendNextTaskAction, showSolutionAction, tabletViewAction } from "@/app/device-actions";
+import { ArrowDown, ArrowUp, CheckCircle2, Hand, ChevronDown, CircleDashed, Eye, Gamepad2, Keyboard, ListChecks, MonitorPlay, NotebookPen, PenLine, Presentation, Printer, RotateCcw, SkipForward, Sparkles, TabletSmartphone, XCircle } from "lucide-react";
+import { alsHeftAction, assignTabletAction, currentTaskToBoardAction, lieberTippenAction, newExerciseAction, resendAction, retryTaskAction, sendNextTaskAction, showSolutionAction, tabletViewAction } from "@/app/device-actions";
 import { ACTION_LABEL } from "@/lib/ai/labels";
 import type { AILive } from "@/lib/ai/realtime";
 import type { LiveSnapshot } from "@/lib/live";
@@ -90,6 +90,14 @@ export function LiveStatus({ unitId, initial, join, kompakt = false, kiNeu = nul
   }, [unitId, router]);
 
   const run = (fn: () => Promise<unknown>) => start(async () => void (await fn()));
+  // „Im Heft schreiben“ / „Lieber tippen“: was nicht geht, steht kurz unter den Knöpfen
+  const [hinweis, setHinweis] = useState("");
+  const mitHinweis = (fn: () => Promise<{ fehler?: string }>) =>
+    start(async () => {
+      const r = await fn();
+      setHinweis(r.fehler ?? "");
+      router.refresh();
+    });
   const jetzt = useJetzt(10_000);
   // aufs Whiteboard: der Lehrer sieht es gleich mit (niko: „ich habe keine Möglichkeit, das Whiteboard zu sehen“)
   const zurTafel = (fn: () => Promise<unknown>) =>
@@ -279,9 +287,26 @@ export function LiveStatus({ unitId, initial, join, kompakt = false, kiNeu = nul
                   <Eye size={16} aria-hidden /> Lösung zeigen
                 </button>
               )}
-              <button className="btn btn-secondary" disabled={pending} onClick={() => zurTafel(() => currentTaskToBoardAction(unitId))}>
-                <Presentation size={16} aria-hidden /> Auf Whiteboard
-              </button>
+              {c.mathe && !onLaptop && !c.heft && !c.single && !c.test && !c.probe && !c.kontrolle && c.state !== "fertig" && (
+                <button className="btn btn-secondary" disabled={pending} onClick={() => mitHinweis(() => alsHeftAction(unitId))} data-testid="als-heft">
+                  <NotebookPen size={16} aria-hidden /> Im Heft schreiben
+                </button>
+              )}
+              {c.heft === "schreibt" && (
+                <button className="btn btn-secondary" disabled={pending} onClick={() => mitHinweis(() => lieberTippenAction(unitId))} data-testid="lieber-tippen">
+                  <Keyboard size={16} aria-hidden /> Lieber tippen
+                </button>
+              )}
+              {!c.heft && (
+                <button className="btn btn-secondary" disabled={pending} onClick={() => zurTafel(() => currentTaskToBoardAction(unitId))}>
+                  <Presentation size={16} aria-hidden /> Auf Whiteboard
+                </button>
+              )}
+              {hinweis && (
+                <p role="alert" className="w-full text-[14px] text-red">
+                  {hinweis}
+                </p>
+              )}
             </div>
           )}
         </div>

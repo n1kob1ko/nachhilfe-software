@@ -1428,7 +1428,7 @@ function TaskCard({
             value={math}
             onChange={setMath}
             disabled={final || pending}
-            boardHref={via === "link" ? `/lernen/${token}/tafel` : via === "geraet" ? "/geraet/ansicht?zu=tafel" : null}
+            boardHref={via === "link" ? `/lernen/${token}/tafel?aufgabe=${assignmentId}` : via === "geraet" ? "/geraet/ansicht?zu=tafel" : null}
           />
         )}
 

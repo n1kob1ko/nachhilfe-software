@@ -16,6 +16,7 @@ import { getPraesentation } from "@/lib/praesentationen";
 import * as repo from "@/lib/repo";
 import { submitAnswer, type SubmitInput } from "@/lib/service";
 import { canManageUnit, getUnit, unitForSend } from "@/lib/units";
+import { alsHeft, heftAufheben, heftGeht, istHeft } from "@/lib/heft";
 import { uebungAufsWhiteboard, zeigeUebung } from "@/lib/tafel-senden";
 
 // ---------- tablet side ----------
@@ -212,6 +213,35 @@ export async function showSolutionAction(unitId: number) {
   repo.setFreigabe(a.id, hoehere(freigabeVon(a), "loesung"));
   notifyStudent(unit, "loesung");
   pushLive(unit.id);
+}
+
+/**
+ * „Im Heft schreiben“ (Mathe, niko 29.11.2026): die Übung, die das Tablet gerade mit Antwortfeldern zeigt, wird ein Heft zum Schreiben
+ * mit dem Stift; beim „Fertig“ liest die KI alle Aufgaben. Schon getippte Antworten bleiben gezählt.
+ */
+export async function alsHeftAction(unitId: number): Promise<{ fehler?: string }> {
+  const { unit } = await managedRunningUnit(unitId);
+  const a = currentAssignment(unit.id, unit.device_view);
+  if (!a) return { fehler: "Gerade läuft keine Übung." };
+  if (!istHeft(a.id)) {
+    if (!heftGeht(unit, a.id)) return { fehler: "Diese Übung geht nicht als Heft: nur Mathe-Übungen am Tablet, und nur, wenn die KI Bilder lesen kann." };
+    alsHeft(a.id);
+  }
+  showOnTablet(unit, { kind: "aufgabe", assignmentId: a.id });
+  pushLive(unit.id);
+  revalidatePath(`/einheiten/${unit.id}`);
+  return {};
+}
+
+/** „Lieber tippen“: die Übung, die gerade als Heft läuft, kommt mit Antwortfeldern (solange sie nicht abgegeben ist). */
+export async function lieberTippenAction(unitId: number): Promise<{ fehler?: string }> {
+  const { unit } = await managedRunningUnit(unitId);
+  const a = currentAssignment(unit.id, unit.device_view);
+  if (!a || !heftAufheben(a.id)) return { fehler: "Das Heft ist schon abgegeben." };
+  showOnTablet(unit, { kind: "aufgabe", assignmentId: a.id });
+  pushLive(unit.id);
+  revalidatePath(`/einheiten/${unit.id}`);
+  return {};
 }
 
 /**
