@@ -110,6 +110,39 @@ export function alsHeft(assignmentId: number) {
 
 export const istHeft = (assignmentId: number) => Boolean(db().prepare("SELECT 1 FROM hefte WHERE assignment_id = ?").get(assignmentId));
 
+/**
+ * Ob eine Übung in einer Einheit als Heft gehen kann (niko, 29.11.2026, Bruchterme mit Victoria: die Übung aus seinem PDF kam über
+ * den Lernpaket-Schritt mit Antwortfeldern zum Tippen, und „Ich rechne am Whiteboard“ öffnete eine leere Tafel ohne Angabe; gewollt
+ * war das Heft zum Schreiben). Mathe, Stift möglich (`gehtAlsHeft`), eine normale Übung: kein Kurztest, keine Lernkontrolle, keine
+ * Probeschularbeit, keine Schnellrunde, keine Einzelaufgabe.
+ */
+export function heftGeht(unit: { id: number; student_id: number; subject: string | null }, assignmentId: number): boolean {
+  const a = repo.getAssignment(assignmentId);
+  if (!a || a.mode !== "normal" || a.student_id !== unit.student_id) return false;
+  const w = db().prepare("SELECT subject, source_task_id, probe_test_id FROM worksheets WHERE id = ?").get(a.worksheet_id) as
+    | { subject: string; source_task_id: number | null; probe_test_id: number | null }
+    | undefined;
+  if (!w || w.source_task_id !== null || w.probe_test_id) return false;
+  if (w.subject && w.subject !== "Mathematik") return false;
+  return gehtAlsHeft(unit);
+}
+
+/**
+ * Beim Senden aufs Tablet (lib/tafel-senden.ts `zeigeUebung`): eine Mathe-Übung wird ein Heft zum Schreiben mit dem Stift, egal von wo
+ * sie kommt (Ablauf, Lernpaket-Schritt, Stoff vorbereiten, Builder). Was schon Antworten hat, bleibt, wie es ist.
+ */
+export function heftBeimSenden(unit: { id: number; student_id: number; subject: string | null }, assignmentId: number): boolean {
+  if (istHeft(assignmentId) || !heftGeht(unit, assignmentId)) return false;
+  if (repo.listAttemptsForAssignment(assignmentId).length) return false;
+  alsHeft(assignmentId);
+  return true;
+}
+
+/** „Lieber tippen“ für eine Übung, die gerade als Heft läuft: nur solange sie nicht abgegeben ist. Das Geschriebene fällt weg. */
+export function heftAufheben(assignmentId: number): boolean {
+  return db().prepare("DELETE FROM hefte WHERE assignment_id = ? AND status = 'schreibt'").run(assignmentId).changes > 0;
+}
+
 /** Der Titel ohne den Vornamen davor („Mia – Brüche“ → „Brüche“): auf der Seite steht kein Name. */
 function ohneVorname(titel: string, studentId: number) {
   const vorname = repo.getStudent(studentId)?.name.split(" ")[0] ?? "";

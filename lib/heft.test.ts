@@ -202,3 +202,36 @@ test("KI9: eine leere Aufgabe im Heft ist „nicht bearbeitet“, nicht falsch; 
     ki.aus();
   }
 });
+
+test("niko 29.11.: eine Mathe-Übung wird beim Senden aufs Tablet ein Heft, egal von wo (Lernpaket-Schritt); „Lieber tippen“ und Kurztest bleiben ohne", async () => {
+  const s = await setup();
+  const { zeigeUebung } = await import("./tafel-senden");
+  const unit = s.units.getUnit(s.unit.id)!;
+  // ohne KI: Antwortfelder, nichts wird ein Heft
+  zeigeUebung(unit, s.aid);
+  assert.equal(s.heft.istHeft(s.aid), false);
+  const ki = await mitKi(LESUNG);
+  try {
+    zeigeUebung(unit, s.aid);
+    assert.equal(s.heft.istHeft(s.aid), true, "die Übung kommt als Heft");
+    // „Lieber tippen“ bei der Lehrkraft: wieder Antwortfelder, ein zweites Senden mit heft:false lässt sie so
+    assert.equal(s.heft.heftAufheben(s.aid), true);
+    zeigeUebung(unit, s.aid, { heft: false });
+    assert.equal(s.heft.istHeft(s.aid), false);
+    // ein Kurztest (mode test) nie
+    const ws = s.repo.getAssignment(s.aid)!.worksheet_id;
+    const test = s.repo.assignWorksheet(ws, s.sid, "", s.unit.id, "test");
+    zeigeUebung(unit, test);
+    assert.equal(s.heft.istHeft(test), false);
+    // schon getippte Antworten: bleibt mit Antwortfeldern
+    const zweite = s.repo.assignWorksheet(ws, s.sid, "", s.unit.id);
+    const t0 = s.repo.listTasks(ws)[0];
+    s.repo.recordAttempt({ assignment_id: zweite, task_id: t0.id, student_id: s.sid, skill_id: BR, attempt_no: 1, answer: "3/4", correct: 1, final: 1, time_ms: 1000, hints_used: 0, solution_viewed: 0, error_label: null, feedback: "", unit_id: s.unit.id } as never);
+    zeigeUebung(unit, zweite);
+    assert.equal(s.heft.istHeft(zweite), false);
+    // Deutsch-Einheit: nie
+    assert.equal(s.heft.heftGeht({ ...unit, subject: "Deutsch" }, s.aid), false);
+  } finally {
+    ki.aus();
+  }
+});

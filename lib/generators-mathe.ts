@@ -10,6 +10,7 @@
 import type { Difficulty } from "./curriculum";
 import type { PartSolution, PartView } from "./math-check";
 import { VERBINDEN_HILFEN, verbindungRechnung } from "./mathe-grundlagen";
+import { bruchtermAufgabe } from "./bruchterme";
 import { bruchWeg, ersterSchritt } from "./mathe-rechnungen";
 import {
   STUFE,
@@ -133,6 +134,9 @@ function negativeSumme(rng: Rng, lv: Stufe) {
 
 /** A "Rechenweg" task for the skill (Teilfähigkeiten use their skill's), or null when there is none. */
 export function rechenwegTask(skillId: string, difficulty: Difficulty, rng: Rng = Math.random): TaskDraft | null {
+  // Bruchterme (Oberstufe-Fähigkeiten, ab der 4. Klasse): eigene Aufgaben in lib/bruchterme.ts
+  const bt = bruchtermAufgabe(skillId, difficulty, rng);
+  if (bt) return bt;
   const lv = STUFE[difficulty];
   const base = skillId.split(".").slice(0, 3).join(".");
   switch (base) {

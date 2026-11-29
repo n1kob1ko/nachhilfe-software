@@ -2449,6 +2449,9 @@ function seedCurriculum(conn: Database.Database) {
     conn.exec(`UPDATE skills SET name = 'Leseverständnis' WHERE id = 'deutsch.text.verstehen' AND name = 'Informationen entnehmen'`);
     // the Potenzregeln are Stoff of the 3. Klasse (7. Schulstufe), not only from the 4. on (niko's Stoffzettel 2026-11-08)
     conn.exec(`UPDATE skills SET grade_min = 7 WHERE id = 'mathe.potenzen.regeln' AND grade_min = 8`);
+    // Bruchterme sind schon Stoff der 4. Klasse AHS/MS (8. Schulstufe, Lehrplan „Umformen von Bruchtermen“): sonst findet die Vorgabe
+    // für eine 4. Klasse dazu keine Fähigkeit und keine Übung (niko 2026-11-29, Victoria)
+    conn.exec(`UPDATE skills SET grade_min = 8 WHERE id IN ('mathe.os.terme.bruchterme-kuerzen', 'mathe.os.terme.bruchterme-rechnen') AND grade_min = 9`);
     const rows = conn.prepare("SELECT s.id, s.subject, s.area, s.name, s.grade_min, p.name AS parent_name FROM skills s LEFT JOIN skills p ON p.id = s.parent_id WHERE s.code IS NULL").all() as {
       id: string; subject: string; area: string; name: string; grade_min: number; parent_name: string | null;
     }[];

@@ -320,6 +320,10 @@ export type LiveSnapshot = {
     wartet?: number;
     solutionsVisible: boolean;
     hasNext: boolean;
+    /** Heft zum Schreiben (lib/heft.ts): „schreibt“ (noch offen) oder „abgegeben“; null = mit Antwortfeldern */
+    heft: "schreibt" | "abgegeben" | null;
+    /** Mathe-Einheit: „Im Heft schreiben“ kann gehen (geprüft wird beim Tippen) */
+    mathe: boolean;
   };
   /** the Textarbeit the tablet shows */
   text: null | { id: number; title: string; words: number; updatedAt: string; version: number };
@@ -338,6 +342,12 @@ function kurzeAntwort(task: repo.Task, raw: string): string | null {
   if (!raw?.trim() || raw.trim() === "[]") return null;
   const t = antwortAnzeige(task, raw).replace(/\s+/g, " ").trim();
   return t.length > 80 ? `${t.slice(0, 79)}…` : t || null;
+}
+
+/** Ob eine Übung als Heft läuft (lib/heft.ts, Tabelle hefte); hier direkt gelesen, weil lib/heft.ts lib/live.ts braucht. */
+function heftStand(assignmentId: number): "schreibt" | "abgegeben" | null {
+  const r = db().prepare("SELECT status FROM hefte WHERE assignment_id = ?").get(assignmentId) as { status: string } | undefined;
+  return r ? (r.status === "schreibt" ? "schreibt" : "abgegeben") : null;
 }
 
 /** SQLite's datetime('now') is UTC without a zone; browsers need it marked. */
@@ -395,6 +405,8 @@ export function liveSnapshot(unitId: number): LiveSnapshot | null {
       wartet: a.offen_count,
       solutionsVisible: Boolean(a.solutions_visible),
       hasNext: a.source_task_id !== null && nextTaskAfter(a.source_task_id) !== null,
+      heft: heftStand(a.id),
+      mathe: unit.subject === "Mathematik",
     };
   }
   return {

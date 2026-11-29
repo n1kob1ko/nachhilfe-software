@@ -114,7 +114,8 @@ const BEREICHE: Bereich[] = [
       {
         id: "mathe.os.terme.bruchterme-kuerzen",
         name: "Bruchterme: Definitionsmenge und Kürzen",
-        stufen: [9, 10],
+        stufen: [8, 10],
+        suchwoerter: ["Bruchterme vereinfachen", "Bruchterm vereinfachen", "Bruchterme kürzen", "Bruchterm", "Bruchterme", "Definitionsmenge", "Nenner ≠ 0"],
         erklaerung: "Der Nenner darf nicht 0 werden, diese Zahlen fallen aus der Definitionsmenge. Kürzen darf man nur Faktoren, daher zuerst Zähler und Nenner faktorisieren. Beispiel: (x² − 9)/(2x + 6) hat den Zähler (x + 3) · (x − 3) und den Nenner 2 · (x + 3), gekürzt (x − 3)/2 mit D = ℝ \\ {−3}.",
         fehler: [
           "Aus einer Summe gekürzt ((x + 3)/3 = x)",
@@ -125,7 +126,8 @@ const BEREICHE: Bereich[] = [
       {
         id: "mathe.os.terme.bruchterme-rechnen",
         name: "Mit Bruchtermen rechnen",
-        stufen: [9, 10],
+        stufen: [8, 10],
+        suchwoerter: ["Bruchterme addieren", "Bruchterme subtrahieren", "Bruchterme multiplizieren", "Bruchterme dividieren", "Bruchterm", "Bruchterme", "gemeinsamer Nenner"],
         erklaerung: "Addieren: auf einen gemeinsamen Nenner erweitern, dann die Zähler addieren. Multiplizieren: Zähler mal Zähler, Nenner mal Nenner, vorher kürzen. Dividieren: mit dem Kehrwert multiplizieren. Beispiel: 1/x + 2/(x + 1) = (x + 1 + 2x)/(x² + x) = (3x + 1)/(x² + x).",
         fehler: [
           "Zähler und Nenner einzeln addiert (1/x + 2/y = 3/(x + y))",
