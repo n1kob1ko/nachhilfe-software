@@ -33,6 +33,7 @@ import { FunkelZeichen, MiniFunkel } from "./FunkelSteine";
 import { TorLauf } from "./TorLauf";
 import { sicher, VERBINDUNG_WEG, verbindungWeg } from "@/lib/verbindung";
 import { startHerzen, startPunkte, useSpielstand } from "./spielstand";
+import { StoffWahl, type StoffSaetze } from "./StoffWahl";
 
 /**
  * Ein Lernspiel der Schüler-App (lib/lernspiele.ts): Karten in Fächer werfen oder antippen. Wie eine Karte beantwortet
@@ -167,6 +168,7 @@ export function Lernspiel({
   arenaLink,
   blockOffen,
   weiter: weiterGleich = false,
+  stoffSaetze,
 }: {
   /** der geheime Link des Schülers; leer am Tablet */
   token: string;
@@ -211,6 +213,8 @@ export function Lernspiel({
   blockOffen?: { art: SpielArt; punkte: number } | null;
   /** Blockwerk: das angefangene Spiel gleich weiterspielen (`?weiter=1`) */
   weiter?: boolean;
+  /** „Dein Stoff“: die Sätze Spielkarten im Spiel und die Wahl des Schülers (lib/spielkarten.ts); ab zwei Sätzen wählbar */
+  stoffSaetze?: StoffSaetze;
 }) {
   const router = useRouter();
   // Schwer (lib/antwort-schreiben.ts): jede Antwort selbst schreiben; gilt für alle Runden eines Spiels, im Duell nie
@@ -257,6 +261,8 @@ export function Lernspiel({
   const duellRef = useRef(duell);
   duellRef.current = duell;
   const vorschlag = vorschlaege.find((v) => v.art === art) ?? null;
+  // „Dein Stoff“ mit mehreren Sätzen: der Schüler wählt den Stoff (im Duell nicht)
+  const stoffWaehlbar = art === "stoff" && !duell && !!stoffSaetze && stoffSaetze.liste.length > 1;
 
   const [phase, setPhase] = useState<Phase>("start");
   const [fehler, setFehler] = useState<string | null>(null);
@@ -1181,11 +1187,15 @@ export function Lernspiel({
               <span className="ls-grund">{SPIEL_TITEL[art]}</span>
             )}
           </div>
-          {(woher || (vorschlag && vorschlag.quelle !== "fach")) && (
-            <span className="ls-grund mt-3" style={{ "--n": 3 } as CSSProperties}>
-              <BookOpen size={16} aria-hidden />
-              {woher ?? vorschlag?.grund}
-            </span>
+          {stoffWaehlbar ? (
+            <StoffWahl token={token} saetze={stoffSaetze} />
+          ) : (
+            (woher || (vorschlag && vorschlag.quelle !== "fach")) && (
+              <span className="ls-grund mt-3" style={{ "--n": 3 } as CSSProperties}>
+                <BookOpen size={16} aria-hidden />
+                {woher ?? vorschlag?.grund}
+              </span>
+            )
           )}
           <div className="ls-glas mt-6 grid grid-cols-2 gap-4 p-4" style={{ "--n": 4 } as CSSProperties}>
             <div>
@@ -1274,11 +1284,15 @@ export function Lernspiel({
             </span>
           )}
 
-          {woher && (
-            <span className="ls-grund mt-4" style={{ "--n": 3 } as CSSProperties} data-testid="spiel-woher">
-              <BookOpen size={16} aria-hidden />
-              {woher}
-            </span>
+          {stoffWaehlbar ? (
+            <StoffWahl token={token} saetze={stoffSaetze} />
+          ) : (
+            woher && (
+              <span className="ls-grund mt-4" style={{ "--n": 3 } as CSSProperties} data-testid="spiel-woher">
+                <BookOpen size={16} aria-hidden />
+                {woher}
+              </span>
+            )
           )}
 
           {form === "strahl" ? (

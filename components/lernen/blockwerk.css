@@ -543,7 +543,8 @@
   justify-content: flex-start;
   gap: 8px;
 }
-.bw-fragen-aus a {
+.bw-fragen-aus a,
+.bw-fragen-aus button {
   display: inline-flex;
   min-height: 40px;
   align-items: center;
@@ -555,10 +556,12 @@
   font-weight: 600;
   transition: transform 160ms var(--ls-ease-out);
 }
-.bw-fragen-aus a:active {
+.bw-fragen-aus a:active,
+.bw-fragen-aus button:active {
   transform: scale(0.97);
 }
-.bw-fragen-aus a[aria-current] {
+.bw-fragen-aus a[aria-current],
+.bw-fragen-aus button[aria-pressed="true"] {
   background: #fff;
   color: #1f5fd0;
 }

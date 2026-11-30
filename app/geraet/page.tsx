@@ -32,6 +32,7 @@ import { activeLaptop } from "@/lib/laptop";
 import { markDelivered, parseView, pushLive, unitAssignments, unitText } from "@/lib/live";
 import { isMinitest, LERNKONTROLLE, showsQuickRound } from "@/lib/quick-round";
 import * as repo from "@/lib/repo";
+import { stoffAuswahl } from "@/lib/spielkarten";
 import { activeMaterial, materialLabel } from "@/lib/current-material";
 import { triesFor } from "@/lib/service";
 import { clientTasks } from "@/lib/solver-tasks";
@@ -319,6 +320,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
           rekord={endlosRekord(student.id, art)}
           zurueck="/geraet/ansicht?zu=spiele"
           weiter={weiter}
+          stoffSaetze={art === "stoff" ? stoffAuswahl(student.id) : undefined}
         />
       ) : vorschlaege.length ? (
         <div className="geraet-spiele">

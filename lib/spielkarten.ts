@@ -3,8 +3,10 @@
  * Plattentektonik“). Ein Satz Karten hat einen Titel, ein Fach und den Text der Karten (lib/spielkarten-text.ts). Die
  * Lehrkraft schreibt ihn beim Schüler unter „Spielkarten“ oder übernimmt ihn aus „Stoff vorbereiten“ (lib/stoffpaket.ts).
  *
- * In der Schüler-App ist der neueste aktive Satz das Spiel „Dein Stoff“ (lib/lernspiele.ts, Art `stoff`), auch als
- * Fragen im Blockwerk. Die App prüft jede Antwort an den gespeicherten Karten, nie mit KI.
+ * In der Schüler-App sind alle aktiven Sätze das Spiel „Dein Stoff“ (lib/lernspiele.ts, Art `stoff`), auch als Fragen im
+ * Blockwerk. Sind mehrere im Spiel (niko 2026-11-30, Tiffany: Geo-Test und Physik-Test), wählt der Schüler im Spiel einen
+ * Satz oder „Alle gemischt“ (`students.stoff_wahl`, `spielStoff`). Die App prüft jede Antwort an den gespeicherten
+ * Karten, nie mit KI.
  */
 import { db, json } from "./db";
 import type { Kandidat } from "./lernspiele-karten";
@@ -91,9 +93,67 @@ export function setzeAktiv(id: number, aktiv: boolean): void {
   db().prepare("UPDATE spielkarten SET aktiv = ?, updated_at = datetime('now') WHERE id = ?").run(aktiv ? 1 : 0, id);
 }
 
-/** Der Satz, den „Dein Stoff“ spielt: der zuletzt geänderte aktive mit genug Karten; null, wenn es keinen gibt. */
+/** Alle Sätze, die gerade im Spiel sind (aktiv, mit genug Karten), der zuletzt geänderte zuerst. */
+export function spielSaetze(studentId: number): Spielkarten[] {
+  return saetzeVon(studentId).filter((s) => s.aktiv && s.karten >= KARTEN_MIN);
+}
+
+/** Der zuletzt geänderte Satz im Spiel; null, wenn es keinen gibt. */
 export function spielSatz(studentId: number): Spielkarten | null {
-  return saetzeVon(studentId).find((s) => s.aktiv && s.karten >= KARTEN_MIN) ?? null;
+  return spielSaetze(studentId)[0] ?? null;
+}
+
+/** Was der Schüler im Spiel gewählt hat: einen Satz (seine id) oder „alle“ gemischt. */
+export type StoffWahl = number | "alle";
+
+/** Die gespeicherte Wahl; „alle“, solange nichts gewählt ist oder der gewählte Satz nicht (mehr) im Spiel ist. */
+export function stoffWahl(studentId: number): StoffWahl {
+  const r = db().prepare("SELECT stoff_wahl FROM students WHERE id = ?").get(studentId) as { stoff_wahl: string | null } | undefined;
+  const id = Number(r?.stoff_wahl);
+  return Number.isInteger(id) && id > 0 && spielSaetze(studentId).some((s) => s.id === id) ? id : "alle";
+}
+
+/** Merkt die Wahl des Schülers; ein Satz, der nicht seiner oder nicht im Spiel ist, zählt als „alle“. */
+export function setzeStoffWahl(studentId: number, wahl: StoffWahl): void {
+  const ok = typeof wahl === "number" && spielSaetze(studentId).some((s) => s.id === wahl);
+  db().prepare("UPDATE students SET stoff_wahl = ? WHERE id = ?").run(ok ? String(wahl) : "", studentId);
+}
+
+/** Was „Dein Stoff“ gerade spielt: der gewählte Satz oder alle Sätze im Spiel gemischt. */
+export type SpielStoff = {
+  /** für den Schüler: der Titel des Satzes, bei mehreren „Geo Test + Physik Test“ */
+  titel: string;
+  saetze: Spielkarten[];
+  /** die letzte Änderung (ob es aktueller Stoff ist, `istFrisch`) */
+  updated_at: string;
+  gemischt: boolean;
+};
+
+/** Der Stoff für „Dein Stoff“ und die Fragen im Blockwerk; null, wenn kein Satz im Spiel ist. */
+export function spielStoff(studentId: number): SpielStoff | null {
+  const alle = spielSaetze(studentId);
+  if (!alle.length) return null;
+  const wahl = stoffWahl(studentId);
+  const saetze = wahl === "alle" ? alle : alle.filter((s) => s.id === wahl);
+  const titel = saetze.length === 1 ? saetze[0].titel : saetze.length === 2 ? `${saetze[0].titel} + ${saetze[1].titel}` : `${saetze.length} Sätze gemischt`;
+  return { titel, saetze, updated_at: saetze[0].updated_at, gemischt: saetze.length > 1 };
+}
+
+/** Die Fähigkeit der Runden: die des Satzes; gemischt nur, wenn alle an derselben hängen. */
+export function stoffSkill(s: SpielStoff): string {
+  const skills = [...new Set(s.saetze.map(satzSkill))];
+  return skills.length === 1 ? skills[0] : EIGENER_STOFF;
+}
+
+/** Die Karten aller Sätze des Stoffs, jede nur einmal (dieselbe Karte in zwei Sätzen zählt einmal). */
+export function stoffKandidatenVon(s: SpielStoff): Kandidat[] {
+  const gesehen = new Set<string>();
+  return s.saetze.flatMap(satzKandidaten).filter((k) => !gesehen.has(k.karte.key) && !!gesehen.add(k.karte.key));
+}
+
+/** Die Karten der Sätze als Text mit ihrer Fähigkeit, für Glasklar und Wortschloss (lib/lernspiele.ts). */
+export function stoffKarten(s: SpielStoff): { karten: EigeneKarte[]; skill: string }[] {
+  return s.saetze.map((x) => ({ karten: leseKarten(x.text).karten, skill: satzSkill(x) }));
 }
 
 /** Ist der Satz aktueller Stoff (in den letzten 30 Tagen angelegt oder geändert)? `heute`: Wiener Datum. */
@@ -143,4 +203,9 @@ export function satzStand(s: Spielkarten): SatzStand {
 /** Die Spielkarten, die ein Lauf von „Stoff vorbereiten“ gemacht hat (lib/stoffpaket.ts). */
 export function spielkartenVon(stoffpaketId: number): Spielkarten[] {
   return (db().prepare("SELECT * FROM spielkarten WHERE stoffpaket_id = ? ORDER BY id").all(stoffpaketId) as SpielkartenRow[]).map(mitZahl);
+}
+
+/** Für die Wahl im Spiel (components/lernen/StoffWahl.tsx): die Sätze im Spiel und was der Schüler gewählt hat. */
+export function stoffAuswahl(studentId: number): { liste: { id: number; titel: string; fach: string }[]; wahl: StoffWahl } {
+  return { liste: spielSaetze(studentId).map((s) => ({ id: s.id, titel: s.titel, fach: s.fach })), wahl: stoffWahl(studentId) };
 }

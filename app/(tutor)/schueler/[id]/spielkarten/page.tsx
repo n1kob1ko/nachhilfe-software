@@ -5,7 +5,7 @@ import { spielkartenAktivAction } from "@/app/spielkarten-actions";
 import { Empty, PageHeader, formatDate } from "@/components/ui";
 import { requireTeacher } from "@/lib/auth";
 import { getStudent } from "@/lib/repo";
-import { saetzeVon, satzStand, spielSatz } from "@/lib/spielkarten";
+import { saetzeVon, satzStand, spielSaetze } from "@/lib/spielkarten";
 import { KARTEN_MIN } from "@/lib/spielkarten-text";
 
 export const metadata = { title: "Spielkarten" };
@@ -19,14 +19,14 @@ export default async function SpielkartenSeite({ params, searchParams }: { param
   if (!student) notFound();
   const first = student.name.split(" ")[0];
   const saetze = saetzeVon(student.id);
-  const imSpiel = spielSatz(student.id);
+  const imSpiel = new Set(spielSaetze(student.id).map((s) => s.id));
   const gespeichert = saetze.find((s) => s.id === Number(sp.gespeichert));
   const neu = `/schueler/${student.id}/spielkarten/neu`;
   return (
     <>
       <PageHeader
         title={`Spielkarten von ${first}`}
-        info={`Eigene Fragen zum Stoff, in jedem Fach. In der Schüler-App sind sie das Spiel „Dein Stoff“ und die Fragen im Blockwerk. Gespielt wird der zuletzt geänderte Satz, der im Spiel ist und mindestens ${KARTEN_MIN} Karten hat. Die App prüft jede Antwort ohne KI; falsche Karten kommen in der nächsten Runde wieder.`}
+        info={`Eigene Fragen zum Stoff, in jedem Fach. In der Schüler-App sind sie das Spiel „Dein Stoff“ und die Fragen im Blockwerk. Im Spiel ist jeder Satz mit mindestens ${KARTEN_MIN} Karten, den du nicht aus dem Spiel nimmst. Sind es mehrere, wählt ${first} im Spiel einen Satz oder „Alle gemischt“. Die App prüft jede Antwort ohne KI; falsche Karten kommen in der nächsten Runde wieder.`}
         back={{ href: `/schueler/${student.id}?tab=uebungen`, label: student.name }}
         actions={
           saetze.length > 0 && (
@@ -39,7 +39,7 @@ export default async function SpielkartenSeite({ params, searchParams }: { param
       {(gespeichert || sp.geloescht) && (
         <p className="mb-6 max-w-[900px] rounded-2xl bg-green-wash px-4 py-3 text-[14px] text-green" role="status">
           {gespeichert
-            ? gespeichert.id === imSpiel?.id
+            ? imSpiel.has(gespeichert.id)
               ? `„${gespeichert.titel}“ ist gespeichert. ${first} spielt die Karten jetzt in der Schüler-App unter Spiele › Dein Stoff und im Blockwerk.`
               : `„${gespeichert.titel}“ ist gespeichert.`
             : "Die Karten sind gelöscht."}
@@ -60,7 +60,7 @@ export default async function SpielkartenSeite({ params, searchParams }: { param
         <ul className="grid max-w-[900px] gap-3" data-testid="spielkarten-saetze">
           {saetze.map((s) => {
             const st = satzStand(s);
-            const laeuft = s.id === imSpiel?.id;
+            const laeuft = imSpiel.has(s.id);
             return (
               <li key={s.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
@@ -75,7 +75,7 @@ export default async function SpielkartenSeite({ params, searchParams }: { param
                   <p className="text-[13px] text-ink-3">
                     {s.fach ? `${s.fach} · ` : ""}
                     {s.karten} {s.karten === 1 ? "Karte" : "Karten"} · geändert am {formatDate(s.updated_at)}
-                    {!s.aktiv ? " · nicht im Spiel" : s.karten < KARTEN_MIN ? ` · ab ${KARTEN_MIN} Karten im Spiel` : !laeuft ? " · wartet (ein neuerer Satz ist im Spiel)" : ""}
+                    {!s.aktiv ? " · nicht im Spiel" : s.karten < KARTEN_MIN ? ` · ab ${KARTEN_MIN} Karten im Spiel` : ""}
                   </p>
                   {st.runden > 0 ? (
                     <p className="mt-1 text-[13px] text-ink-2" data-testid="spielkarten-stand">

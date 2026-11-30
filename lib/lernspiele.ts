@@ -36,13 +36,12 @@ import { THEMEN } from "./themen";
 import { leseListe } from "./vokabeln";
 import { EIGENE_VOKABELN } from "./vokabeln-pruefen";
 import { BILDER, darfMitspielen, erlaubnis, profilVon, sorgeFuerProfil, spielName } from "./spielprofil";
-import { istFrisch, satzKandidaten, satzSkill, spielSatz, EIGENER_STOFF } from "./spielkarten";
+import { istFrisch, spielStoff, stoffKandidatenVon, stoffKarten, stoffSkill, EIGENER_STOFF } from "./spielkarten";
 import { FEHLER_SKILL, fehlerKandidaten, offeneFehlerZahl } from "./fehlerprotokoll";
 import { eigeneLernwoerter, LERNWORT_SKILL, lernwortRunde, lernwortStand } from "./lernwoerter";
 import { listenVon, vokabelQuelle } from "./vokabellisten";
 import { stufeFuer, type GlasThemaInfo } from "./glasklar";
 import { GLAS_THEMEN, glasKandidaten, glasStufen, glasThema, sortenVon, STOFF_THEMA, stoffKandidaten, themaVonKey, waehleGlasKarten, type GlasKandidat } from "./glasklar-themen";
-import { leseKarten } from "./spielkarten-text";
 import { WOERTER_JE_STUFE } from "./wortschloss";
 import { STOFF_WORT, stoffWoerter, VOKABEL_WORT, vokabelWoerter, waehleWortKarten, WORT_THEMEN, wortKandidaten, wortThemaVonKey, type WortKandidat } from "./wortschloss-themen";
 import { VOKABEL_THEMEN } from "./vokabeln-themen";
@@ -199,7 +198,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
   // das Fehlerprotokoll (lib/fehlerprotokoll.ts): die eigenen Fehler, 5 Minuten am Anfang, solange welche offen sind
   if (offeneFehlerZahl(student.id) > 0) add(["fehler"], "Dein Fehlerprotokoll", "stoff");
   // eigene Spielkarten (lib/spielkarten.ts): die Lehrkraft hat sie für genau diesen Stoff geschrieben, darum zuerst
-  const satz = spielSatz(student.id);
+  const satz = spielStoff(student.id);
   const frisch = satz && istFrisch(satz, o.heute);
   if (satz && frisch) add(["stoff"], `Dein Stoff: ${satz.titel}`, "stoff");
   for (const q of stoffQuellen(student, o.heute)) add(spieleZuSkills(q.ids), q.grund, q.quelle);
@@ -381,7 +380,7 @@ export function wortfeldPlan(student: repo.Student, art: SpielArt, heute: string
 /** Woher die Karten der nächsten Runde kommen, für den Schüler („Thema: Familie“, „Deine Liste …“); leer bei festen Spielen. */
 export function spielWoher(student: repo.Student, art: SpielArt, heute: string): string | undefined {
   if (art === "vokabeln") return vokabelPlan(student, heute).titel;
-  if (art === "stoff") return spielSatz(student.id)?.titel;
+  if (art === "stoff") return spielStoff(student.id)?.titel;
   if (art === "lernwoerter") return eigeneLernwoerter(student.id).length ? "Deine Lernwörter" : "Wörter für die Volksschule";
   if (art === "fehler") {
     const n = offeneFehlerZahl(student.id);
@@ -394,8 +393,8 @@ export function spielWoher(student: repo.Student, art: SpielArt, heute: string):
 /** Die Kisten einer Karte des Themas, für den Anfang des Spiels (damit dort nicht „some, any“ steht, wenn es um if-Sätze geht). */
 export function spielVorschau(student: repo.Student, art: SpielArt, heute: string): string[] | undefined {
   if (art === "stoff") {
-    const satz = spielSatz(student.id);
-    const wahl = satz ? satzKandidaten(satz).filter((k) => k.karte.form !== "reihe") : [];
+    const satz = spielStoff(student.id);
+    const wahl = satz ? stoffKandidatenVon(satz).filter((k) => k.karte.form !== "reihe") : [];
     return wahl.map((k) => k.karte.faecher).sort((x, y) => x.join("").length - y.join("").length)[0];
   }
   if (art === "fehler") return fehlerKandidaten(student.id).map((k) => k.karte.faecher).sort((x, y) => x.join("").length - y.join("").length)[0];
@@ -416,8 +415,8 @@ export function spielVorschau(student: repo.Student, art: SpielArt, heute: strin
 export function spielAntwort(student: repo.Student, art: SpielArt, heute: string): SpielForm | undefined {
   if (SPIEL_FORM[art]) return SPIEL_FORM[art];
   if (art === "stoff") {
-    const satz = spielSatz(student.id);
-    return satz ? haeufigsteForm(art, satzKandidaten(satz).map((k) => k.karte)) : undefined;
+    const satz = spielStoff(student.id);
+    return satz ? haeufigsteForm(art, stoffKandidatenVon(satz).map((k) => k.karte)) : undefined;
   }
   const plan = themenPlan(student, art, heute);
   if (!plan) return undefined;
@@ -437,8 +436,8 @@ export function skillFuerSpiel(student: repo.Student, art: SpielArt, heute: stri
   if (art === "stilmittel") return stilPlan(student, heute).skillId;
   if (art === "fehler") return FEHLER_SKILL;
   if (art === "stoff") {
-    const satz = spielSatz(student.id);
-    return satz ? satzSkill(satz) : EIGENER_STOFF;
+    const satz = spielStoff(student.id);
+    return satz ? stoffSkill(satz) : EIGENER_STOFF;
   }
   return themenPlan(student, art, heute)?.skillId ?? SPIEL_SKILL[art];
 }
@@ -463,10 +462,10 @@ export function duellThema(art: SpielArt, schulstufe: number, rng: () => number 
 export type GlasWahl = GlasThemaInfo & { skill: string; grund?: string };
 
 /** Die Spielkarten der Lehrkraft, wenn sie sich zu Gläsern sortieren lassen (sonst null). */
-function glasStoff(studentId: number): { satz: NonNullable<ReturnType<typeof spielSatz>>; pool: GlasKandidat[] } | null {
-  const satz = spielSatz(studentId);
+function glasStoff(studentId: number): { satz: NonNullable<ReturnType<typeof spielStoff>>; pool: GlasKandidat[] } | null {
+  const satz = spielStoff(studentId);
   if (!satz) return null;
-  const pool = stoffKandidaten(leseKarten(satz.text).karten, satzSkill(satz));
+  const pool = stoffKarten(satz).flatMap((x) => stoffKandidaten(x.karten, x.skill));
   return pool.length ? { satz, pool } : null;
 }
 
@@ -487,7 +486,7 @@ export function glasThemen(student: repo.Student, heute: string): GlasWahl[] {
   };
   const thema = (t: (typeof GLAS_THEMEN)[number], grund?: string): GlasWahl => ({ id: t.id, name: t.name, fach: t.fach, skill: t.skill, sorten: sortenVon(t.id, glasKandidaten(t.id, student.grade)).slice(0, 4), grund });
   const stoff = glasStoff(student.id);
-  const stoffWahl = (grund: string): GlasWahl | null => (stoff ? { id: STOFF_THEMA, name: stoff.satz.titel || "Dein Stoff", fach: "Dein Stoff", skill: satzSkill(stoff.satz), sorten: sortenVon(STOFF_THEMA, stoff.pool).slice(0, 4), grund } : null);
+  const stoffWahl = (grund: string): GlasWahl | null => (stoff ? { id: STOFF_THEMA, name: stoff.satz.titel || "Dein Stoff", fach: "Dein Stoff", skill: stoffSkill(stoff.satz), sorten: sortenVon(STOFF_THEMA, stoff.pool).slice(0, 4), grund } : null);
   const frisch = stoff && istFrisch(stoff.satz, heute);
   if (frisch) add(stoffWahl(`Dein Stoff: ${stoff.satz.titel}`)!);
   for (const q of stoffQuellen(student, heute))
@@ -518,10 +517,10 @@ export type WortWahl = { id: string; name: string; fach: string; skill: string; 
 const WORT_POOL_MIN = WOERTER_JE_STUFE + 2;
 
 /** Die Spielkarten der Lehrkraft mit einem Wort als Antwort (sonst null). */
-function wortStoff(studentId: number): { satz: NonNullable<ReturnType<typeof spielSatz>>; pool: WortKandidat[] } | null {
-  const satz = spielSatz(studentId);
+function wortStoff(studentId: number): { satz: NonNullable<ReturnType<typeof spielStoff>>; pool: WortKandidat[] } | null {
+  const satz = spielStoff(studentId);
   if (!satz) return null;
-  const pool = stoffWoerter(leseKarten(satz.text).karten, satzSkill(satz));
+  const pool = stoffKarten(satz).flatMap((x) => stoffWoerter(x.karten, x.skill));
   return pool.length >= WORT_POOL_MIN ? { satz, pool } : null;
 }
 
@@ -553,7 +552,7 @@ export function wortThemen(student: repo.Student, heute: string): WortWahl[] {
   const bsp = (pool: WortKandidat[]) => (pool[0] ? `${pool[0].karte.wort} → ${pool[0].karte.richtig}` : "");
   const thema = (t: (typeof WORT_THEMEN)[number], grund?: string): WortWahl => ({ id: t.id, name: t.name, fach: t.fach, skill: t.skill, beispiel: t.kurz, grund });
   const stoff = wortStoff(student.id);
-  const stoffWahl = (grund: string): WortWahl | null => (stoff ? { id: STOFF_WORT, name: stoff.satz.titel || "Dein Stoff", fach: "Dein Stoff", skill: satzSkill(stoff.satz), beispiel: bsp(stoff.pool), grund } : null);
+  const stoffWahl = (grund: string): WortWahl | null => (stoff ? { id: STOFF_WORT, name: stoff.satz.titel || "Dein Stoff", fach: "Dein Stoff", skill: stoffSkill(stoff.satz), beispiel: bsp(stoff.pool), grund } : null);
   const vok = wortVokabeln(student, heute);
   const vokWahl = (grund?: string): WortWahl | null => (vok ? { id: VOKABEL_WORT, name: vok.titel.startsWith("Thema: ") ? `Vokabeln: ${vok.titel.slice(7)}` : vok.titel, fach: "Englisch", skill: vok.skill, beispiel: bsp(vok.pool), grund } : null);
   const frisch = stoff && istFrisch(stoff.satz, heute);
@@ -1085,9 +1084,9 @@ export function starteRunde(
     karten = stilmittelRunde(student, o.heute ?? wienerDatum(), { lernstand: o.lernstand ?? null, rng: o.rng });
   } else if (art === "stoff") {
     // Dein Stoff: der aktuelle Satz Spielkarten, alle Karten gleich wichtig
-    const satz = spielSatz(student.id);
+    const satz = spielStoff(student.id);
     karten = satz
-      ? waehleKarten(art, { pool: satzKandidaten(satz), stufen: [1], wiederholen: mitVorgezogen(offeneFehler(student.id, art)), zuletzt: zuletztGespielt(student.id, art), rng: o.rng })
+      ? waehleKarten(art, { pool: stoffKandidatenVon(satz), stufen: [1], wiederholen: mitVorgezogen(offeneFehler(student.id, art)), zuletzt: zuletztGespielt(student.id, art), rng: o.rng })
       : [];
   } else if (art === "lernwoerter") {
     // Lernwörter: die Liste der Klasse (sonst der Grundwortschatz); zuletzt falsche zuerst, was sitzt, zuletzt

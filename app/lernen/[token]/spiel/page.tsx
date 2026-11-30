@@ -14,6 +14,7 @@ import { offenesBlockwerk } from "@/lib/blockwerk-stand";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
+import { stoffAuswahl } from "@/lib/spielkarten";
 import { analyzeStudent } from "@/lib/service";
 
 /**
@@ -178,6 +179,7 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
       torLink={`/lernen/${token}/spiel?modus=tor${von === "start" ? "&von=start" : ""}&art=`}
       blockOffen={offen ? { art: offen.art, punkte: offen.punkte } : null}
       weiter={weiter === "1"}
+      stoffSaetze={art === "stoff" ? stoffAuswahl(student.id) : undefined}
     />
   );
 }
