@@ -218,3 +218,28 @@ test("GWB-Test Europa: nur Fragen zum Ankreuzen, 6 Teile, 34 Fragen, 56 Punkte",
   // keine Lösung in der Ansicht für den Schüler
   assert.ok(!JSON.stringify(testAnsicht(gwb)).includes('"richtig'));
 });
+
+test("Physik-SA 7. Klasse: alle Lösungen ergeben volle Punkte, Rechenwerte in allen Schreibweisen", () => {
+  const t = eigenerTest("physik-sa-7-elektrodynamik")!;
+  assert.equal(t.fach, "Physik");
+  assert.equal(t.teile.length, 6);
+  const e = bewerteTest(t, richtigeAntworten(t));
+  for (const f of e.fragen) if (f.art !== "offen") assert.equal(f.punkte, f.max, f.id);
+  const alle = t.teile.flatMap((x) => x.fragen);
+  const luecke = (id: string, i: number, wert: string) => {
+    const f = alle.find((x) => x.id === id)!;
+    assert.ok(f.art === "luecken");
+    return f.luecken[i].some((a) => normLuecke(a) === normLuecke(wert));
+  };
+  // Komma, Punkt, Einheit, Leerzeichen
+  assert.ok(luecke("E7", 2, "0.26 A"));
+  assert.ok(luecke("E7", 2, "261 mA"));
+  assert.ok(luecke("D4", 1, "160 000 W"));
+  assert.ok(luecke("D4", 1, "160 kW"));
+  assert.ok(luecke("F5", 2, "1635 MWh"));
+  assert.ok(luecke("E8", 3, "Ja"));
+  // falsche Rechenwege zählen nicht (Wirkungsgrad multipliziert statt dividiert, Strom wie Spannung übersetzt)
+  assert.ok(!luecke("E8", 1, "2700"));
+  assert.ok(!luecke("E7", 2, "34,5"));
+  assert.ok(!luecke("F6", 0, "76"));
+});
