@@ -81,7 +81,7 @@ haben keine Fähigkeit), Druck als A4.
 Zu Tiffanys Schularbeitsstoff (Stoffzettel, Heft, Buch S. 5–22; niko 2026-11-30: „erstelle Fragen extra“), passend zur
 Präsentation „Elektrodynamik und elektrische Energie“ (50 Folien mit Vortragstext, ZIP unter Mehr › Präsentationen
 hochgeladen). Sechs Teile wie der Stoffzettel: Induktion, Generatoren, Drehstrom, Kraftwerk → Verbraucher, Transformator,
-Verbundnetz. Eigene Fragen und eigene Zahlen, nichts wörtlich aus dem Buch. Rechenaufgaben sind Lücken (Komma oder Punkt,
+Verbundnetz, dazu Teil G „Verstehen und Übertragen“ (neue Situationen, Fehler finden, Szenarien im Netz), weil die Lehrerin keine Standardfragen stellt. Eigene Fragen und eigene Zahlen, nichts wörtlich aus dem Buch. Rechenaufgaben sind Lücken (Komma oder Punkt,
 mit oder ohne Einheit, gängige Rundungen); Erklärfragen sind offen mit Musterlösung. Verlustleistung wie im Buch S. 19
 (P_V = I²·R, P_V/P = R·P/U²), nicht wie im Heft (U²/R mit 230 V). Grund-/Trapez-/Spitzenlast wie im Heft.
 

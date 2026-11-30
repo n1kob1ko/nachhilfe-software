@@ -4,7 +4,8 @@
  * elektrischer Energie (Verlustleistung, Transformator, Verbundnetz, Pumpspeicher). Passt zur Präsentation
  * „Elektrodynamik und elektrische Energie“ (ZIP in den Projektdateien). Eigene Fragen und eigene Zahlen, nichts wörtlich
  * aus dem Buch; Rechenaufgaben prüft die App (Komma oder Punkt, mit oder ohne Einheit), Erklärfragen bewertet der Schüler
- * mit der Musterlösung selbst. Verlustleistung wie im Buch S. 19: P_V = I²·R bzw. P_V/P = R·P/U².
+ * mit der Musterlösung selbst. Teil G: neue Situationen statt Standardfragen (niko: „die Lehrerin ist bekannt keine Standardfragen
+ * zu geben“). Verlustleistung wie im Buch S. 19: P_V = I²·R bzw. P_V/P = R·P/U².
  */
 import type { EigenerTest } from "../eigene-tests";
 
@@ -18,10 +19,10 @@ function zahl(werte: string | string[], ...einheiten: string[]): string[] {
 export const PHYSIK_SA_7: EigenerTest = {
   key: "physik-sa-7-elektrodynamik",
   titel: "Physik-Schularbeit 7. Klasse · Übungsfragen",
-  untertitel: "Induktion · Generatoren · Drehstrom · Verlustleistung · Transformator · Verbundnetz · Pumpspeicher",
+  untertitel: "Induktion · Generatoren · Drehstrom · Verlustleistung · Transformator · Verbundnetz · Verstehen und Übertragen",
   fach: "Physik",
   sprache: "de",
-  minuten: 75,
+  minuten: 100,
   teile: [
     {
       id: "A",
@@ -525,6 +526,147 @@ export const PHYSIK_SA_7: EigenerTest = {
           titel: "Beschreibe die saisonalen Schwankungen und das Ost-West-Gefälle der Stromversorgung in Österreich.",
           muster:
             "**Sommer:** Schneeschmelze, die Flüsse führen viel Wasser, viel Sonne → **Überschuss**, Export, Pumpspeicher werden gefüllt. **Winter:** mehr Bedarf (Licht, Heizen), wenig Wasser in den Flüssen, wenig Sonne → **Mangel**, Import und Gaskraftwerke nötig. **Ost-West:** Im **Westen** (Alpen) viel Wasserkraft und Speicher, im **Osten** Windkraft und die meisten **Verbraucher** (Wien, Industrie) → starke Leitungen von West nach Ost nötig.",
+        },
+      ],
+    },
+    {
+      id: "G",
+      titel: "G – Verstehen und Übertragen (neue Situationen)",
+      fragen: [
+        {
+          id: "G1",
+          art: "offen",
+          punkte: 3,
+          titel: "Ein starker Magnet fällt durch ein senkrechtes Kupferrohr viel langsamer als durch ein gleich großes Plastikrohr. Erkläre.",
+          muster:
+            "Der fallende Magnet **ändert das Magnetfeld** im Kupferrohr → im Kupfer (Leiter) werden **Ströme induziert** (Wirbelströme). Nach der **Lenzschen Regel** wirken sie ihrer Ursache, der Bewegung des Magneten, **entgegen** → sie **bremsen** den Fall. Plastik **leitet nicht**, dort fließt kein Induktionsstrom, nichts bremst.",
+        },
+        {
+          id: "G2",
+          art: "offen",
+          punkte: 3,
+          titel: "Ein Aluminiumring liegt auf einer Spule mit Eisenkern. Schaltet man den Strom ein, springt der Ring hoch. Ein aufgeschnittener Ring bleibt liegen. Erkläre beides.",
+          muster:
+            "Beim Einschalten **ändert sich das Magnetfeld** schnell → im Ring wird ein **Strom induziert**. Dieser macht den Ring zu einem Magneten, der nach **Lenz** dem Anwachsen des Feldes entgegenwirkt → **Abstoßung**, der Ring springt. Im **aufgeschnittenen** Ring wird zwar eine Spannung induziert, aber der Stromkreis ist **nicht geschlossen** → **kein Strom**, keine Kraft.",
+        },
+        {
+          id: "G3",
+          art: "mc",
+          titel: "Eine Leiterschleife dreht sich um eine Achse, die genau parallel zu den Feldlinien liegt. Was zeigt das Messgerät?",
+          optionen: [
+            "eine Wechselspannung wie beim Generator",
+            "keine Spannung, weil sich der magnetische Fluss durch die Schleife nicht ändert",
+            "eine konstante Gleichspannung",
+            "eine doppelt so große Spannung wie beim Generator",
+          ],
+          richtig: 1,
+        },
+        {
+          id: "G4",
+          art: "mc",
+          titel: "Ein Generator bekommt eine Spule mit doppelt so vielen Windungen, dreht sich aber gleich schnell. Wie ändert sich sein u-t-Diagramm?",
+          optionen: [
+            "Die Kurve wird doppelt so hoch, die Periode bleibt gleich.",
+            "Die Kurve wird doppelt so hoch und doppelt so schmal.",
+            "Die Kurve bleibt gleich hoch, wird aber schmäler.",
+            "Die Kurve wird zu einer geraden Linie.",
+          ],
+          richtig: 0,
+        },
+        {
+          id: "G5",
+          art: "offen",
+          punkte: 2,
+          titel: "Bei langsamer Fahrt wird das Licht eines Fahrraddynamos dunkler und flackert. Begründe mit der Formel für die Induktionsspannung.",
+          muster:
+            "Langsamer → die **Flussänderung pro Zeit** ist kleiner (kleineres ω) → nach U_m = N·B·A·**ω** eine **kleinere Spannung**, die Lampe ist dunkler. Gleichzeitig sinkt die **Frequenz**: Die Wechselspannung wechselt so langsam, dass man das Auf und Ab als **Flackern** sieht.",
+        },
+        {
+          id: "G6",
+          art: "mc",
+          titel: "Bei einem Transformator wird der Eisenkern herausgenommen, die Spulen bleiben gleich (230 V Wechselspannung). Was passiert?",
+          optionen: [
+            "U₂ bleibt gleich, der Kern ist nur zur Stabilität da.",
+            "U₂ wird viel kleiner, weil nur noch wenig vom Magnetfeld durch die Sekundärspule geht.",
+            "U₂ wird größer, weil das Eisen nicht mehr bremst.",
+            "Der Transformator liefert jetzt Gleichspannung.",
+          ],
+          richtig: 1,
+        },
+        {
+          id: "G7",
+          art: "offen",
+          punkte: 2,
+          titel: "Ein Mitschüler sagt: „Ein Transformator macht aus 230 V 2300 V. Also bekommt man zehnmal so viel Energie heraus.“ Finde den Fehler.",
+          muster:
+            "Ein Trafo kann **keine Energie erzeugen** (Energieerhaltung). Im Idealfall gilt **P₁ = P₂**, in Wirklichkeit ist P₂ sogar etwas kleiner (Wirkungsgrad). Wird die Spannung zehnmal so groß, wird die **Stromstärke zehnmal kleiner** (I₁/I₂ = N₂/N₁).",
+        },
+        {
+          id: "G8",
+          art: "offen",
+          punkte: 2,
+          titel: "Ein Schüler rechnet: N₁ = 1000, N₂ = 50, I₂ = 4 A → „I₁ = I₂ · N₁ / N₂ = 80 A“. Was ist falsch, und was ist richtig?",
+          muster:
+            "Er hat den Strom **wie die Spannung** übersetzt. Beim Strom ist es **umgekehrt**: I₁/I₂ = **N₂/N₁** → I₁ = 4 · 50 / 1000 = **0,2 A**. Probe mit Hausverstand: Die Primärseite hat die **hohe Spannung**, also muss dort der **kleine Strom** fließen.",
+        },
+        {
+          id: "G9",
+          art: "luecken",
+          titel: "Gleiche Leistung, gleiche Leitung: Ein Land transportiert mit 110 kV statt mit 380 kV. Wie viel Mal so groß ist die Verlustleistung? (Tipp: P_V/P = R·P/U²)",
+          text: "Die Verlustleistung ist ungefähr {0}-mal so groß.",
+          luecken: [zahl(["11,9", "11,93", "12"])],
+        },
+        {
+          id: "G10",
+          art: "mc",
+          titel: "Sonntag, 13 Uhr: Die Sonne scheint stark, viele Betriebe sind zu. Was passiert ohne Gegenmaßnahme, und was hilft?",
+          optionen: [
+            "Die Frequenz sinkt; Pumpspeicher lassen Wasser durch die Turbinen.",
+            "Die Frequenz steigt; Pumpspeicher pumpen Wasser hinauf, Strom wird ins Ausland abgegeben.",
+            "Die Frequenz steigt; man schaltet zusätzliche Gaskraftwerke ein.",
+            "Nichts, der Strom wird in den Leitungen gespeichert.",
+          ],
+          richtig: 1,
+        },
+        {
+          id: "G11",
+          art: "offen",
+          punkte: 3,
+          titel: "In Europa fällt plötzlich ein großes Kraftwerk aus. Beschreibe, was im Netz passiert und wie das Verbundnetz hilft.",
+          muster:
+            "Es wird plötzlich **weniger erzeugt als verbraucht** → die Generatoren werden stärker gebremst → die **Frequenz sinkt** unter 50 Hz. Über das **Verbundnetz** liefern sofort **andere Kraftwerke** in ganz Europa etwas mehr (Regelleistung), **Speicher- und Pumpspeicherkraftwerke** fahren hoch. So bleibt die Versorgung gesichert. Ohne Verbund (oder bei zu großem Ausfall) müssten Verbraucher abgeschaltet werden, im schlimmsten Fall **Stromausfall (Blackout)**.",
+        },
+        {
+          id: "G12",
+          art: "offen",
+          punkte: 2,
+          titel: "Ein Pumpspeicherkraftwerk verliert fast ein Viertel der Energie. Warum baut man es trotzdem?",
+          muster:
+            "Es **speichert Überschuss** (z. B. viel Wind- oder Sonnenstrom, nachts), der sonst nicht genutzt werden könnte, und liefert ihn **bei Bedarf schnell** (Spitzenlast, in Minuten). Damit hält es **Erzeugung und Verbrauch im Gleichgewicht** und stützt die 50 Hz. Strom lässt sich im Netz sonst kaum speichern.",
+        },
+        {
+          id: "G13",
+          art: "offen",
+          punkte: 2,
+          titel: "Am Induktionsherd wird ein Glastopf nicht warm, ein Eisentopf schon. Warum?",
+          muster:
+            "Die Herdplatte erzeugt ein **wechselndes Magnetfeld**. Nur in einem **leitenden, ferromagnetischen** Topfboden (Eisen) werden **Wirbelströme induziert**, die ihn erwärmen. Glas **leitet keinen Strom** → kein Induktionsstrom → keine Wärme.",
+        },
+        {
+          id: "G14",
+          art: "offen",
+          punkte: 2,
+          titel: "Für drei Stromkreise bräuchte man sechs Leitungen. Warum reichen beim Drehstrom drei Außenleiter und ein Neutralleiter?",
+          muster:
+            "Die drei Ströme sind um **120° verschoben**, ihre **Summe ist (bei gleicher Belastung) null**. Darum können alle drei eine **gemeinsame Rückleitung (Neutralleiter)** nutzen, in der fast kein Strom fließt. Das spart Leitungen und Material.",
+        },
+        {
+          id: "G15",
+          art: "offen",
+          punkte: 3,
+          titel: "Stell dir vor, es gäbe keine starken Leitungen zwischen West- und Ostösterreich. Welche Probleme gäbe es?",
+          muster:
+            "Im **Osten** sind die meisten **Verbraucher** (Wien) und viel **Windkraft**, im **Westen** die **Speicher- und Pumpspeicherkraftwerke**. Ohne Leitungen könnte bei **Windflaute** der Osten nicht aus den Speichern versorgt werden, und **überschüssiger Windstrom** könnte nicht zum **Hochpumpen** in den Westen geschickt werden. **Schwankungen** ließen sich schlechter ausgleichen → Gefahr für die **Netzstabilität** (50 Hz), mehr Import oder Gaskraftwerke nötig.",
         },
       ],
     },

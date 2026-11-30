@@ -222,7 +222,7 @@ test("GWB-Test Europa: nur Fragen zum Ankreuzen, 6 Teile, 34 Fragen, 56 Punkte",
 test("Physik-SA 7. Klasse: alle Lösungen ergeben volle Punkte, Rechenwerte in allen Schreibweisen", () => {
   const t = eigenerTest("physik-sa-7-elektrodynamik")!;
   assert.equal(t.fach, "Physik");
-  assert.equal(t.teile.length, 6);
+  assert.equal(t.teile.length, 7);
   const e = bewerteTest(t, richtigeAntworten(t));
   for (const f of e.fragen) if (f.art !== "offen") assert.equal(f.punkte, f.max, f.id);
   const alle = t.teile.flatMap((x) => x.fragen);
@@ -242,4 +242,5 @@ test("Physik-SA 7. Klasse: alle Lösungen ergeben volle Punkte, Rechenwerte in a
   assert.ok(!luecke("E8", 1, "2700"));
   assert.ok(!luecke("E7", 2, "34,5"));
   assert.ok(!luecke("F6", 0, "76"));
+  assert.ok(luecke("G9", 0, "12"));
 });
