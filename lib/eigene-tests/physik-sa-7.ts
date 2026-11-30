@@ -531,7 +531,7 @@ export const PHYSIK_SA_7: EigenerTest = {
     },
     {
       id: "G",
-      titel: "G – Verstehen und Übertragen (neue Situationen)",
+      titel: "G – Verstehen und Übertragen (neue Situationen, Alltagsfragen)",
       fragen: [
         {
           id: "G1",
@@ -667,6 +667,46 @@ export const PHYSIK_SA_7: EigenerTest = {
           titel: "Stell dir vor, es gäbe keine starken Leitungen zwischen West- und Ostösterreich. Welche Probleme gäbe es?",
           muster:
             "Im **Osten** sind die meisten **Verbraucher** (Wien) und viel **Windkraft**, im **Westen** die **Speicher- und Pumpspeicherkraftwerke**. Ohne Leitungen könnte bei **Windflaute** der Osten nicht aus den Speichern versorgt werden, und **überschüssiger Windstrom** könnte nicht zum **Hochpumpen** in den Westen geschickt werden. **Schwankungen** ließen sich schlechter ausgleichen → Gefahr für die **Netzstabilität** (50 Hz), mehr Import oder Gaskraftwerke nötig.",
+        },
+        {
+          id: "G16",
+          art: "offen",
+          punkte: 3,
+          titel: "Warum kann ein Vogel ohne Schaden auf einer Hochspannungsleitung sitzen? Wann wird es für ihn gefährlich?",
+          muster:
+            "Er sitzt mit **beiden Füßen auf demselben Leiter**. Zwischen seinen Füßen liegt praktisch **keine Spannung** (nur ein winziger Spannungsabfall auf ein paar Zentimetern Leitung) → durch den Vogel fließt **kein nennenswerter Strom**. Gefährlich wird es, wenn er **gleichzeitig zwei Leiter** oder **Leiter und Mast (Erde)** berührt, z. B. mit den Flügeln: Dann liegt die **volle Spannung** an ihm und der **Stromkreis ist geschlossen**.",
+        },
+        {
+          id: "G17",
+          art: "offen",
+          punkte: 2,
+          titel: "Neben einem Umspannwerk oder einem großen Transformator hört man ein tiefes Brummen. Woher kommt es?",
+          muster:
+            "Der Trafo arbeitet mit **Wechselstrom (50 Hz)**: Das Magnetfeld im **Eisenkern** ändert ständig seine Richtung, der Kern wird **ständig ummagnetisiert**. Dabei bewegen sich die **Eisenbleche** ganz leicht (sie ziehen sich zusammen und dehnen sich) und **schwingen** → man hört ein Brummen (mit 100 Hz, weil das Feld pro Periode zweimal stark wird).",
+        },
+        {
+          id: "G18",
+          art: "offen",
+          punkte: 2,
+          titel: "Strom ist in der Nacht oft billiger als am frühen Abend. Erkläre mit der Tageslastkurve.",
+          muster:
+            "In der Nacht ist der **Verbrauch am kleinsten**, die **Grundlast-Kraftwerke** (Lauf- und Wärmekraftwerke) laufen aber weiter → es gibt **Überschuss**, Strom ist billig (Pumpspeicher **pumpen** dann). Am Abend gibt es eine **Spitze**: Dann müssen teure, schnell regelbare **Spitzenlast-Kraftwerke** (Speicher, Gasturbinen) liefern → Strom ist teurer.",
+        },
+        {
+          id: "G19",
+          art: "offen",
+          punkte: 2,
+          titel: "Ein Handy lädt auf der kabellosen Ladestation nur, wenn es genau richtig darauf liegt. Warum?",
+          muster:
+            "In der Ladestation ist eine Spule mit **Wechselstrom** (wie eine **Primärspule**), im Handy eine zweite Spule (**Sekundärspule**). Nur wenn das **wechselnde Magnetfeld** durch die Handyspule geht, wird dort eine **Spannung induziert**. Liegt das Handy daneben oder zu weit weg, geht kaum Fluss durch seine Spule → **kaum Induktion**. Es gibt **keinen Eisenkern**, der das Feld führt.",
+        },
+        {
+          id: "G20",
+          art: "offen",
+          punkte: 2,
+          titel: "An einem sonnigen, windigen Feiertag werden manche Windräder abgeschaltet, obwohl genug Wind weht. Warum?",
+          muster:
+            "Es wird **mehr erzeugt als verbraucht** (Feiertag: wenig Verbrauch, viel Sonne und Wind). Ein Überschuss lässt die **Frequenz über 50 Hz steigen** und gefährdet die **Netzstabilität**; auch die **Leitungen** und **Speicher** (Pumpspeicher) können nicht beliebig viel aufnehmen. Darum werden Kraftwerke, auch Windräder, **abgeregelt**.",
         },
       ],
     },
