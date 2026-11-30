@@ -1151,8 +1151,10 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
   Teile), `Merke: …` darunter erscheint nach einem Fehler. Regeln in lib/spielkarten-text.ts.
 - **Aus Unterlagen**: bei **Stoff vorbereiten** das Häkchen „Spielkarten“; die KI schlägt im selben Lauf etwa 40
   Karten vor. Jede geht durch dieselbe Prüfung wie getippte Karten; erst „Alles übernehmen“ nimmt sie ins Spiel.
-- **Spielen**: der zuletzt geänderte Satz, der im Spiel ist und mindestens 4 Karten hat, ist das Spiel „Dein Stoff“
-  (Art `stoff`). In den ersten 30 Tagen steht es zuerst unter „Für dich“, danach am Ende „Zum Wiederholen“. Blockwerk
+- **Spielen**: jeder Satz, der im Spiel ist und mindestens 4 Karten hat, gehört zum Spiel „Dein Stoff“ (Art `stoff`).
+  Sind es mehrere (niko 2026-11-30, Geo-Test und Physik-Test), wählt der Schüler am Anfang des Spiels unter „Welcher
+  Stoff?“ einen Satz oder „Alle gemischt“ (Standard). Die Wahl merkt sich der Server (`students.stoff_wahl`); sie gilt
+  auch für Blockwerk, Funkelfeld, Torlauf, Glasklar und Wortschloss, in der App und am Tablet. In den ersten 30 Tagen steht es zuerst unter „Für dich“, danach am Ende „Zum Wiederholen“. Blockwerk
   nimmt dann seine Fragen von dort. Zwei Antworten werden gewischt, drei bis sechs sind Kacheln, eine Reihenfolge
   wird gelegt wie beim Satzbau. Falsche Karten kommen wieder (der Schlüssel hängt an der Frage).
 - **Lernstand**: die Runden hängen an der ersten Fähigkeit des Stoffpakets, sonst an `stoff.eigen` (zählt für keine

@@ -2011,6 +2011,9 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   // Spiele testen (lib/spiele-testen.ts, niko 2026-11-17): der unsichtbare Test-Schüler einer Lehrkraft trägt hier
   // ihre ID (ohne Fremdschlüssel, damit er beim Löschen des Lehrers nicht als Verlauf zählt); sonst leer
   ["students", "spiele_test", "INTEGER"],
+  // Spielkarten (lib/spielkarten.ts, niko 2026-11-30): welchen Satz der Schüler in „Dein Stoff“ und im Blockwerk spielt,
+  // die id eines Satzes oder '' = alle Sätze im Spiel gemischt
+  ["students", "stoff_wahl", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** Teachers to start with; more can be added later. */

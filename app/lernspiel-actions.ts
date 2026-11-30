@@ -17,6 +17,7 @@ import { BIO_THEMEN, levelVon, type BioAuswahl, type BioModus } from "@/lib/biol
 import { uebung as biotestUebung } from "@/lib/biotest";
 import { levelVon as oeLevelVon, type OeWunsch } from "@/lib/oesterreich";
 import { istStation } from "@/lib/physik";
+import { setzeStoffWahl } from "@/lib/spielkarten";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
 import { analyzeStudent } from "@/lib/service";
@@ -158,6 +159,18 @@ export async function spielstandHolenAction(token: string, spiel: string, kandid
 export async function spielstandVergessenAction(token: string, spiel: string): Promise<void> {
   const student = await standSchueler(token);
   if (student) vergissSpielstand(student.id, String(spiel));
+}
+
+/**
+ * „Dein Stoff“ (lib/spielkarten.ts): welchen Satz Spielkarten der Schüler spielt, eine Satz-id oder „alle“ gemischt.
+ * Gilt für alle Spiele mit seinen Karten (Dein Stoff, Blockwerk, Funkelfeld, Torlauf, Glasklar, Wortschloss).
+ */
+export async function stoffWahlAction(token: string, wahl: number | "alle"): Promise<boolean> {
+  const student = token ? repo.getStudentByToken(token) : await tabletSchueler();
+  if (!student) return false;
+  setzeStoffWahl(student.id, wahl === "alle" ? "alle" : Number(wahl));
+  if (token) revalidatePath(`/lernen/${token}`, "layout");
+  return true;
 }
 
 // ---------- am Schüler-Tablet in der Einheit (app/geraet/page.tsx) ----------

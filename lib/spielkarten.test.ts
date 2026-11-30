@@ -188,3 +188,40 @@ test("Blockwerk und Endlos: keine Karte kommt wieder, bevor alle dran waren; dan
   // auch danach: in zwei Runden hintereinander nie dieselbe Karte
   for (let i = 1; i < runden.length; i++) assert.ok(!runden[i].some((k) => runden[i - 1].includes(k)), `Runde ${i + 1}`);
 });
+
+const PHYSIK = `# Physik
+Einheit der Kraft = Newton | Joule | Watt
+Einheit der Energie = Joule | Newton | Pascal
+Einheit der Leistung = Watt | Joule | Volt
+Einheit des Drucks = Pascal | Watt | Ampere
+Einheit der Stromstärke = Ampere | Volt | Ohm`;
+
+test("Mehrere Sätze im Spiel: alle gemischt, bis der Schüler einen wählt; die Wahl gilt für alle Spiele", async () => {
+  const { student, teacher, sk, sp } = await setup();
+  const heute = new Date().toISOString().slice(0, 10);
+  const bio = sk.speichereSatz({ studentId: student.id, teacherId: teacher.id, titel: "Evolution", fach: "Biologie", text: BIO });
+  const phy = sk.speichereSatz({ studentId: student.id, teacherId: teacher.id, titel: "Physik Test", fach: "Physik", text: PHYSIK });
+  assert.ok(bio.ok && phy.ok);
+  // beide im Spiel, keiner wartet
+  assert.deepEqual(sk.spielSaetze(student.id).map((s) => s.titel).sort(), ["Evolution", "Physik Test"]);
+  assert.equal(sk.stoffWahl(student.id), "alle");
+  assert.deepEqual(sk.stoffAuswahl(student.id).liste.length, 2);
+  const titel = sp.spielWoher(student, "stoff", heute)!;
+  assert.ok(titel.includes("Evolution") && titel.includes("Physik Test"), titel);
+  const gemischt = sp.starteRunde(student, "stoff", { heute, endlos: "neu", bloecke: true });
+  assert.equal(gemischt.karten.length, 10, "die Karten beider Sätze");
+
+  // Physik gewählt: nur noch Physik, auch im Blockwerk
+  sk.setzeStoffWahl(student.id, phy.ok ? phy.id : 0);
+  assert.equal(sp.spielWoher(student, "stoff", heute), "Physik Test");
+  const nurPhysik = sp.starteRunde(student, "stoff", { heute, endlos: "neu", bloecke: true });
+  assert.equal(nurPhysik.karten.length, 5);
+  assert.ok(nurPhysik.karten.every((k) => /Einheit/.test(k.vor || k.auftrag || "")), JSON.stringify(nurPhysik.karten.map((k) => k.vor)));
+
+  // aus dem Spiel genommen: die Wahl fällt auf „alle“ zurück; ein fremder Satz zählt nicht
+  sk.setzeAktiv(phy.ok ? phy.id : 0, false);
+  assert.equal(sk.stoffWahl(student.id), "alle");
+  assert.equal(sp.spielWoher(student, "stoff", heute), "Evolution");
+  sk.setzeStoffWahl(student.id, 99999);
+  assert.equal(sk.stoffWahl(student.id), "alle");
+});
