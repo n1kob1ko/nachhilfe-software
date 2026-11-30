@@ -9,7 +9,7 @@ geprüft am Server, das Ergebnis bei der Lehrkraft statt in Discord.
 |---|---|
 | Fragen, Ansicht ohne Lösungen, Bewertung, Note (ohne Datenbank, auch im Browser) | `lib/eigene-tests.ts` |
 | Liste der Tests (nur Server: die Dateien enthalten die Lösungen) | `lib/eigene-tests-liste.ts` |
-| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg` |
+| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg`; `lib/eigene-tests/physik-sa-7.ts` (Tiffany, 2026-11-30, Physik-SA 7. Klasse) |
 | Freigabe, Abgaben, Punkte der offenen Fragen | `lib/eigene-tests-speicher.ts`, Tabellen `eigene_test_freigaben`, `eigene_test_abgaben` |
 | Aktionen | `app/eigene-test-actions.ts` |
 | Schüler-App: Test | `app/lernen/[token]/test/[key]/page.tsx`, `components/lernen/EigenerTest.tsx` |
@@ -75,3 +75,13 @@ Anmeldung nur Bilder unter `spiele/`, siehe `proxy.ts`). `pruefeTest` und der Te
 
 Nicht dabei: am Tablet in der Einheit (`/geraet`) und am eigenen Laptop (`/mitmachen`), Lernstand je Fähigkeit (die Fragen
 haben keine Fähigkeit), Druck als A4.
+
+## Physik-Schularbeit 7. Klasse: Übungsfragen
+
+Zu Tiffanys Schularbeitsstoff (Stoffzettel, Heft, Buch S. 5–22; niko 2026-11-30: „erstelle Fragen extra“), passend zur
+Präsentation „Elektrodynamik und elektrische Energie“ (50 Folien mit Vortragstext, ZIP unter Mehr › Präsentationen
+hochgeladen). Sechs Teile wie der Stoffzettel: Induktion, Generatoren, Drehstrom, Kraftwerk → Verbraucher, Transformator,
+Verbundnetz, dazu Teil G „Verstehen und Übertragen“ (neue Situationen, Fehler finden, Szenarien im Netz), weil die Lehrerin keine Standardfragen stellt. Eigene Fragen und eigene Zahlen, nichts wörtlich aus dem Buch. Rechenaufgaben sind Lücken (Komma oder Punkt,
+mit oder ohne Einheit, gängige Rundungen); Erklärfragen sind offen mit Musterlösung. Verlustleistung wie im Buch S. 19
+(P_V = I²·R, P_V/P = R·P/U²), nicht wie im Heft (U²/R mit 230 V). Grund-/Trapez-/Spitzenlast wie im Heft.
+
