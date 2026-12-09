@@ -56,7 +56,7 @@ import type { BioDaten } from "./biolabor";
 import type { BiotestDaten } from "./biotest";
 import type { OeDaten } from "./oesterreich";
 
-export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik"] as const;
+export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen"] as const;
 export type SpielArt = (typeof SPIEL_ARTEN)[number];
 
 export const istSpielArt = (x: unknown): x is SpielArt => typeof x === "string" && (SPIEL_ARTEN as readonly string[]).includes(x);
@@ -64,7 +64,7 @@ export const istSpielArt = (x: unknown): x is SpielArt => typeof x === "string" 
  * Spiele mit eigenem Spielfeld, die nicht bei den Fächern stehen: Glasklar, Wortschloss und Phantombild (mit „Text
  * lernen“). Sie haben eine eigene Kachel im Tab „Spiele“, kein Duell und kein Blockwerk.
  */
-export const EIGENES_FELD: SpielArt[] = ["glas", "wort", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik"];
+export const EIGENES_FELD: SpielArt[] = ["glas", "wort", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen"];
 /** Spiele für ein Duell: „Dein Stoff“ und „Meine Fehler“ hat nur dieser Schüler, Glasklar ist ein Puzzle für einen. */
 /** Spiele mit eigenem Feld gehen nicht als Duell, außer Europa: dafür gibt es eigene Duell-Karten im Kachelfeld (lib/europa.ts). */
 const duellTauglich = (a: SpielArt) => a !== "stoff" && a !== "fehler" && a !== "lernwoerter" && (!EIGENES_FELD.includes(a) || a === "europa");
@@ -110,6 +110,7 @@ export const SPIEL_TITEL: Record<SpielArt, string> = {
   biotest: "Bio Test 4.Klasse Vorbereitung De La Salle",
   oesterreich: "Österreich erobern",
   physik: "Physik-Labor",
+  funktionen: "Funktionen verstehen",
 };
 
 /** Zu welchem Fach ein Spiel gehört (Abschnitte im Tab „Spiele“). */
@@ -162,6 +163,8 @@ export const SPIEL_FACH: Record<SpielArt, "Deutsch" | "Englisch" | "Mathematik" 
   oesterreich: "Dein Stoff",
   // Physik-Labor (lib/physik.ts) hat eine eigene Kachel
   physik: "Dein Stoff",
+  // Funktionen verstehen (lib/funktionen.ts) hat eine eigene Kachel
+  funktionen: "Mathematik",
 };
 
 /** Eine kurze Zeile für die Kachel im Tab „Spiele“: worum es geht, in Wörtern aus dem Spiel. */
@@ -204,6 +207,7 @@ export const SPIEL_KURZ: Record<SpielArt, string> = {
   biotest: "Evolution des Menschen und Nervensystem",
   oesterreich: "Bundesländer, Hauptstädte und Bevölkerung",
   physik: "Bewegung und Kräfte zum Ausprobieren",
+  funktionen: "Geraden zum Anfassen: Term, Tabelle, Graph",
 };
 
 /** Zwei, drei Wörter, die für das Spiel stehen: blass im Hintergrund der Bühne und als Kärtchen auf der Kachel. */
@@ -246,6 +250,7 @@ export const SPIEL_DEKO: Record<SpielArt, string[]> = {
   biotest: ["Hominini", "Synapse", "Reflex"],
   oesterreich: ["Tirol", "Graz", "Landflucht"],
   physik: ["v = s : t", "Newton", "Reibung"],
+  funktionen: ["y = k · x + d", "Steigung", "Graph"],
 };
 
 /** Ein Satz unter dem Titel: was man in dem Spiel tut. */
@@ -288,6 +293,7 @@ export const SPIEL_AUFGABE: Record<SpielArt, string> = {
   biotest: "Die Übungen deiner Lehrkraft für den Biologie-Test.",
   oesterreich: "Erobere alle neun Bundesländer: Karte, Einwohner, Altersaufbau, Begriffe.",
   physik: "Experimente zu Bewegung und Kräften: ausprobieren, beobachten, verstehen.",
+  funktionen: "Funktionen begreifen: an der Geraden ziehen und sehen, wie Term, Tabelle und Graph zusammenhängen.",
 };
 
 /**
@@ -490,6 +496,8 @@ export type SpielErgebnis =
       oesterreich?: { sicher: string[]; falsch: string[]; level: Record<number, number> };
       /** Physik-Labor: geschaffte Missionen („ph:station:mission“), die besten Sterne je Station */
       physik?: { geschafft: string[]; sterne: Record<string, number> };
+      /** Funktionen verstehen: verstandene und begonnene Kapitel („linear:d“) */
+      funktionen?: { verstanden: string[]; begonnen: string[] };
     }
   | { fehler: string };
 
@@ -560,6 +568,7 @@ export const SPIEL_SEIT: Record<string, string> = {
   biotest: "2026-11-23",
   oesterreich: "2026-11-24",
   physik: "2026-11-29",
+  funktionen: "2026-12-09",
   gross: "2026-11-27",
   satzglieder: "2026-11-27",
   nomen: "2026-11-27",
