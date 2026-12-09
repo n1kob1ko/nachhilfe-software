@@ -367,9 +367,8 @@ function num(name: string, fallback: number) {
 const USD_PER_EUR = 1.12;
 
 /**
- * Which monthly budget a provider's requests count against. Anthropic has its own, because niko's
- * monthly Anthropic credits pay for it (they do not carry over to the next month); every other paid
- * provider (OpenRouter, DeepSeek, compatible) shares the general one.
+ * The two groups of paid providers: Anthropic, and every other one (OpenRouter, DeepSeek, compatible). Since
+ * 2026-12-09 they share one budget (`gesamtBudget`); a group can still get a smaller one of its own (`budget`).
  */
 export type BudgetPool = "anthropic" | "allgemein";
 export const BUDGET_POOLS: BudgetPool[] = ["anthropic", "allgemein"];
@@ -377,26 +376,48 @@ export function poolOf(provider: ProviderId): BudgetPool {
   return provider === "anthropic" ? "anthropic" : "allgemein";
 }
 
-/** Anthropic: 90 $ of the 100 $ monthly credits, so some is left over (niko, 2026-10-18). */
-const ANTHROPIC_BUDGET_USD = 90;
+/**
+ * One budget for all paid providers together: 200 € a month (niko, 2026-12-09: „insgesamt 200 € im Monat, aber nicht
+ * mehr pro Schüler“). Before that Anthropic had its own 90 $ and the other providers 10 €.
+ */
+const GESAMT_BUDGET_EUR = 200;
+
+const gesetzt = (name: string) => {
+  const raw = process.env[name]?.trim();
+  return Boolean(raw) && Number.isFinite(Number(raw)) && Number(raw) >= 0;
+};
 
 /**
- * Monthly budget of a pool and the share at which the page warns. The general budget is set in euros
- * (AI_MONTHLY_BUDGET_EUR, default 10 €; the older AI_MONTHLY_BUDGET_USD still wins when set), the
- * Anthropic budget in US dollars like the credits (ANTHROPIC_MONTHLY_BUDGET_USD, default 90 $). Costs are
- * logged in US dollars, as billed. Each budget starts again on the 1st of the month. When it is used up,
- * every paid request of its providers stops; the app carries on without KI.
+ * The monthly budget of all paid providers together (AI_TOTAL_BUDGET_EUR, default 200 €) and the share at which the
+ * page warns (AI_BUDGET_WARN, default 80 %). Costs are logged in US dollars, as billed; AI_USD_PER_EUR converts.
+ * It starts again on the 1st of the month. When it is used up, every paid request stops; the app carries on without KI.
  */
-export function budget(pool: BudgetPool = "allgemein") {
+export function gesamtBudget() {
   const usdPerEur = num("AI_USD_PER_EUR", USD_PER_EUR) || USD_PER_EUR;
   const warnAt = Math.min(1, num("AI_BUDGET_WARN", 0.8));
+  const monthlyEur = num("AI_TOTAL_BUDGET_EUR", GESAMT_BUDGET_EUR);
+  return { currency: "eur" as const, monthlyUsd: monthlyEur * usdPerEur, monthlyEur, usdPerEur, warnAt };
+}
+
+/**
+ * The budget a pool's requests count against. Without further settings that is the budget for all together
+ * (`gesamtBudget`, `eigen: false`). A pool gets a smaller budget of its own only when it is set: Anthropic in US
+ * dollars (ANTHROPIC_MONTHLY_BUDGET_USD), the other providers in euros (AI_MONTHLY_BUDGET_EUR; the older
+ * AI_MONTHLY_BUDGET_USD wins when set). Then both apply: the pool stops at its own budget, and everything stops at
+ * the budget for all together (lib/ai/log.ts `budgetState`).
+ */
+export function budget(pool: BudgetPool = "allgemein") {
+  const g = gesamtBudget();
+  const { usdPerEur, warnAt } = g;
   if (pool === "anthropic") {
-    const monthlyUsd = num("ANTHROPIC_MONTHLY_BUDGET_USD", ANTHROPIC_BUDGET_USD);
-    return { pool, currency: "usd" as const, monthlyUsd, monthlyEur: monthlyUsd / usdPerEur, usdPerEur, warnAt };
+    if (!gesetzt("ANTHROPIC_MONTHLY_BUDGET_USD")) return { pool, ...g, eigen: false };
+    const monthlyUsd = num("ANTHROPIC_MONTHLY_BUDGET_USD", g.monthlyUsd);
+    return { pool, currency: "usd" as const, monthlyUsd, monthlyEur: monthlyUsd / usdPerEur, usdPerEur, warnAt, eigen: true };
   }
-  const usd = process.env.AI_MONTHLY_BUDGET_USD?.trim() ? num("AI_MONTHLY_BUDGET_USD", 10 * usdPerEur) : null;
-  const monthlyUsd = usd ?? num("AI_MONTHLY_BUDGET_EUR", 10) * usdPerEur;
-  return { pool, currency: usd == null ? ("eur" as const) : ("usd" as const), monthlyUsd, monthlyEur: monthlyUsd / usdPerEur, usdPerEur, warnAt };
+  const usd = gesetzt("AI_MONTHLY_BUDGET_USD") ? num("AI_MONTHLY_BUDGET_USD", g.monthlyUsd) : null;
+  if (usd == null && !gesetzt("AI_MONTHLY_BUDGET_EUR")) return { pool, ...g, eigen: false };
+  const monthlyUsd = usd ?? num("AI_MONTHLY_BUDGET_EUR", g.monthlyEur) * usdPerEur;
+  return { pool, currency: usd == null ? ("eur" as const) : ("usd" as const), monthlyUsd, monthlyEur: monthlyUsd / usdPerEur, usdPerEur, warnAt, eigen: true };
 }
 
 /** Max. realtime analyses per unit and hour, a safety net against loops. */

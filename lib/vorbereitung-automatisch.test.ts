@@ -328,6 +328,9 @@ test("KI im Hintergrund: Heute wartet nie; danach steht das KI-Briefing auf der 
 });
 
 test("KI im Hintergrund nur, wenn alles erlaubt ist: Schalter, KI aus, manueller Modus, Budget, Grenze des Schülers; ein Fehler lässt die Daten stehen", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   const sid = s.schueler("Nils Grenze");
   s.platz(sid);
@@ -382,6 +385,7 @@ test("KI im Hintergrund nur, wenn alles erlaubt ist: Schalter, KI aus, manueller
   assert.ok(s.c.planDerEinheit(unit.id).length >= 3, "der geführte Unterricht hat seine Schritte");
   s.units.finishUnit(unit.id, "abgebrochen");
   s.ki("aus");
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("Kosten je Briefing: geschätzt aus Größe und Preis, gemessen ab drei Aufrufen, ohne die KI zu fragen", async () => {

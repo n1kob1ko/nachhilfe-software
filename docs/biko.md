@@ -27,7 +27,7 @@ Die App baut jeden Text für Biko selbst (`lib/biko.ts`) und speichert ihn genau
 ## Kosten
 
 Biko meldet Kosten, Modell und Tokens mit dem Ergebnis. Sie stehen in `ai_calls` mit Anbieter `biko` beim Schüler
-(ein Briefing teilt sie auf seine Schüler auf) und zählen für die KI-Grenze je Schüler (1 € Hinweis, 3 € Stopp). Ist
+(ein Briefing teilt sie auf seine Schüler auf) und zählen für die KI-Grenze je Schüler, wenn eine gesetzt ist (seit 9.12.2026 ist sie aus). Ist
 sie erreicht, gehen für diesen Schüler keine Daten mehr an Biko. Die Monatsbudgets der App belasten sie nicht: Biko
 zahlt selbst und hat eine eigene Tagesgrenze (3 $ Standard).
 

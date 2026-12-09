@@ -176,9 +176,12 @@ Ohne Admin-Zugang geht Schritt 1 auch per `railway ssh`:
 | `AI_MODEL_FAST` | Modell für die Echtzeit-Analyse, wenn `AI_REALTIME_MODEL` fehlt, Standard `claude-haiku-4-5` |
 | `AI_MODEL_STANDARD` | Modell für Aufgaben, Auswertungen und Material, wenn kein Bereichsmodell gesetzt ist, Standard `claude-sonnet-5-5` |
 | `AI_MODEL_DEEP` | Modell für die Tiefenanalyse (nur auf Klick), wenn `AI_DEEP_MODEL` fehlt, Standard `claude-opus-5-5` |
-| `AI_MONTHLY_BUDGET_EUR` | Monatsbudget für KI in Euro, Standard 10. Ab 100 % läuft kein kostenpflichtiger KI-Aufruf mehr, die App arbeitet ohne KI weiter |
+| `AI_TOTAL_BUDGET_EUR` | Monatsbudget für alle KI-Aufrufe zusammen in Euro, Standard 200 (niko, 9.12.2026). Ab 100 % läuft kein kostenpflichtiger KI-Aufruf mehr, die App arbeitet ohne KI weiter. Nur die Obergrenze der App: beim Anbieter muss genug Guthaben liegen |
+| `ANTHROPIC_MONTHLY_BUDGET_USD` | nur wenn gesetzt: ein kleineres eigenes Monatsbudget für Anthropic in US-Dollar, zusätzlich zum Budget für alle |
+| `AI_MONTHLY_BUDGET_EUR` | nur wenn gesetzt: ein kleineres eigenes Monatsbudget für OpenRouter und die anderen Anbieter in Euro, zusätzlich zum Budget für alle |
+| `AI_STUDENT_WARN_EUR`, `AI_STUDENT_LIMIT_EUR` | Grenze je Schüler und Monat (Hinweis, Stopp) in Euro. Standard 0 = aus: seit 9.12.2026 gibt es keine Grenze je Schüler mehr |
 | `AI_USD_PER_EUR` | Kurs für die Umrechnung (die Anbieter rechnen in US-Dollar ab), Standard 1.12 |
-| `AI_MONTHLY_BUDGET_USD` | älter: Monatsbudget in US-Dollar; wenn gesetzt, gilt es statt `AI_MONTHLY_BUDGET_EUR` |
+| `AI_MONTHLY_BUDGET_USD` | älter: das eigene Budget der anderen Anbieter in US-Dollar; wenn gesetzt, gilt es statt `AI_MONTHLY_BUDGET_EUR` |
 | `AI_BUDGET_WARN` | Warnschwelle als Anteil, Standard 0.8 |
 | `AI_REALTIME_MAX_PER_HOUR` | höchstens so viele Echtzeit-Analysen pro Einheit und Stunde, Standard 40 |
 | `AI_PRICES_JSON` | Preise je Modell (Anfang des Namens) setzen oder überschreiben, z. B. `{"deepseek-chat":{"in":0.3,"out":1.2}}` (US-Dollar je 1 Mio. Tokens). OpenRouter meldet seinen Preis selbst, ohne Eintrag wird für andere Modelle mit dem Anthropic-Preis der Stufe geschätzt |

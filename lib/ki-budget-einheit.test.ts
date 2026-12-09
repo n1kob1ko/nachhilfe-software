@@ -341,6 +341,9 @@ test("„Neue passende Aufgabe erstellen“ on tap (default 0 €): the same pre
 });
 
 test("the student's limit wins over the unit's budget; a running request is reserved against the budget", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   s.kiAn();
   s.eb.setzeStandardBudget(5);
@@ -377,6 +380,7 @@ test("the student's limit wins over the unit's budget; a running request is rese
   assert.equal(s.gefragt.length, 1);
   s.units.finishUnit(unit.id, "abgebrochen");
   s.router.setTransport(null);
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("background KI: the live analysis counts to the unit; at 0 € it runs as today, with a budget it stops once it is reached", async () => {
@@ -436,6 +440,9 @@ test("background KI: the live analysis counts to the unit; at 0 € it runs as t
 });
 
 test("Live-Status › KI-Hinweis › „Passende Aufgaben erstellen“ (D3): only a preview; to the student only with „Senden“; „Verwerfen“ sends nothing; the cost row carries unit_id", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   s.kiAn();
   const live = await import("./ai/realtime");
@@ -516,4 +523,5 @@ test("Live-Status › KI-Hinweis › „Passende Aufgaben erstellen“ (D3): onl
   assert.equal(s.gefragt.length, gefragt);
   s.units.finishUnit(unit.id, "abgebrochen");
   s.router.setTransport(null);
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });

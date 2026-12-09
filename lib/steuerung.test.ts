@@ -291,6 +291,9 @@ test("two units at once: the proposal and the task belong to the unit whose stud
 });
 
 test("C only when A and B have nothing, and only if the KI may: off, manual mode, budget, the student's limit", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   // eine Fähigkeit ohne eingebaute Aufgaben (Runden hat seit den Mathe-Grundlagen welche)
   const RUNDEN = "mathe.zahlen.rechengesetze";
@@ -338,6 +341,7 @@ test("C only when A and B have nothing, and only if the KI may: off, manual mode
   assert.equal(s.st.kiTor(sid).erlaubt, true);
   s.router.setTransport(null);
   s.units.finishUnit(unit.id, "abgebrochen");
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("C on the teacher's tap: KI tasks go through the checks into the preview; when the KI fails, the reason, no silent stand-in", async () => {

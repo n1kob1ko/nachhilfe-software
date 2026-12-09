@@ -1,12 +1,14 @@
 /**
- * KI-Grenze je Schüler und Monat (niko, 2026-10-23): ab 1 € KI-Kosten für einen Schüler in einem Monat sehen die
- * Lehrer einen Hinweis (Cockpit, Schülerprofil), ab 3 € lehnt jede KI-Funktion für diesen Schüler ab; die App
- * arbeitet ohne KI weiter. Das gilt zusätzlich zu den Monatsbudgets (lib/ai/config.ts `budget`).
+ * KI-Grenze je Schüler und Monat. **Seit 9.12.2026 abgeschaltet** (niko: „insgesamt 200 € im Monat, aber nicht mehr pro
+ * Schüler, da jeder Schüler unterschiedlich oft hat und manche mehr oder weniger brauchen“): es gilt nur noch das
+ * Monatsbudget für alle zusammen (lib/ai/config.ts `gesamtBudget`). Davor (niko, 2026-10-23): Hinweis ab 1 €, Stopp ab 3 €.
  *
- * Gezählt wird `ai_calls.cost_usd` aller Aufrufe mit diesem `student_id` im Kalendermonat (wie das Monatsbudget,
- * ab dem 1. des Monats, UTC), ohne Testläufe. Die Anbieter rechnen in US-Dollar ab; umgerechnet wird mit
- * AI_USD_PER_EUR (Standard 1,12 $ je €). Die Grenzen: AI_STUDENT_WARN_EUR (Standard 1) und AI_STUDENT_LIMIT_EUR
- * (Standard 3); 0 schaltet die jeweilige Stufe ab. Schülerseiten zeigen davon nichts.
+ * Die Grenze lässt sich wieder einschalten: AI_STUDENT_WARN_EUR (Hinweis für Lehrer im Cockpit und im Schülerprofil)
+ * und AI_STUDENT_LIMIT_EUR (jede KI-Funktion lehnt für diesen Schüler ab, die App arbeitet ohne KI weiter); Standard
+ * ist bei beiden 0 = aus. Gezählt wird `ai_calls.cost_usd` aller Aufrufe mit diesem `student_id` im Kalendermonat (wie
+ * das Monatsbudget, ab dem 1. des Monats, UTC), ohne Testläufe. Die Anbieter rechnen in US-Dollar ab; umgerechnet wird
+ * mit AI_USD_PER_EUR (Standard 1,12 $ je €). Die Kosten je Schüler stehen weiter auf Mehr › KI-Kosten. Schülerseiten
+ * zeigen davon nichts.
  */
 import { db } from "../db";
 import { budget } from "./config";
@@ -19,8 +21,13 @@ function eur(name: string, fallback: number) {
 
 export type SchuelerGrenze = { warnEur: number; stopEur: number; usdPerEur: number };
 
+/** Ob überhaupt eine Grenze je Schüler gesetzt ist (Standard: nein). */
+export function schuelerGrenzeAn(g: SchuelerGrenze = schuelerGrenze()): boolean {
+  return g.warnEur > 0 || g.stopEur > 0;
+}
+
 export function schuelerGrenze(): SchuelerGrenze {
-  return { warnEur: eur("AI_STUDENT_WARN_EUR", 1), stopEur: eur("AI_STUDENT_LIMIT_EUR", 3), usdPerEur: budget().usdPerEur };
+  return { warnEur: eur("AI_STUDENT_WARN_EUR", 0), stopEur: eur("AI_STUDENT_LIMIT_EUR", 0), usdPerEur: budget().usdPerEur };
 }
 
 const monatsAnfang = (now: number) => `${new Date(now).toISOString().slice(0, 7)}-01T00:00:00.000Z`;

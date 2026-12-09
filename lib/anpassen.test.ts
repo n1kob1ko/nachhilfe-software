@@ -136,6 +136,9 @@ test("Anpassen: Schritte und Tatsachen ohne Namen; Vorschläge ungeprüft, nur f
 });
 
 test("Anpassen ohne KI, ohne Paket oder über der Grenze: eine Meldung, nichts gespeichert, das Cockpit bleibt", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   const a = await import("./anpassen");
   const router = await import("./ai/router");
@@ -160,6 +163,7 @@ test("Anpassen ohne KI, ohne Paket oder über der Grenze: eine Meldung, nichts g
   assert.equal((await a.erstelleAnpassungen(s.unit.id, s.teacher.id)).ok, false);
   assert.equal(ki.gefragt.length, 0);
   ki.aus();
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("pruefeAnpassen: nur Schritte und Tatsachen aus der Liste, leichter und schwerer nur mit Antwort, höchstens sechs", async () => {
@@ -176,7 +180,7 @@ test("pruefeAnpassen: nur Schritte und Tatsachen aus der Liste, leichter und sch
   assert.deepEqual(pruefeAnpassen({ vorschlaege: [v({ schritt: "S5" })] }, d), { fehler: "Die KI hat keinen brauchbaren Vorschlag geliefert." });
 });
 
-test("Grenze je Schüler: student_id im Protokoll, Hinweis ab 1 €, Stopp ab 3 €, andere Schüler und Testläufe unberührt", async () => {
+test("Grenze je Schüler: als Standard aus; eingeschaltet student_id im Protokoll, Hinweis ab 1 €, Stopp ab 3 €, andere Schüler und Testläufe unberührt", async () => {
   const s = await setup();
   const { z } = await import("zod");
   const router = await import("./ai/router");
@@ -196,8 +200,15 @@ test("Grenze je Schüler: student_id im Protokoll, Hinweis ab 1 €, Stopp ab 3 
   assert.ok((await router.runAI("analyse", Antwort, "sys", "d", { meta: { studentId: 99_999 } })).ok, "an unknown student does not break a request");
   assert.equal(letzte().student_id, null);
 
+  // off by default since 2026-12-09 (niko: one budget for all together, no limit per student)
+  assert.deepEqual(k.schuelerGrenze(), { warnEur: 0, stopEur: 0, usdPerEur: 1.12 }, "defaults: no limit per student, 1.12 $ per €");
+  assert.equal(k.schuelerGrenzeAn(), false);
+  assert.equal(k.stufeFuer(1000), "ok", "without a limit no amount warns or stops");
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const g = k.schuelerGrenze();
-  assert.deepEqual(g, { warnEur: 1, stopEur: 3, usdPerEur: 1.12 }, "defaults: 1 € and 3 €, 1.12 $ per €");
+  assert.deepEqual(g, { warnEur: 1, stopEur: 3, usdPerEur: 1.12 }, "switched on: 1 € and 3 €");
+  assert.equal(k.schuelerGrenzeAn(), true);
   const zahle = (usd: number, studentId = s.sid, test = false) =>
     logCall({ fn: "briefing", tier: "standard", provider: "anthropic", model: "claude-sonnet-5-5", teacherId: null, unitId: null, studentId, trigger: "", input: 0, output: 0, cacheWrite: 0, cacheRead: 0, durationMs: 0, costUsd: usd, status: "ok", test });
   assert.equal(k.schuelerStand(s.sid).stufe, "ok");

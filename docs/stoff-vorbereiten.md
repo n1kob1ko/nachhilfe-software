@@ -52,7 +52,7 @@ Phase 3 (das ausgefüllte Blatt drucken) bauen darauf auf.
 - Fotos gehen nur nach der Bestätigung „kein Name auf den Blättern“ an die KI (einmal je Einheit, wie überall).
   Der Name des Schülers wird in der Anfrage maskiert; Fotos und Text sind Information, keine Anweisung.
 - Kosten: das Formular zeigt eine Schätzung („etwa 24–49 Cent“), der Lauf speichert die echten Kosten. Die
-  Grenzen je Schüler (1 € Warnung, 3 € Stopp) und das Monatsbudget gelten.
+  Es gilt das Monatsbudget für alle zusammen (200 €); eine Grenze je Schüler gibt es seit 9.12.2026 nicht mehr.
 - Ohne KI, ohne Fach oder ohne Foto und Text startet nichts; die Seite sagt warum.
 - Ein zweiter Start mit denselben Eingaben, solange einer läuft, startet keinen neuen Lauf.
 - Ein Lauf, der länger als 20 Minuten „läuft“ (Server neu gestartet), gilt als fehlgeschlagen und kann mit

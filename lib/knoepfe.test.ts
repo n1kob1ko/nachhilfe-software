@@ -173,6 +173,9 @@ test("„Einfacher erklären lassen“: only on tap, with the cost shown, stored
 });
 
 test("the student's KI limit blocks the KI part of „Einfacher erklären“; the rest still works", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   s.kiAn();
   const sid = s.schueler("Pia Grenzfall");
@@ -192,6 +195,7 @@ test("the student's KI limit blocks the KI part of „Einfacher erklären“; th
   ok(s.k.weitereBeispiele(unit.id, ids("Dividieren")[0], s.teacher.id));
   s.router.setTransport(null);
   s.units.finishUnit(unit.id, "abgebrochen");
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("„Weitere Beispiele“: two worked examples each tap, never one shown or sent before, only for the teacher", async () => {

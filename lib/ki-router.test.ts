@@ -122,19 +122,20 @@ test("router: timeout and errors fall back, three failures pause the KI", async 
   r.resetRouter();
 });
 
-test("budget: 10 € by default, warning at 80 %, every paid request stops at 100 %; test rows do not count", async () => {
+test("budget: 200 € for all together by default; an own budget warns at 80 %, every paid request stops at 100 %; test rows do not count", async () => {
   const r = await import("./ai/router");
   const log = await import("./ai/log");
   const { budget } = await import("./ai/config");
   const { db } = await import("./db");
   db().exec("DELETE FROM ai_calls");
-  assert.equal(budget().monthlyEur, 10);
-  assert.ok(Math.abs(budget().monthlyUsd - 11.2) < 1e-9, "10 € at 1.12 $ per €");
+  assert.equal(budget().monthlyEur, 200);
+  assert.equal(budget().eigen, false, "no own budget: the one for all together counts");
+  assert.ok(Math.abs(budget().monthlyUsd - 224) < 1e-9, "200 € at 1.12 $ per €");
   process.env.AI_USD_PER_EUR = "1.2";
-  assert.ok(Math.abs(budget().monthlyUsd - 12) < 1e-9);
+  assert.ok(Math.abs(budget().monthlyUsd - 240) < 1e-9);
   delete process.env.AI_USD_PER_EUR;
   process.env.AI_MONTHLY_BUDGET_EUR = "1";
-  // the general budget is the one of OpenRouter and the other providers; Anthropic has its own (ki-anthropic.test.ts)
+  // an own, smaller budget for OpenRouter and the other providers (the one for all together: ki-anthropic.test.ts)
   process.env.AI_PROVIDER = "openrouter";
   const calls: Call[] = [];
   r.setTransport(fakeTransport(calls));
