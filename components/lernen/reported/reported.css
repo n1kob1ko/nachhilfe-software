@@ -1,0 +1,636 @@
+/*
+ * „Reported Speech“ (components/lernen/reported/Reported.tsx, niko 2026-12-09). Der Rahmen (Kopf, Kapitelliste,
+ * Knöpfe, Hinweise, Lernzettel) kommt aus funktionen.css, damit die Module zum Verstehen eine Familie sind. Hier
+ * steht nur die Bühne: ein Gespräch. Links die Sprechblase (direkte Rede), rechts der Bericht, dazwischen bei Bedarf
+ * der Zeitstrahl. Jede Wortart hat überall dieselbe Farbe: Zeit blau, Person orange, wann und wo grün, Gerüst
+ * (that, if, to) violett; was wegfällt, ist grau.
+ * Bewegung nach DESIGN.md „Bewegung“: was kommt, kommt mit ease-out; solange man zieht, gleitet nichts nach.
+ */
+
+.rs {
+  --rs-z: var(--fv-linie);
+  --rs-z-text: var(--accent);
+  --rs-z-wash: var(--accent-wash);
+  --rs-p: var(--fv-k);
+  --rs-p-text: var(--fv-k-text);
+  --rs-p-wash: var(--fv-k-wash);
+  --rs-w: var(--fv-d);
+  --rs-w-text: var(--fv-d-text);
+  --rs-w-wash: var(--fv-d-wash);
+  --rs-b: var(--fv-x);
+  --rs-b-text: #4f3bbd;
+  --rs-b-wash: var(--fv-x-wash);
+  --rs-x: var(--ink-3);
+  --rs-x-text: var(--ink-3);
+  --rs-x-wash: color-mix(in srgb, var(--line-strong) 45%, transparent);
+}
+:root[data-theme="dark"] .rs {
+  --rs-z-text: #8fbcff;
+  --rs-z-wash: #16294a;
+  --rs-b-text: #bdb1ff;
+}
+
+@keyframes rs-puls {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--k, var(--accent-bright)) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--k, var(--accent-bright)) 0%, transparent);
+  }
+}
+@keyframes rs-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Wörter in Farbe ---------- */
+
+.rs [data-k="z"] {
+  --k: var(--rs-z);
+  --k-text: var(--rs-z-text);
+  --k-wash: var(--rs-z-wash);
+}
+.rs [data-k="p"] {
+  --k: var(--rs-p);
+  --k-text: var(--rs-p-text);
+  --k-wash: var(--rs-p-wash);
+}
+.rs [data-k="w"] {
+  --k: var(--rs-w);
+  --k-text: var(--rs-w-text);
+  --k-wash: var(--rs-w-wash);
+}
+.rs [data-k="b"] {
+  --k: var(--rs-b);
+  --k-text: var(--rs-b-text);
+  --k-wash: var(--rs-b-wash);
+}
+.rs [data-k="x"] {
+  --k: var(--rs-x);
+  --k-text: var(--rs-x-text);
+  --k-wash: var(--rs-x-wash);
+}
+.rs-wort {
+  padding: 0.14em 0.4em;
+  margin: 0 -0.08em;
+  border-radius: 0.44em;
+  background: var(--k-wash);
+  color: var(--k-text);
+  font-weight: 700;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    box-shadow 160ms ease,
+    opacity 200ms ease,
+    background-color 160ms ease;
+}
+.rs-wort[data-weg] {
+  opacity: 0.62;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.rs-wort[data-an] {
+  margin-inline: 0.1em;
+  box-shadow: 0 0 0 2px var(--k);
+}
+/* Ein Satzzeichen gleich nach einem farbigen Wort rückt an das Wort heran, sonst steht es wie verloren da. */
+.rs-kleb {
+  margin-left: -0.2em;
+}
+.rs-loch + .rs-kleb {
+  margin-left: -0.06em;
+}
+.rs-such + .rs-kleb {
+  margin-left: -0.3em;
+}
+.rs-roll {
+  display: inline-block;
+  animation: fv-ziffer 240ms var(--fv-ease-out) both;
+}
+.rs-loch {
+  display: inline-block;
+  min-width: 2.6em;
+  margin-inline: 0.12em;
+  padding-block: 0;
+  line-height: 1.42;
+  text-align: center;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k) 70%, transparent);
+  border-radius: 0.44em;
+}
+.rs-loch[data-lang] {
+  min-width: 6.5em;
+}
+.rs-gefuellt {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k) 70%, transparent);
+}
+
+/* ---------- Das Gespräch ---------- */
+
+.rs-buehne {
+  gap: 10px;
+}
+.rs-reihe {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  animation: fv-rein 280ms var(--fv-ease-out) both;
+}
+.rs-reihe-du {
+  justify-content: flex-end;
+  animation-delay: 60ms;
+}
+.rs-kopf {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--fv-papier);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  transition: box-shadow 200ms var(--fv-ease-out);
+}
+.rs-kopf[data-du] {
+  background: var(--fv-papier);
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+  font-size: 12.5px;
+}
+.rs-kopf[data-an] {
+  box-shadow:
+    0 0 0 3px var(--fv-grund),
+    0 0 0 5.5px var(--rs-p);
+}
+.rs-kopf i {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--ink-2);
+  border: 2px solid var(--fv-grund);
+  color: var(--fv-papier);
+  font-size: 13px;
+  font-style: normal;
+  animation: fv-pop 200ms var(--fv-ease-out) both;
+}
+.rs-blase {
+  min-width: 0;
+  max-width: calc(100% - 46px);
+  padding: 9px 16px 12px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--fv-papier);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+.rs-blase-du {
+  flex: 1;
+  border-radius: 20px 20px 6px 20px;
+}
+.rs-blase-du[data-offen] {
+  border-color: color-mix(in srgb, var(--accent-bright) 70%, var(--line));
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px color-mix(in srgb, var(--accent-bright) 14%, transparent);
+}
+.rs-wer {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.rs-satz {
+  font-size: 19px;
+  font-weight: 550;
+  line-height: 1.72;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.rs-zeichen {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.rs-zeichen:first-child {
+  margin-right: 0.08em;
+}
+.rs-zeichen:last-child {
+  margin-left: 0.08em;
+}
+.rs-punkte {
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+}
+.rs-legende {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.rs-legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rs-legende li::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--k);
+}
+.rs-legende-gross {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.rs-legende-gross li {
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  background: var(--k-wash);
+  color: var(--k-text);
+  font-weight: 700;
+}
+
+/* ---------- Wörter zum Antippen ---------- */
+
+.rs-tipp {
+  cursor: pointer;
+}
+.rs-tipp[data-neu] {
+  animation: rs-puls 1.4s var(--fv-ease-out) infinite;
+}
+.rs-such {
+  margin: 0 -0.03em;
+  padding: 0.14em 0.4em;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 550;
+  box-shadow: inset 0 -2px 0 var(--line-strong);
+  border-radius: 0.44em 0.44em 0.2em 0.2em;
+  cursor: pointer;
+}
+.rs-such[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--fv-papier);
+  font-weight: 700;
+  box-shadow: none;
+  border-radius: 0.44em;
+}
+.rs-wen {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink);
+}
+.rs-wen[data-leer] {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.rs-wen .rs-roll {
+  line-height: 1.7;
+}
+
+/* ---------- Zeitstrahl ---------- */
+
+.rs-strahl {
+  padding: 4px 26px 0;
+}
+.rs-strahl-spur {
+  position: relative;
+  height: 108px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rs-strahl:has(.rs-marke) {
+  padding-top: 34px;
+}
+.rs-marke {
+  position: absolute;
+  top: -30px;
+  transform: translateX(-50%);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.rs-marke[data-rand="links"] {
+  transform: translateX(-20px);
+}
+.rs-marke[data-rand="rechts"] {
+  transform: translateX(calc(-100% + 20px));
+}
+.rs-sagt {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--fv-papier);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rs-sagt::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.rs-sagt[data-rand="links"] {
+  transform: translateX(-20px);
+}
+.rs-sagt[data-rand="links"]::after {
+  left: 20px;
+}
+.rs-sagt[data-rand="rechts"] {
+  transform: translateX(calc(-100% + 20px));
+}
+.rs-sagt[data-rand="rechts"]::after {
+  left: calc(100% - 20px);
+}
+.rs-linie {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 48px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+.rs-linie-weg {
+  right: auto;
+  background: var(--accent-bright);
+}
+.rs-stopp {
+  position: absolute;
+  top: 49.5px;
+}
+.rs-stopp i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--fv-papier);
+  border: 2px solid var(--line-strong);
+}
+.rs-stopp[data-sagt] i {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.rs-stopp[data-marke] i {
+  border-color: var(--rs-w);
+  background: var(--rs-w-wash);
+}
+.rs-stopp em {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+.rs-griff {
+  position: absolute;
+  top: 49.5px;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-fill);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 3px var(--fv-grund),
+    0 8px 16px -6px rgba(29, 99, 196, 0.75);
+  cursor: grab;
+  touch-action: none;
+  --k: var(--accent-bright);
+}
+.rs-griff:active {
+  cursor: grabbing;
+}
+.rs-griff[data-neu]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: rs-puls 1.4s var(--fv-ease-out) infinite;
+}
+.rs-griff-text {
+  position: absolute;
+  top: 90px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--accent);
+  margin-left: -19px;
+  padding: 0 0 0 0;
+}
+.rs-strahl .rs-griff-text {
+  margin-left: 0;
+}
+
+/* ---------- Antworten ---------- */
+
+.rs .rs-wahl .fv-kachel {
+  font-size: 17px;
+}
+.rs .rs-wahl[data-kurz] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rs .rs-wahl[data-kurz] .fv-kachel {
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 650;
+}
+.rs-steine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+.rs-stein {
+  min-height: 46px;
+  padding: 6px 15px;
+  border-radius: 13px;
+  background: var(--fv-papier);
+  border: 1.5px solid var(--line-strong);
+  border-bottom-width: 3.5px;
+  color: var(--ink);
+  font-size: 17.5px;
+  font-weight: 650;
+  transition:
+    opacity 160ms ease,
+    border-color 160ms ease;
+}
+.rs-stein:disabled {
+  opacity: 0.22;
+}
+@media (hover: hover) {
+  .rs-stein:hover:not(:disabled) {
+    border-color: var(--accent-bright);
+  }
+}
+.rs-stein-gelegt {
+  min-height: 0;
+  margin: 3px 0;
+  padding: 1px 10px 2px;
+  border-color: color-mix(in srgb, var(--accent-bright) 80%, var(--line-strong));
+  border-bottom-width: 2.5px;
+  background: var(--accent-wash);
+  font-size: inherit;
+  line-height: 1.5;
+  animation: fv-pop 160ms var(--fv-ease-out) both;
+}
+.rs-strich {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  border-radius: 2px;
+  background: var(--accent-bright);
+  animation: rs-blink 1.1s steps(1) infinite;
+}
+.rs-schreib {
+  display: block;
+}
+.rs-schreib textarea {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 2px 0 5px;
+  border: 0;
+  border-bottom: 2px solid var(--accent-bright);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+.rs-schreib textarea:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+.rs-schreib textarea::placeholder {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* ---------- Übersicht und Lernzettel ---------- */
+
+.rs-held {
+  display: grid;
+  gap: 18px;
+  margin-top: 6px;
+}
+.rs-held-bild {
+  display: grid;
+  gap: 8px;
+}
+.rs-held-bild .rs-satz {
+  font-size: 16.5px;
+}
+.rs-held-bild .rs-blase {
+  padding: 8px 14px 9px;
+}
+.rs-held-bild .rs-blase-du {
+  flex: 0 1 auto;
+}
+.rs-held-bild .rs-kopf {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+.rs-held-bild .rs-kopf[data-du] {
+  font-size: 11px;
+}
+.rs-held .rs-held-bild .rs-blase {
+  max-width: calc(100% - 40px);
+}
+.rs-beispiel {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--fv-grund);
+  font-size: 15.5px;
+  font-weight: 550;
+  line-height: 1.75;
+}
+.rs-beispiel > span:first-child {
+  color: var(--ink-2);
+}
+.rs-beispiel + ul {
+  margin-top: 12px;
+}
+
+@media (min-width: 720px) {
+  .rs-held {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+    align-items: center;
+    gap: 28px;
+  }
+}
+
+/* ---------- Tablet und Laptop: das Gespräch links, Auftrag und Antworten rechts ---------- */
+
+@media (min-width: 900px) and (min-height: 520px) {
+  .rs-kapitel .rs-buehne {
+    gap: 14px;
+    margin-top: 40px;
+  }
+  .rs-kapitel .rs-satz {
+    font-size: 22px;
+  }
+  .rs-kapitel .rs-blase {
+    padding: 12px 20px 16px;
+  }
+  .rs-kapitel[data-ohne-figur] {
+    display: flex;
+    max-width: 560px;
+  }
+  .rs-kapitel[data-ohne-figur] .fv-auftrag {
+    margin-top: 40px;
+  }
+}
