@@ -495,6 +495,34 @@
 :root[data-theme="dark"] .sp-fv-k {
   fill: #151d29;
 }
+/* Reported Speech: zwei Sprechblasen, die Wörter in den Farben des Spiels */
+.sp-rs-bild {
+  background: linear-gradient(160deg, #5b9cf2, #1f5fd0);
+}
+.sp-rs-bild svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-rs-blase {
+  fill: #fff;
+}
+.sp-rs-p,
+.sp-rs-z,
+.sp-rs-w {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.sp-rs-p {
+  stroke: #ee7a1e;
+}
+.sp-rs-z {
+  stroke: #1f64d6;
+}
+.sp-rs-w {
+  stroke: #12a373;
+}
 .sp-biotest-bild {
   display: grid;
   place-items: center;

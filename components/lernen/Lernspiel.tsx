@@ -2066,6 +2066,7 @@ const VORSCHAU: Record<SpielArt, string[]> = {
   oesterreich: ["Tirol", "Wien"],
   physik: ["v = s : t", "F · t"],
   funktionen: ["y = k · x + d", "f(x)"],
+  reported: ["said", "told"],
 };
 /** Für den kleinen Zettel, der aus der Kiste schaut: Hochzahlen hochgestellt, Brüche bleiben mit Schrägstrich. */
 const HOCH = "⁰¹²³⁴⁵⁶⁷⁸⁹";
