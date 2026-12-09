@@ -53,6 +53,7 @@ import { levelStand as oeLevelStandAus, OE_SKILL, oeRunde, oeStand as oeStandAus
 import { PH_SKILL, phStand, stationsKarten, type StationId } from "./physik";
 import { fvStand, kapitelKarten, THEMEN as FV_THEMEN, type FvStand } from "./funktionen";
 import { gvStand, kapitelKarten as gvKarten, THEMEN as GV_THEMEN, type GvStand } from "./geometrie";
+import { KAPITEL as RS_KAPITEL_LISTE, kapitelKarten as rsKarten, RS_SKILL, rsStand, type RsStand } from "./reported";
 import { BIO_SKILL, bioRunde, bioStand, levelStand, themenStand, vonKey as bioVonKey, type BioAuswahl, type BioModus } from "./biolabor";
 import { EUROPA_SKILL, europaRunde, europaStand as europaStandAus, grosserTest, LAENDER, LAENDER_JE_RUNDE, rennenKarten, sitzt, TYPISCHE_PAARE, verwechseltMit, verwechslerKarten, verwechslungen, vonKey as europaVonKey, waehleLaender, type EuropaThema, type LandStand, type Paar, type Region, type Teil, type TeilStand } from "./europa";
 import { BLAETTER_JE_RUNDE, BLATT_SKILL, blattKarten, blattStand, PFLANZEN, vonKey, waehleBlaetter, type BlattModus, type BlattStand } from "./blaetter";
@@ -118,6 +119,8 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   funktionen: "mathe.funktionen.linear",
   // Geometrie verstehen (lib/geometrie.ts): die Fähigkeit hängt am Thema und steht auf jeder Karte
   geometrie: "mathe.pythagoras.hoehensatz",
+  // Reported Speech (lib/reported.ts): die Fähigkeit hängt am Kapitel und steht auf jeder Karte
+  reported: RS_SKILL,
   // Quiz: die Fähigkeit hängt am Thema der Runde (themenPlan); diese hier hat niemand im Lernstand
   quizmathe: "spiel.quiz.mathe",
   quizdeutsch: "spiel.quiz.deutsch",
@@ -128,7 +131,7 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   fehler: FEHLER_SKILL,
 };
 /** Ab welcher Schulstufe ein Spiel zum Weiterüben angeboten wird (der Stoff selbst kann es früher bringen). */
-const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99 };
+const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99, reported: 99 };
 /** Fähigkeiten im Stoff und die Spiele dazu, das passendste zuerst. Unterfähigkeiten („….ersatzprobe“) zählen mit. */
 const FUEHRT_ZU: Record<string, SpielArt[]> = {
   "deutsch.grammatik.artikel": ["artikel"],
@@ -214,7 +217,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
   if (eigeneLernwoerter(student.id).length) add(["lernwoerter"], "Deine Lernwörter", "stoff");
 
   for (const art of Object.keys(SPIEL_SKILL) as SpielArt[]) {
-    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "funktionen" || art === "geometrie" || art === "lernwoerter" || istQuiz(art)) continue;
+    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "funktionen" || art === "geometrie" || art === "reported" || art === "lernwoerter" || istQuiz(art)) continue;
     const m = o.lernstand?.get(art === "satzbau" || art === "satzglieder" ? satzbauSkill(student) : art === "stilmittel" ? stilPlan(student, o.heute).skillId : SPIEL_SKILL[art]);
     if (m != null && m < UNSICHER) add([art], "Da bist du noch unsicher", "lernstand");
   }
@@ -995,6 +998,8 @@ export function starteRunde(
     funktionen?: { thema: string; kapitel: string };
     /** Geometrie verstehen: ein Kapitel eines Themas (lib/geometrie.ts) */
     geometrie?: { thema: string; kapitel: string };
+    /** Reported Speech: ein Kapitel (lib/reported.ts) */
+    reported?: { kapitel: string };
   } = {},
 ): { rundeId: number; karten: SpielKarte[]; endlos?: number; stufe?: number } {
   // nicht beendete Runden von gestern und früher räumen sich selbst weg, außer ein angefangenes Blockwerk-Spiel
@@ -1084,6 +1089,8 @@ export function starteRunde(
     karten = o.funktionen ? kapitelKarten(o.funktionen.thema, o.funktionen.kapitel) : [];
   } else if (art === "geometrie") {
     karten = o.geometrie ? gvKarten(o.geometrie.thema, o.geometrie.kapitel) : [];
+  } else if (art === "reported") {
+    karten = o.reported ? rsKarten(o.reported.kapitel) : [];
   } else if (art === "vokabeln") {
     const plan = vokabelPlan(student, o.heute ?? wienerDatum());
     karten = waehleVokabeln(plan.pool, {
@@ -1594,3 +1601,42 @@ export function geometrieStand(studentId: number): GvStand {
 
 /** Wie viele Kapitel es gibt (für die Kachel). */
 export const GV_KAPITEL = GV_THEMEN.reduce((n, t) => n + t.kapitel.length, 0);
+// ---------- Reported Speech (lib/reported.ts) ----------
+
+/** Fähigkeiten aus dem Lehrplan, zu denen „Reported Speech“ passt. */
+const RS_STOFF = /^englisch\.(grammar\.reported|os\.grammar\.(indirect-questions|reporting-verbs))/;
+const istEnglisch = (fach: string | null | undefined) => /englisch|english/i.test(fach ?? "");
+/** Reported Speech ist Stoff der 4. Klasse (8. Schulstufe, MORE! 4). */
+const RS_STUFE = 8;
+
+/**
+ * Gibt es „Reported Speech“ für diesen Schüler, und warum gerade? niko 2026-12-09, für zwei Schüler der 4. Klasse:
+ * „sie müssen auch reported speech lernen“. Steht Reported Speech im Stoff (Prüfung in den nächsten drei Wochen,
+ * aktueller Stoff, letzte Einheit): ganz oben, mit dem Grund. In der 4. Klasse steht es auch ohne Eintrag oben, bis
+ * alle Kapitel verstanden sind. Sonst ab der 4. Klasse unter „Weitere Spiele“. Englisch hat, wer es im Profil hat,
+ * eine eigene Vokabelliste besitzt oder in den letzten 60 Tagen eine Englisch-Einheit hatte. Der Test-Schüler von
+ * „Spiele testen“ hat es immer. null: nicht.
+ */
+export function reportedWahl(student: repo.Student, heute: string): { grund?: string } | null {
+  const quelle = stoffQuellen(student, heute).find((q) => q.ids.some((id) => RS_STOFF.test(id)));
+  if (quelle) return { grund: quelle.grund };
+  if (student.spiele_test) return {};
+  const stufe = student.grade || 0;
+  if (stufe < RS_STUFE) return null;
+  const seit = tagAddieren(heute, -BIO_TAGE);
+  const englisch = student.subjects.some(istEnglisch) || eigeneVokabeln(student.id).length > 0 || repo.listLessons(student.id).some((l) => istEnglisch(l.subject) && l.starts_at.slice(0, 10) >= seit);
+  if (!englisch) return null;
+  if (stufe === RS_STUFE && reportedStand(student.id).verstanden.length < RS_KAPITEL) return { grund: "Stoff der 4. Klasse" };
+  return {};
+}
+
+/** Verstandene und begonnene Kapitel aus allen beendeten Runden von „Reported Speech“. */
+export function reportedStand(studentId: number): RsStand {
+  const runden = (db().prepare("SELECT antworten FROM spielrunden WHERE student_id = ? AND art = 'reported' AND beendet_at IS NOT NULL ORDER BY id").all(studentId) as { antworten: string }[]).map((r) => ({
+    antworten: json<GespeicherteAntwort[]>(r.antworten, []),
+  }));
+  return rsStand(runden);
+}
+
+/** Wie viele Kapitel es gibt (für die Kachel). */
+export const RS_KAPITEL = RS_KAPITEL_LISTE.length;

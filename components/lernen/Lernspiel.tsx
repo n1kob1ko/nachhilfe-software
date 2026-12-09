@@ -2067,6 +2067,7 @@ const VORSCHAU: Record<SpielArt, string[]> = {
   physik: ["v = s : t", "F · t"],
   funktionen: ["y = k · x + d", "f(x)"],
   geometrie: ["h² = p · q", "a² = c · p"],
+  reported: ["said", "told"],
 };
 /** Für den kleinen Zettel, der aus der Kiste schaut: Hochzahlen hochgestellt, Brüche bleiben mit Schrägstrich. */
 const HOCH = "⁰¹²³⁴⁵⁶⁷⁸⁹";

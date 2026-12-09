@@ -11,7 +11,8 @@ import { OesterreichSpiel } from "@/components/lernen/OesterreichSpiel";
 import { PhysikLabor } from "@/components/lernen/physik/PhysikLabor";
 import { Funktionen } from "@/components/lernen/funktionen/Funktionen";
 import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { Reported } from "@/components/lernen/reported/Reported";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -104,6 +105,12 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
     const wahl = geometrieWahl(student, heute);
     if (!wahl) redirect(`/lernen/${token}/spiele`);
     return <Geometrie token={token} stand={geometrieStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
+  }
+  // Reported Speech (lib/reported.ts): Kapitel zum Begreifen und Üben
+  if (modus === "reported" || gewuenscht === "reported") {
+    const wahl = reportedWahl(student, heute);
+    if (!wahl) redirect(`/lernen/${token}/spiele`);
+    return <Reported token={token} stand={reportedStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
   }
   // Physik-Labor (lib/physik.ts): Bewegung und Kräfte, 3. Klasse
   if (modus === "physik" || gewuenscht === "physik") {

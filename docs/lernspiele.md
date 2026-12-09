@@ -1002,6 +1002,44 @@ Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometr
   brauchen eine eigene Zeichnung neben `Dreieck.tsx`. `lib/geometrie.test.ts` prüft jedes Kapitel in 63
   Zufallsfassungen: Lösungen passen zur Figur, Ziele am Griff erreichbar, Figur im Bild, Namen der Fragen fest.
 
+## Reported Speech (Englisch, 4. Klasse)
+
+Zum Verstehen, nicht zum Punktesammeln: keine Punkte, keine Zeit, keine Bestenliste, gebaut wie „Funktionen
+verstehen“ (gleiche Hülle, `funktionen.css`). `SpielArt` `reported`, Aufruf `/lernen/<token>/spiel?modus=reported`.
+Alles ohne KI: rund 120 handgeschriebene Sätze mit typischen falschen Antworten und je einem deutschen Tipp.
+
+**Acht Kapitel** (`KAPITEL` in `lib/reported.ts`): 1 Wer hat was gesagt? (direkte Rede, said/told, that),
+2 Wer ist „I“? (Pronomen), 3 Ein Schritt zurück (Present wird Past), 4 Noch weiter zurück (Past, Present Perfect,
+will, can; was bleibt), 5 Heute ist nicht mehr heute (Zeit- und Ortswörter), 6 Fragen berichten, 7 Bitten und
+Befehle, 8 Alles zusammen. Jedes Kapitel beginnt mit Schritten zum Ausprobieren und endet mit „Verstanden?“-Fragen.
+
+**Schrittarten** (`Schritt["art"]`): `zeit` (Zeitstrahl: den Punkt „Du erzählst es“ ziehen, aus „says … is“ wird
+„said … was“), `wer` (Pronomen antippen: wer ist gemeint?), `wahl` (Lücke oder Satzende wählen), `finde` (Wörter
+antippen, die sich ändern), `baue` (Bericht aus Steinen legen), `schreibe` (Bericht zu Ende schreiben). `zeit` und
+`wer` zählen nicht, der Rest sind die Fragen des Kapitels (`zaehlt`).
+
+**Farben**, überall gleich: Zeit blau (`z`), Person orange (`p`), wann und wo grün (`w`), Gerüst wie that, if, to
+violett (`b`), was wegfällt grau (`x`).
+
+**Sätze schreiben:** `"{p|I} {z|am} tired {w|today}."`, Bericht mit Vorspann vor ` | `:
+`"$N said that | {p|$er} {z|was} tired {w|that day}."`. Das n-te Wort einer Farbe in der direkten Rede gehört zum
+n-ten im Bericht. Mehrere richtige Formen mit `/` (`{w|the next day/the following day}`), Platzhalter `$N $er $ihn
+$sein` für die Person. Neue Sätze kommen in den passenden Topf in `POOLS`; `lib/reported.test.ts` prüft jeden Satz
+(Paare, falsche Antworten wirklich falsch, jedes Kapitel lösbar).
+
+**Prüfen beim Schreiben** (`pruefe`): Groß/klein, Satzzeichen und Kurzformen (didn't = did not) sind egal. Der Tipp
+nennt die Fehlerart: do/does/did noch drin, if vergessen, Fragestellung statt Aussagesatz, Pronomen, Zeit, Zeitwort.
+Nach zwei Fehlversuchen gibt es „Lösung zeigen“.
+
+**Was gezählt wird:** Karten `rs:<kapitel>:<schritt>`, „ja“ beim ersten Versuch, „fast“ später. Ein Kapitel gilt als
+verstanden, wenn alle seine Fragen in einer Runde geschafft sind (`rsStand`). Fähigkeiten:
+`englisch.grammar.reported`, für Kapitel 6 und 7 `englisch.grammar.reported-questions`.
+
+**Wer es sieht** (`reportedWahl`): Reported Speech im Stoff: oben mit Grund. Sonst ab der 8. Schulstufe mit
+Englisch (Fach, eigene Vokabelliste oder Englisch-Einheit in den letzten 60 Tagen): in der 8. Schulstufe oben
+(„Stoff der 4. Klasse“), solange nicht alle Kapitel verstanden sind, danach und in höheren Klassen unter „Weitere
+Spiele“. Der Test-Schüler sieht es immer.
+
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 
 niko 2026-11-17: „spiele sind da was fehlt ist stoff“. Vorher hatten die meisten Themen des Lehrplans kein Spiel

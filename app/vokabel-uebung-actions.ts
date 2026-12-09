@@ -18,14 +18,23 @@ import {
 type Fehler = { fehler: string };
 const LINK_UNGUELTIG: Fehler = { fehler: "Dieser Link gilt nicht mehr." };
 
+/**
+ * `alle`: alle Wörter der Liste in einer Runde; listeId 0 (ALLE_LISTEN): alle Listen des Schülers zusammen.
+ * `schwer`: jedes Wort selbst schreiben.
+ */
 export async function vokabelRundeStartenAction(
   token: string,
   listeId: number,
+  alle?: boolean,
+  schwer?: boolean,
 ): Promise<{ rundeId: number; karten: VokabelKarte[] } | Fehler> {
   const student = repo.getStudentByToken(token);
   if (!student) return LINK_UNGUELTIG;
   return (
-    starteVokabelRunde(student.id, Number(listeId)) ?? {
+    starteVokabelRunde(student.id, Number(listeId), {
+      alle: alle === true,
+      schwer: schwer === true,
+    }) ?? {
       fehler: "Diese Liste gibt es nicht mehr oder sie hat keine Wörter.",
     }
   );

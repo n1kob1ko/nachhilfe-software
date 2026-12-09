@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { deviceContext } from "@/lib/device-context";
-import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
+import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
 import { vergibPunkte } from "@/lib/liga";
 import { gueltigePunkte } from "@/lib/blockwerk";
 import { merkeStand, offenesBlockwerk, vergissStand, type BlockwerkStand } from "@/lib/blockwerk-stand";
@@ -19,6 +19,7 @@ import { levelVon as oeLevelVon, type OeWunsch } from "@/lib/oesterreich";
 import { istStation } from "@/lib/physik";
 import { kapitelVon } from "@/lib/funktionen";
 import { kapitelVon as gvKapitelVon } from "@/lib/geometrie";
+import { kapitelVon as rsKapitelVon } from "@/lib/reported";
 import { setzeStoffWahl } from "@/lib/spielkarten";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
@@ -108,6 +109,13 @@ export async function geometrieStartenAction(token: string, thema: string, kapit
   const student = repo.getStudentByToken(token);
   if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
   return geometrieStarten(student, String(thema ?? ""), String(kapitel ?? ""));
+}
+
+/** Reported Speech (lib/reported.ts): ein Kapitel mit seinen „Verstanden?“-Fragen. */
+export async function reportedStartenAction(token: string, kapitel: string): Promise<SpielStart> {
+  const student = repo.getStudentByToken(token);
+  if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
+  return reportedStarten(student, String(kapitel ?? ""));
 }
 
 /** Physik-Labor (lib/physik.ts): eine Station mit ihren Aufträgen. */
@@ -272,6 +280,7 @@ function starten(student: repo.Student, art: string, endlos?: "neu" | number, bl
   if (art === "physik") return physikStarten(student, "zug");
   if (art === "funktionen") return funktionenStarten(student, "linear", "zuordnung");
   if (art === "geometrie") return geometrieStarten(student, "hoehensatz", "teile");
+  if (art === "reported") return reportedStarten(student, "idee");
   if (art === "phantom" || art === "vorlage") return phantomStarten(student, art === "phantom" ? "fall" : "text", typeof endlos === "number" ? endlos : undefined);
   const heute = wienerDatum();
   const lernstand = lernstandVon(student.id, skillFuerSpiel(student, art, heute));
@@ -366,6 +375,13 @@ function funktionenStarten(student: repo.Student, thema: string, kapitel: string
   return starteRunde(student, "funktionen", { funktionen: { thema, kapitel } });
 }
 
+function reportedStarten(student: repo.Student, kapitel: string): SpielStart {
+  if (!reportedWahl(student, wienerDatum())) return { fehler: "Das gibt es für dich gerade nicht." };
+  // nur bekannte Kapitel (die Aktion ist öffentlich)
+  if (!rsKapitelVon(kapitel)) return { fehler: "Dieses Kapitel gibt es nicht." };
+  return starteRunde(student, "reported", { reported: { kapitel } });
+}
+
 function physikStarten(student: repo.Student, station: string): SpielStart {
   if (!physikWahl(student, wienerDatum())) return { fehler: "Dieses Spiel gibt es für dich gerade nicht." };
   // nur bekannte Stationen (die Aktion ist öffentlich)
@@ -441,6 +457,7 @@ function beenden(student: repo.Student, rundeId: number, antworten: SpielAntwort
     physik: zeile?.art === "physik" ? physikStand(student.id) : undefined,
     funktionen: zeile?.art === "funktionen" ? funktionenStand(student.id) : undefined,
     geometrie: zeile?.art === "geometrie" ? geometrieStand(student.id) : undefined,
+    reported: zeile?.art === "reported" ? reportedStand(student.id) : undefined,
     europa: zeile?.art === "europa" ? europaErgebnis(student.id, Number(rundeId), zeile.endlos) : undefined,
     glas: zeile?.endlos && spiel === "glas" ? { rekord: punkteRekord(student.id, "glas", zeile.endlos), begriffe: endlosStand(student.id, zeile.endlos), bestenliste: o?.punkte !== undefined ? punkteBestenliste(student, "glas") : undefined } : undefined,
   };

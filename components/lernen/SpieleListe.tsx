@@ -45,6 +45,7 @@ export function SpieleListe({
   physik,
   funktionen,
   geometrie,
+  reported,
   europa,
 }: {
   student: repo.Student;
@@ -84,6 +85,8 @@ export function SpieleListe({
   funktionen?: { href: string; grund?: string; verstanden: number; von: number };
   /** Geometrie verstehen (lib/geometrie.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
   geometrie?: { href: string; grund?: string; verstanden: number; von: number };
+  /** Reported Speech (lib/reported.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
+  reported?: { href: string; grund?: string; verstanden: number; von: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
   europa?: { href: string; grund?: string; erobert: number };
 }) {
@@ -180,7 +183,7 @@ export function SpieleListe({
   };
   // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass aufgeklappt
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
-  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, europa && !europa.grund].filter(Boolean).length;
+  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
   return (
     <>
       {/* das Spiel, das gerade am besten passt */}
@@ -208,6 +211,7 @@ export function SpieleListe({
       </section>
 
       {geometrie?.grund && <GeometrieKachel {...geometrie} className="mt-3" />}
+      {reported?.grund && <ReportedKachel {...reported} className="mt-3" />}
       {funktionen?.grund && <FunktionenKachel {...funktionen} className="mt-3" />}
       {physik?.grund && <PhysikKachel {...physik} className="mt-3" />}
       {oesterreich?.grund && <OesterreichKachel {...oesterreich} className="mt-3" />}
@@ -400,6 +404,7 @@ export function SpieleListe({
               {oesterreich && !oesterreich.grund && <OesterreichKachel {...oesterreich} />}
               {geometrie && !geometrie.grund && <GeometrieKachel {...geometrie} />}
               {funktionen && !funktionen.grund && <FunktionenKachel {...funktionen} />}
+              {reported && !reported.grund && <ReportedKachel {...reported} />}
               {physik && !physik.grund && <PhysikKachel {...physik} />}
               {europa && !europa.grund && europaKachel}
             </div>
@@ -548,6 +553,35 @@ export function GeometrieKachel({ href, grund, verstanden, von, className = "" }
         <span className="sp-titel">Höhensatz und Kathetensatz</span>
         <span className="sp-kurz">Am Dreieck ziehen und sehen, wie aus einem Quadrat ein gleich großes Rechteck wird. Dann rechnen wie im Heft. Ohne Punkte, ohne Zeit.</span>
         <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-geometrie-stand">
+          {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
+          {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/** Die Kachel „Reported Speech“ (lib/reported.ts): Kapitel zum Begreifen und Üben, ohne Punkte. */
+export function ReportedKachel({ href, grund, verstanden, von, className = "" }: { href: string; grund?: string; verstanden: number; von: number; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-reported">
+      <span className="sp-bio-bild sp-rs-bild" aria-hidden>
+        <svg viewBox="0 0 58 64">
+          <path d="M14 8h21a7 7 0 0 1 7 7v7a7 7 0 0 1-7 7H18l-7 5v-5.7A7 7 0 0 1 7 22v-7a7 7 0 0 1 7-7z" className="sp-rs-blase" />
+          <path d="M13.5 15.5h6" className="sp-rs-p" />
+          <path d="M24 15.5h9" className="sp-rs-z" />
+          <path d="M13.5 22h13" className="sp-rs-w" />
+          <path d="M23 34h21a7 7 0 0 1 7 7v7a7 7 0 0 1-4 6.3V60l-7-5H23a7 7 0 0 1-7-7v-7a7 7 0 0 1 7-7z" className="sp-rs-blase" />
+          <path d="M22.5 41.5h7" className="sp-rs-p" />
+          <path d="M34 41.5h11" className="sp-rs-z" />
+          <path d="M22.5 48h17" className="sp-rs-w" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="sp-titel">Reported Speech</span>
+        <span className="sp-kurz">Erzählen, was jemand gesagt hat: Person, Zeit, Zeitwörter, Fragen und Befehle. Ohne Punkte, ohne Zeit.</span>
+        <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-reported-stand">
           {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
           {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
         </span>

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Layers } from "lucide-react";
 import { notFound } from "next/navigation";
 import { SeitenKopf } from "@/components/lernen/SeitenKopf";
 import { VokabelBalken } from "@/components/lernen/VokabelBalken";
 import * as repo from "@/lib/repo";
-import { alleListenStand } from "@/lib/vokabel-training";
+import { alleListenStand, gesamtStand } from "@/lib/vokabel-training";
 
 /** Vokabeln in der Schüler-App: die eigenen Listen mit ihrem Stand; eine antippen und üben (lib/vokabel-training.ts). */
 export default async function VokabelnSeite({
@@ -16,6 +16,8 @@ export default async function VokabelnSeite({
   const student = repo.getStudentByToken(token);
   if (!student) notFound();
   const listen = alleListenStand(student.id);
+  // mehrere Listen: alle zusammen in einer Runde (niko, 9.12.2026: vor dem Test alle auf einmal)
+  const gesamt = listen.length > 1 ? gesamtStand(student.id) : null;
   return (
     <>
       <SeitenKopf
@@ -29,6 +31,30 @@ export default async function VokabelnSeite({
         </p>
       ) : (
         <ul className="mt-6 grid gap-3" data-testid="vokabel-listen">
+          {gesamt && (
+            <li>
+              <Link
+                href={`/lernen/${token}/vokabeln/alle`}
+                className="panel flex items-center gap-4 border-accent px-5 py-4 transition-colors hover:bg-panel"
+                data-testid="vokabel-alle-listen"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--englisch-soft)] text-[var(--englisch-fg)]">
+                  <Layers size={22} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[17px] font-semibold">
+                    Alle Listen auf einmal
+                  </span>
+                  <span className="mt-0.5 block text-[14px] text-ink-2">
+                    {gesamt.woerter} Wörter in einer Runde
+                  </span>
+                </span>
+                <span className="btn btn-primary">
+                  Alle üben <ChevronRight size={16} aria-hidden />
+                </span>
+              </Link>
+            </li>
+          )}
           {listen.map((l) => (
             <li key={l.id}>
               <Link
