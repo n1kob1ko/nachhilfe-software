@@ -138,7 +138,7 @@ test("due today, nothing entered: „fällig heute“ on Heute and in the profil
   assert.equal(s.hz.hausuebungErgebnis(hw)!.status, "faellig_heute");
   assert.equal(s.hz.hausuebungErgebnis(hw, { stichtag: s.tagAddieren(s.heute, 1) })!.status, "nicht_abgegeben");
   // the unit on the due day: one line, a step with „Arbeit fotografieren“ and three tasks to solve together, never counted as wrong
-  const unit = s.start(sid, Date.now() - 5 * 60_000);
+  const unit = s.start(sid, s.heuteVor(5));
   const e = s.hz.hausuebungFuerEinheit(sid, { vor: unit.started_at, fach: "Mathematik", ausser: unit.id })!;
   assert.equal(e.status, "faellig_heute");
   assert.equal(s.hz.briefingZeile(e), "Hausübung: fällig heute, noch nicht eingegeben");

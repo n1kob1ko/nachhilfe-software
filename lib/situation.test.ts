@@ -42,15 +42,22 @@ test("open documentation: own ended units with reviewed_at empty, newest first; 
       name, grade: 5, klasse: 1, teacher_id: teacherId, school: "", school_type: "Mittelschule", subjects: ["Mathematik"],
       current_topics: "", strengths_note: "", weaknesses_note: "", goals: "", notes: "",
     });
+  const { wienerMinuten } = await import("./planung/zeit");
   const jetzt = Date.now();
+  // Ended „vor n Minuten, aber noch heute (Wien)“: kurz nach Mitternacht läge das Ende sonst am Vortag, und eine
+  // gestern beendete Einheit führt nicht mehr zum Abschluss. Die Reihenfolge der drei Enden bleibt erhalten.
+  const d = new Date(jetzt);
+  const seitMitternacht = wienerMinuten(d) * 60_000 + d.getSeconds() * 1000 + d.getMilliseconds();
+  const anteil = Math.min(1, seitMitternacht / (21 * 60_000));
+  const heuteVor = (min: number) => jetzt - Math.max(1, Math.floor(min * 60_000 * anteil));
   const a = units.startUnit(niko.id, neu("Ida Probe", niko.id), { at: jetzt - 90 * 60_000 }).unit;
   const b = units.startUnit(niko.id, neu("Jan Probe", niko.id), { at: jetzt - 80 * 60_000 }).unit;
   const fremd = units.startUnit(thomas.id, neu("Kim Probe", thomas.id), { at: jetzt - 70 * 60_000 }).unit;
   assert.deepEqual(lageFuer(niko.id), { art: "unterricht", unitId: a.id }, "two running: the first one");
 
-  const la = endUnit(a.id, { byTeacherId: niko.id, at: jetzt - 20 * 60_000 })!;
-  endUnit(b.id, { byTeacherId: niko.id, at: jetzt - 10 * 60_000 });
-  endUnit(fremd.id, { byTeacherId: thomas.id, at: jetzt - 5 * 60_000 });
+  const la = endUnit(a.id, { byTeacherId: niko.id, at: heuteVor(20) })!;
+  endUnit(b.id, { byTeacherId: niko.id, at: heuteVor(10) });
+  endUnit(fremd.id, { byTeacherId: thomas.id, at: heuteVor(5) });
   const offen = offeneAbschluesse(niko.id);
   assert.deepEqual(offen.map((o) => o.unitId), [b.id, a.id], "own units only, newest first");
   assert.equal(lageFuer(niko.id).art, "abschluss");
