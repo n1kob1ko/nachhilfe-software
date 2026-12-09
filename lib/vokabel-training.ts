@@ -17,6 +17,8 @@
  *   mit allen Wörtern einer Liste oder aller Listen zusammen (ALLE_LISTEN), ohne die Grenze von 10 Wörtern und 5 neuen.
  *   Gefragt wird eine Stufe schwerer als im Fach (neue mit 4 Antworten, ab Fach 1 geschrieben), damit an einem
  *   Nachmittag alles einmal geschrieben wird. Der Karteikasten zählt wie sonst, je Wort in seiner Liste.
+ * - **Schwer** (niko, 9.12.2026: „damit er die Vokabeln selber schreiben muss“): der Schalter am Anfang einer Runde;
+ *   dann wird jedes Wort geschrieben, Deutsch → Englisch oder in der Lücke seines Satzes, auch ein neues.
  * - **Was der Lehrer sieht**: je Liste, wie viele Wörter sitzen (Fach 3 und höher), welche noch geübt werden und
  *   welche oft falsch waren (Schüler › Vokabellisten). Der Lernstand ändert sich nicht.
  */
@@ -290,11 +292,12 @@ function alsKarte(k: GespeicherteKarte, i: number): VokabelKarte {
 /**
  * Startet eine Runde für eine Liste des Schülers; null, wenn es die Liste (für ihn) nicht gibt oder sie leer ist.
  * `alle`: alle Wörter der Liste in einer Runde. Mit ALLE_LISTEN statt einer Liste: alle Wörter aller seiner Listen.
+ * `schwer`: jedes Wort selbst schreiben (Deutsch → Englisch oder die Lücke im Satz), auch die neuen.
  */
 export function starteVokabelRunde(
   studentId: number,
   listeId: number,
-  o: { heute?: string; rng?: Rng; alle?: boolean } = {},
+  o: { heute?: string; rng?: Rng; alle?: boolean; schwer?: boolean } = {},
 ): { rundeId: number; karten: VokabelKarte[] } | null {
   const gesamt = listeId === ALLE_LISTEN;
   const alle = gesamt || o.alle === true;
@@ -335,9 +338,10 @@ export function starteVokabelRunde(
   for (const e of waehleWoerter(eintraege, stand, heute, RUNDE, alle)) {
     const k = wortKey(e);
     const fach = stand.get(k)?.fach ?? 0;
+    // schwer: geschrieben wie ein Wort, das sitzt; alle auf einmal (vor einem Test): eine Stufe schwerer als das Fach
+    const stufe = o.schwer ? Math.max(fach, SITZT_AB) : alle ? fach + 1 : fach;
     const out = vokabelAufgabe(q, {
-      // alle auf einmal (vor einem Test): eine Stufe schwerer, damit früher geschrieben wird
-      ...formFuer(alle ? fach + 1 : fach, Boolean(e.satz), rng),
+      ...formFuer(stufe, Boolean(e.satz), rng),
       rng,
       wort: e,
     });
