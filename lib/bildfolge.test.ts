@@ -169,6 +169,9 @@ test("key missing: „Bilder erstellen ist nicht eingerichtet“, no request, no
 });
 
 test("budget used up or the student's limit reached: no request, the plan and a picture are refused", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   const { plan } = await sechsBilder(s);
   const vorher = [s.texte.length, s.bilder.length];
@@ -181,14 +184,15 @@ test("budget used up or the student's limit reached: no request, the plan and a 
   assert.equal(nochmal.ok, false);
   const direkt = await s.router.runImage("a dragon", [], { meta: { studentId: s.sid } });
   assert.equal(direkt.ok ? "" : direkt.cause, "schuelergrenze");
-  // then the general budget (10 € a month)
-  logCall({ fn: "textkorrektur", tier: "standard", provider: "openrouter", model: "x", teacherId: null, unitId: null, trigger: "", input: 0, output: 0, cacheWrite: 0, cacheRead: 0, durationMs: 0, costUsd: 50, status: "ok" });
+  // then the budget for all together (200 € a month)
+  logCall({ fn: "textkorrektur", tier: "standard", provider: "openrouter", model: "x", teacherId: null, unitId: null, trigger: "", input: 0, output: 0, cacheWrite: 0, cacheRead: 0, durationMs: 0, costUsd: 500, status: "ok" });
   assert.equal(s.bf.bilderAusGrund(null), "Das KI-Budget für diesen Monat ist aufgebraucht.");
   const neu = await s.bf.planeBildfolge({ beschreibung: "Ein Mädchen findet einen Drachen im Baum.", anzahl: 6, schulart: "", klasse: null }, { teacherId: s.niko.id, studentId: null });
   assert.equal(neu.ok, false);
   const ohne = await s.router.runImage("a dragon", []);
   assert.equal(ohne.ok ? "" : ohne.cause, "budget");
   assert.deepEqual([s.texte.length, s.bilder.length], vorher, "no request at all");
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("stored like uploaded pictures, served as an image only; a story takes them over, marked „mit KI erstellt“ for teachers", async () => {

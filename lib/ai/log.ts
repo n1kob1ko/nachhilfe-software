@@ -3,7 +3,7 @@
  * Only numbers and ids: no prompt, no answer, no name.
  */
 import { db } from "../db";
-import { FUNCTIONS, budget, type AIFunction, type BudgetPool, type ProviderId, type Tier } from "./config";
+import { FUNCTIONS, budget, gesamtBudget, type AIFunction, type BudgetPool, type ProviderId, type Tier } from "./config";
 
 export type CallStatus = "ok" | "cache" | "abgelehnt" | "fehler" | "timeout" | "budget" | "pausiert";
 
@@ -84,14 +84,43 @@ export function monthSpend(now = Date.now(), pool?: BudgetPool): number {
   return usd;
 }
 
-/** "aus": the budget is used up, no paid request of its providers runs this month. Amounts in US dollars. */
-export type BudgetState = { pool: BudgetPool; spent: number; budget: number; share: number; level: "ok" | "warnung" | "aus" };
-export function budgetState(now = Date.now(), pool: BudgetPool = "allgemein"): BudgetState {
+/** Biko pays with its own key (lib/biko.ts); every other row counts for the budget of all providers together. */
+const GESAMT_WHERE = "(provider IS NULL OR provider != 'biko')";
+
+/** Spent this month by all paid providers together (test runs and Biko do not count), in US dollars. */
+export function gesamtSpend(now = Date.now()): number {
+  const from = `${monthOf(now)}-01T00:00:00.000Z`;
+  return (db().prepare(`SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM ai_calls WHERE test = 0 AND created_at >= ? AND ${GESAMT_WHERE}`).get(from) as { usd: number }).usd;
+}
+
+type Stand = { spent: number; budget: number; share: number; level: "ok" | "warnung" | "aus" };
+function stand(spent: number, monthlyUsd: number, warnAt: number): Stand {
+  const share = monthlyUsd > 0 ? spent / monthlyUsd : spent > 0 ? Infinity : 0;
+  return { spent, budget: monthlyUsd, share, level: share >= 1 ? "aus" : share >= warnAt ? "warnung" : "ok" };
+}
+
+/** The budget of all providers together this month (lib/ai/config.ts `gesamtBudget`). Amounts in US dollars. */
+export function gesamtState(now = Date.now()): Stand {
+  const g = gesamtBudget();
+  return stand(gesamtSpend(now), g.monthlyUsd, g.warnAt);
+}
+
+/** A pool's own, smaller budget this month; null when none is set for it (`budget(pool).eigen`). */
+export function eigenerState(now = Date.now(), pool: BudgetPool = "allgemein"): Stand | null {
   const b = budget(pool);
-  const spent = monthSpend(now, pool);
-  const share = b.monthlyUsd > 0 ? spent / b.monthlyUsd : spent > 0 ? Infinity : 0;
-  const level = share >= 1 ? "aus" : share >= b.warnAt ? "warnung" : "ok";
-  return { pool, spent, budget: b.monthlyUsd, share, level };
+  return b.eigen ? stand(monthSpend(now, pool), b.monthlyUsd, b.warnAt) : null;
+}
+
+/**
+ * What decides whether a provider of this pool may run: the budget of all providers together, or the pool's own
+ * budget when one is set and it is used up further. "aus": used up, no paid request of the pool's providers runs
+ * this month. Amounts in US dollars.
+ */
+export type BudgetState = Stand & { pool: BudgetPool };
+export function budgetState(now = Date.now(), pool: BudgetPool = "allgemein"): BudgetState {
+  const gesamt = gesamtState(now);
+  const eigen = eigenerState(now, pool);
+  return { pool, ...(eigen && eigen.share >= gesamt.share ? eigen : gesamt) };
 }
 
 // ---------- statistics ----------

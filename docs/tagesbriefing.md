@@ -112,7 +112,7 @@ Nur wenn alles erlaubt ist:
 - Der Schalter „Briefings automatisch mit KI vorbereiten“ unter Erweitert › KI-Kosten ist an.
 - Die KI ist an und nicht im manuellen Modus.
 - Das Monatsbudget ist unter der Warnschwelle (80 %). Der Rest bleibt für Klicks der Lehrkraft.
-- Der Schüler ist unter 1 € KI-Kosten im Monat. Ab 1 € fragt nur noch ein Klick, ab 3 € stoppt der Router.
+- Ist eine Grenze je Schüler gesetzt (seit 9.12.2026 ist sie aus): der Schüler ist unter ihrer Warnstufe. Ab dort fragt nur noch ein Klick, ab der Stoppstufe lehnt der Router ab.
 
 Ein lokales Modell kostet nichts. Dafür gelten Budget und Schülergrenze nicht.
 

@@ -164,6 +164,9 @@ test("Empfehlung: „Verwerfen“ schickt nichts; die KI geht nicht: Grund, nich
 });
 
 test("Empfehlung ohne KI (aus, Monatsbudget, Grenze des Schülers): gleich gesendet wie bisher, ohne Vorschau, mit dem Grund", async () => {
+  // the limit per student is off by default since 2026-12-09 (niko); this test switches it on: note from 1 €, stop from 3 €
+  process.env.AI_STUDENT_WARN_EUR = "1";
+  process.env.AI_STUDENT_LIMIT_EUR = "3";
   const s = await setup();
   const sid = s.schueler("Timo Ohnekai");
   const rec = s.schwach(sid, RUNDEN);
@@ -191,6 +194,7 @@ test("Empfehlung ohne KI (aus, Monatsbudget, Grenze des Schülers): gleich gesen
   const r3 = s.schwach(gen, KUERZEN);
   assert.equal(s.kv.empfehlungWeg(gen, r3).ki, true, "buildWorksheet asked the KI for every skill when it is on");
   s.router.setTransport(null);
+  for (const v of ["AI_STUDENT_WARN_EUR", "AI_STUDENT_LIMIT_EUR"]) delete process.env[v];
 });
 
 test("Diagnose mit KI: das ganze Blatt wartet auf die Vorschau (die neuen markiert, leicht zuerst); „Senden“ macht die Diagnose", async () => {

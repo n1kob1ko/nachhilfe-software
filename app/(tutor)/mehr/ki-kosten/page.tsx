@@ -6,10 +6,10 @@ import { EinheitBudgetForm } from "@/components/ai/EinheitBudgetForm";
 import { KiAnbieterWahl, type AnbieterOption } from "@/components/ai/KiAnbieterWahl";
 import { Info } from "@/components/Info";
 import { PageHeader, Pill, SectionTitle } from "@/components/ui";
-import { AREA_LABEL, FUNCTIONS, aiSwitchedOff, budget, imagePrice, imageRoute, mainProvider, poolOf, priceFor, routeFor, type AIFunction, type Area, type BudgetPool } from "@/lib/ai/config";
+import { AREA_LABEL, FUNCTIONS, aiSwitchedOff, budget, gesamtBudget, imagePrice, imageRoute, mainProvider, poolOf, priceFor, routeFor, type AIFunction, type Area, type BudgetPool } from "@/lib/ai/config";
 import { BUDGET_MAX_EUR, euro, standardBudgetEur } from "@/lib/ai/einheit-budget";
-import { budgetState, costByDay, costByFunction, costByMonth, costByStudent, costByTeacher, recentCalls, type Sum } from "@/lib/ai/log";
-import { schuelerGrenze, schuelerStand } from "@/lib/ai/schueler-kosten";
+import { budgetState, costByDay, eigenerState, gesamtState, costByFunction, costByMonth, costByStudent, costByTeacher, recentCalls, type Sum } from "@/lib/ai/log";
+import { schuelerGrenze, schuelerGrenzeAn, schuelerStand } from "@/lib/ai/schueler-kosten";
 import { KI_MODUS_LABEL, kiModus } from "@/lib/ai/modus";
 import { budgetName, PROVIDER_LABEL, providerReady } from "@/lib/ai/providers";
 import { aiEnabled, breakerState } from "@/lib/ai/router";
@@ -56,7 +56,15 @@ export default async function AICostPage() {
   const pools = [ersterPool, ...(["anthropic", "allgemein"] as BudgetPool[]).filter((p) => p !== ersterPool)];
   // the general budget is named after the providers that use it now, not always OpenRouter
   const genutzt = [aktiv, ...(Object.keys(FUNCTIONS) as AIFunction[]).map((fn) => routeFor(fn).provider)];
-  const budgets = pools.map((pool) => ({ pool, state: budgetState(Date.now(), pool), conf: budget(pool), name: budgetName(pool, genutzt) }));
+  // one budget for all providers together (niko, 9.12.2026); a pool's own, smaller budget only shows when one is set
+  const jetzt = Date.now();
+  const budgets = [
+    { pool: "gesamt", state: gesamtState(jetzt), conf: gesamtBudget(), name: "für alle KI-Aufrufe zusammen" },
+    ...pools.flatMap((pool) => {
+      const state = eigenerState(jetzt, pool);
+      return state ? [{ pool, state, conf: budget(pool), name: budgetName(pool, genutzt) }] : [];
+    }),
+  ];
   const vorrang = process.env.AI_PROVIDER?.trim()
     ? `AI_PROVIDER=${process.env.AI_PROVIDER.trim()} ist in den Umgebungsvariablen gesetzt und hat Vorrang vor dieser Wahl.`
     : (Object.keys(AREA_LABEL) as Area[]).some((a) => process.env[`AI_${a}_PROVIDER`]?.trim())
@@ -66,8 +74,8 @@ export default async function AICostPage() {
           .join(", ")} gilt per Umgebungsvariable ein eigener Anbieter.`
       : null;
   const optionen: AnbieterOption[] = [
-    { modus: "anthropic", name: KI_MODUS_LABEL.anthropic, was: `Standard, Sonnet 5.5, eigenes Budget ${usd(budget("anthropic").monthlyUsd)} im Monat`, bereit: providerReady("anthropic"), fehlt: "Kein Schlüssel hinterlegt: ANTHROPIC_API_KEY in Railway eintragen." },
-    { modus: "openrouter", name: KI_MODUS_LABEL.openrouter, was: `Haiku 5.5 und Sonnet 5.5, Budget ${eur(budget("allgemein").monthlyEur)} im Monat`, bereit: providerReady("openrouter"), fehlt: "Kein Schlüssel hinterlegt: OPENROUTER_API_KEY in Railway eintragen." },
+    { modus: "anthropic", name: KI_MODUS_LABEL.anthropic, was: `Standard, Sonnet 5.5${budget("anthropic").eigen ? `, eigenes Budget ${usd(budget("anthropic").monthlyUsd)} im Monat` : ""}`, bereit: providerReady("anthropic"), fehlt: "Kein Schlüssel hinterlegt: ANTHROPIC_API_KEY in Railway eintragen." },
+    { modus: "openrouter", name: KI_MODUS_LABEL.openrouter, was: `Haiku 5.5 und Sonnet 5.5${budget("allgemein").eigen ? `, eigenes Budget ${eur(budget("allgemein").monthlyEur)} im Monat` : ""}`, bereit: providerReady("openrouter"), fehlt: "Kein Schlüssel hinterlegt: OPENROUTER_API_KEY in Railway eintragen." },
     { modus: "manual", name: KI_MODUS_LABEL.manual, was: "Prompt kopieren, Antwort einfügen, keine Kosten", bereit: true },
   ];
   const byFn = costByFunction(month, f);
@@ -76,6 +84,7 @@ export default async function AICostPage() {
   const teachers = teacher.is_admin ? costByTeacher(month) : [];
   const students = costByStudent(month, f);
   const grenze = schuelerGrenze();
+  const mitGrenze = schuelerGrenzeAn(grenze);
   const calls = recentCalls(25, f);
   const autoAn = autoBriefingAn();
   const autoK = autoKosten();
@@ -127,10 +136,10 @@ export default async function AICostPage() {
           })}
         </div>
         <p className="mt-3 text-[13px] text-ink-3">
-          Jedes Budget beginnt am 1. des Monats neu. Anthropic hat ein eigenes Budget (ANTHROPIC_MONTHLY_BUDGET_USD, Standard 90&nbsp;$), weil die monatlichen Anthropic-Credits nicht in den nächsten Monat
-          übergehen. OpenRouter und andere Anbieter teilen sich das allgemeine Budget (AI_MONTHLY_BUDGET_EUR). Warnung ab {Math.round(budget().warnAt * 100)}&nbsp;% (AI_BUDGET_WARN), ab 100&nbsp;% läuft bei diesem
-          Anbieter kein kostenpflichtiger KI-Aufruf mehr; die App arbeitet dann mit Messwerten und Generatoren weiter. Die Anbieter rechnen in US-Dollar ab (Kurs 1&nbsp;€ ={" "}
-          {budget().usdPerEur.toLocaleString("de-AT")}&nbsp;$), die Tabellen unten zeigen US-Dollar.
+          Das Budget gilt für alle KI-Aufrufe zusammen, egal für welchen Schüler und über welchen Anbieter (AI_TOTAL_BUDGET_EUR, Standard 200&nbsp;€), und beginnt am 1. des Monats neu. Warnung ab{" "}
+          {Math.round(budget().warnAt * 100)}&nbsp;% (AI_BUDGET_WARN), ab 100&nbsp;% läuft kein kostenpflichtiger KI-Aufruf mehr; die App arbeitet dann mit Messwerten und Generatoren weiter. Das Budget ist nur
+          die Obergrenze der App: bezahlt wird beim Anbieter, dort muss genug Guthaben liegen. Ein Anbieter kann zusätzlich ein kleineres eigenes Budget bekommen (ANTHROPIC_MONTHLY_BUDGET_USD,
+          AI_MONTHLY_BUDGET_EUR). Die Anbieter rechnen in US-Dollar ab (Kurs 1&nbsp;€ = {budget().usdPerEur.toLocaleString("de-AT")}&nbsp;$), die Tabellen unten zeigen US-Dollar.
         </p>
       </section>
 
@@ -148,7 +157,7 @@ export default async function AICostPage() {
             <Info label="Was passiert dabei?">
               Öffnet ein Lehrer Heute, fragt die App für die heutigen Schüler, die noch nicht begonnen haben, im Hintergrund das KI-Briefing, wenn es zum jetzigen Datenstand noch keines gibt. Heute wartet nie
               darauf; bis es da ist, gilt die Fassung aus den Daten. Ein Briefing gilt, bis sich die Daten des Schülers ändern (Dokumentation, Antworten, Prüfung, Hausübung, Wunsch). Nicht im manuellen Modus, nicht
-              über der Warnschwelle des Monatsbudgets und nicht ab {eur(grenze.warnEur)} KI-Kosten eines Schülers im Monat; dann nur noch auf Klick. Die KI ändert nichts an Lernstand oder Dokumentation.
+              über der Warnschwelle des Monatsbudgets{grenze.warnEur > 0 ? ` und nicht ab ${eur(grenze.warnEur)} KI-Kosten eines Schülers im Monat` : ""}; dann nur noch auf Klick. Die KI ändert nichts an Lernstand oder Dokumentation.
             </Info>
           </span>
         </SectionTitle>
@@ -307,11 +316,18 @@ export default async function AICostPage() {
         <SectionTitle>
           <span>
             Pro Schüler, dieser Monat
-            <Info label="Grenze je Schüler">
-              Zusätzlich zum Monatsbudget gilt je Schüler eine Grenze: ab {eur(grenze.warnEur)} sehen Lehrer im Cockpit und im Schülerprofil einen Hinweis (AI_STUDENT_WARN_EUR), ab {eur(grenze.stopEur)} lehnt jede
-              KI-Funktion für diesen Schüler bis zum Monatsende ab (AI_STUDENT_LIMIT_EUR). Die App arbeitet dann ohne KI weiter. Gezählt werden alle Aufrufe zu diesem Schüler, von jedem Lehrer; Kurs 1&nbsp;€ ={" "}
-              {grenze.usdPerEur.toLocaleString("de-AT")}&nbsp;$ (AI_USD_PER_EUR).
-            </Info>
+            {mitGrenze ? (
+              <Info label="Grenze je Schüler">
+                Zusätzlich zum Monatsbudget gilt je Schüler eine Grenze: ab {eur(grenze.warnEur)} sehen Lehrer im Cockpit und im Schülerprofil einen Hinweis (AI_STUDENT_WARN_EUR), ab {eur(grenze.stopEur)} lehnt jede
+                KI-Funktion für diesen Schüler bis zum Monatsende ab (AI_STUDENT_LIMIT_EUR); 0 schaltet die jeweilige Stufe ab. Die App arbeitet dann ohne KI weiter. Gezählt werden alle Aufrufe zu diesem Schüler, von
+                jedem Lehrer; Kurs 1&nbsp;€ = {grenze.usdPerEur.toLocaleString("de-AT")}&nbsp;$ (AI_USD_PER_EUR).
+              </Info>
+            ) : (
+              <Info label="Keine Grenze je Schüler">
+                Je Schüler gibt es keine Grenze: manche kommen öfter oder brauchen mehr. Es gilt nur das Monatsbudget für alle zusammen. Die Tabelle zeigt, was die KI für jeden Schüler in diesem Monat gekostet hat,
+                von jedem Lehrer; Kurs 1&nbsp;€ = {grenze.usdPerEur.toLocaleString("de-AT")}&nbsp;$ (AI_USD_PER_EUR).
+              </Info>
+            )}
           </span>
         </SectionTitle>
         {students.length ? (
@@ -323,7 +339,7 @@ export default async function AICostPage() {
                   <th className="px-3 py-3 text-right font-semibold">API-Aufrufe</th>
                   <th className="px-3 py-3 text-right font-semibold">aus Speicher</th>
                   <th className="px-3 py-3 text-right font-semibold">Kosten</th>
-                  <th className="px-5 py-3 font-semibold">Grenze ({eur(grenze.stopEur)})</th>
+                  {mitGrenze && <th className="px-5 py-3 font-semibold">Grenze{grenze.stopEur > 0 ? ` (${eur(grenze.stopEur)})` : ""}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -342,10 +358,12 @@ export default async function AICostPage() {
                         {eur(r.usd / grenze.usdPerEur)}
                         <span className="block text-[12px] font-normal text-ink-3">{usd(r.usd)}</span>
                       </td>
-                      <td className="px-5 py-2.5">
-                        {s.stufe === "aus" ? <Pill tone="red">Gestoppt</Pill> : s.stufe === "warnung" ? <Pill tone="amber">Über {eur(grenze.warnEur)}</Pill> : <span className="text-ink-3">ok</span>}
-                        <span className="num ml-2 text-[13px] text-ink-2">{eur(s.eur)} gesamt</span>
-                      </td>
+                      {mitGrenze && (
+                        <td className="px-5 py-2.5">
+                          {s.stufe === "aus" ? <Pill tone="red">Gestoppt</Pill> : s.stufe === "warnung" ? <Pill tone="amber">Über {eur(grenze.warnEur)}</Pill> : <span className="text-ink-3">ok</span>}
+                          <span className="num ml-2 text-[13px] text-ink-2">{eur(s.eur)} gesamt</span>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

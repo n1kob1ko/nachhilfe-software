@@ -9,8 +9,8 @@
  * - die KI ist an und nicht im manuellen Modus (dort müsste jemand den Prompt kopieren);
  * - das Monatsbudget des Anbieters ist unter der Warnschwelle (AI_BUDGET_WARN, 80 %): der Rest bleibt für das, was die
  *   Lehrkraft selbst anstößt;
- * - der Schüler ist unter der Warnstufe seiner KI-Grenze (1 € im Monat, lib/ai/schueler-kosten.ts); ab dort fragt nur
- *   noch ein Klick, bis 3 € der Router für ihn stoppt.
+ * - ist eine KI-Grenze je Schüler gesetzt (lib/ai/schueler-kosten.ts, seit 9.12.2026 als Standard aus): der Schüler ist
+ *   unter ihrer Warnstufe; ab dort fragt nur noch ein Klick, bis der Router für ihn stoppt.
  *
  * Eine Anfrage nach der anderen, je Schüler höchstens eine zugleich. Schlägt eine fehl, fragt die App für denselben
  * Datenstand erst nach sechs Stunden wieder von selbst. Ins Protokoll kommt nur die Schüler-ID, kein Text.
