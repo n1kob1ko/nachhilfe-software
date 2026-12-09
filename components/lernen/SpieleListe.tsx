@@ -43,6 +43,7 @@ export function SpieleListe({
   biotest,
   oesterreich,
   physik,
+  funktionen,
   europa,
 }: {
   student: repo.Student;
@@ -78,6 +79,8 @@ export function SpieleListe({
   oesterreich?: { href: string; grund?: string; erobert: number };
   /** Physik-Labor (lib/physik.ts): wohin, warum gerade (dann ganz oben), wie viele Stationen geschafft sind */
   physik?: { href: string; grund?: string; stationen: number };
+  /** Funktionen verstehen (lib/funktionen.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
+  funktionen?: { href: string; grund?: string; verstanden: number; von: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
   europa?: { href: string; grund?: string; erobert: number };
 }) {
@@ -174,7 +177,7 @@ export function SpieleListe({
   };
   // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass aufgeklappt
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
-  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, europa && !europa.grund].filter(Boolean).length;
+  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, europa && !europa.grund].filter(Boolean).length;
   return (
     <>
       {/* das Spiel, das gerade am besten passt */}
@@ -201,6 +204,7 @@ export function SpieleListe({
         <Kaertchen art={erstes.art} gross />
       </section>
 
+      {funktionen?.grund && <FunktionenKachel {...funktionen} className="mt-3" />}
       {physik?.grund && <PhysikKachel {...physik} className="mt-3" />}
       {oesterreich?.grund && <OesterreichKachel {...oesterreich} className="mt-3" />}
       {biotest?.grund && <BioTestKachel {...biotest} className="mt-3" />}
@@ -390,6 +394,7 @@ export function SpieleListe({
               {bio && !bio.grund && <BioKachel {...bio} />}
               {blatt && !blatt.grund && blattKachel}
               {oesterreich && !oesterreich.grund && <OesterreichKachel {...oesterreich} />}
+              {funktionen && !funktionen.grund && <FunktionenKachel {...funktionen} />}
               {physik && !physik.grund && <PhysikKachel {...physik} />}
               {europa && !europa.grund && europaKachel}
             </div>
@@ -487,6 +492,32 @@ export function OesterreichKachel({ href, grund, erobert, className = "" }: { hr
         <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-oesterreich-stand">
           {grund ?? (erobert > 0 ? `${erobert} von 9 Bundesländern erobert` : "Neu")}
           {grund && erobert > 0 ? ` · ${erobert} von 9 erobert` : ""}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/** Die Kachel „Funktionen verstehen“ (lib/funktionen.ts): kein Spiel mit Punkten, Kapitel zum Begreifen. */
+export function FunktionenKachel({ href, grund, verstanden, von, className = "" }: { href: string; grund?: string; verstanden: number; von: number; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-funktionen">
+      <span className="sp-bio-bild sp-fv-bild" aria-hidden>
+        <svg viewBox="0 0 58 64">
+          <path d="M9 12h40M9 22h40M9 32h40M9 42h40M9 52h40M9 8v48M19 8v48M29 8v48M39 8v48M49 8v48" className="sp-fv-gitter" />
+          <path d="M5 42h48M19 4v56" className="sp-fv-achse" />
+          <path d="M9 58L45 8" className="sp-fv-linie" />
+          <circle cx="19" cy="44" r="4" className="sp-fv-d" />
+          <circle cx="33.4" cy="24" r="4" className="sp-fv-k" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="sp-titel">Funktionen verstehen</span>
+        <span className="sp-kurz">Lineare Funktion: an der Geraden ziehen und sehen, was k und d machen. Ohne Punkte, ohne Zeit.</span>
+        <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-funktionen-stand">
+          {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
+          {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
         </span>
       </span>
       <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />

@@ -51,6 +51,7 @@ import { eintrag as bioEintrag, eintragKarten } from "./biolabor";
 import { europaKarte } from "./europa";
 import { levelStand as oeLevelStandAus, OE_SKILL, oeRunde, oeStand as oeStandAus, type OeWunsch } from "./oesterreich";
 import { PH_SKILL, phStand, stationsKarten, type StationId } from "./physik";
+import { fvStand, kapitelKarten, THEMEN as FV_THEMEN, type FvStand } from "./funktionen";
 import { BIO_SKILL, bioRunde, bioStand, levelStand, themenStand, vonKey as bioVonKey, type BioAuswahl, type BioModus } from "./biolabor";
 import { EUROPA_SKILL, europaRunde, europaStand as europaStandAus, grosserTest, LAENDER, LAENDER_JE_RUNDE, rennenKarten, sitzt, TYPISCHE_PAARE, verwechseltMit, verwechslerKarten, verwechslungen, vonKey as europaVonKey, waehleLaender, type EuropaThema, type LandStand, type Paar, type Region, type Teil, type TeilStand } from "./europa";
 import { BLAETTER_JE_RUNDE, BLATT_SKILL, blattKarten, blattStand, PFLANZEN, vonKey, waehleBlaetter, type BlattModus, type BlattStand } from "./blaetter";
@@ -112,6 +113,8 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   oesterreich: OE_SKILL,
   // Physik-Labor (lib/physik.ts): Physik, keine Fähigkeit aus dem Lehrplan
   physik: PH_SKILL,
+  // Funktionen verstehen (lib/funktionen.ts): die Fähigkeit hängt am Thema und steht auf jeder Karte
+  funktionen: "mathe.funktionen.linear",
   // Quiz: die Fähigkeit hängt am Thema der Runde (themenPlan); diese hier hat niemand im Lernstand
   quizmathe: "spiel.quiz.mathe",
   quizdeutsch: "spiel.quiz.deutsch",
@@ -122,7 +125,7 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   fehler: FEHLER_SKILL,
 };
 /** Ab welcher Schulstufe ein Spiel zum Weiterüben angeboten wird (der Stoff selbst kann es früher bringen). */
-const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99 };
+const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99 };
 /** Fähigkeiten im Stoff und die Spiele dazu, das passendste zuerst. Unterfähigkeiten („….ersatzprobe“) zählen mit. */
 const FUEHRT_ZU: Record<string, SpielArt[]> = {
   "deutsch.grammatik.artikel": ["artikel"],
@@ -208,7 +211,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
   if (eigeneLernwoerter(student.id).length) add(["lernwoerter"], "Deine Lernwörter", "stoff");
 
   for (const art of Object.keys(SPIEL_SKILL) as SpielArt[]) {
-    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "lernwoerter" || istQuiz(art)) continue;
+    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "funktionen" || art === "lernwoerter" || istQuiz(art)) continue;
     const m = o.lernstand?.get(art === "satzbau" || art === "satzglieder" ? satzbauSkill(student) : art === "stilmittel" ? stilPlan(student, o.heute).skillId : SPIEL_SKILL[art]);
     if (m != null && m < UNSICHER) add([art], "Da bist du noch unsicher", "lernstand");
   }
@@ -985,6 +988,8 @@ export function starteRunde(
     oe?: OeWunsch;
     /** Physik-Labor: eine Station (lib/physik.ts) */
     physik?: { station: StationId };
+    /** Funktionen verstehen: ein Kapitel eines Themas (lib/funktionen.ts) */
+    funktionen?: { thema: string; kapitel: string };
   } = {},
 ): { rundeId: number; karten: SpielKarte[]; endlos?: number; stufe?: number } {
   // nicht beendete Runden von gestern und früher räumen sich selbst weg, außer ein angefangenes Blockwerk-Spiel
@@ -1070,6 +1075,8 @@ export function starteRunde(
     karten = o.oe ? oeRunde(oeStandVon(student.id), o.oe, o.rng ?? Math.random) : [];
   } else if (art === "physik") {
     karten = o.physik ? stationsKarten(o.physik.station) : [];
+  } else if (art === "funktionen") {
+    karten = o.funktionen ? kapitelKarten(o.funktionen.thema, o.funktionen.kapitel) : [];
   } else if (art === "vokabeln") {
     const plan = vokabelPlan(student, o.heute ?? wienerDatum());
     karten = waehleVokabeln(plan.pool, {
@@ -1516,3 +1523,32 @@ export function physikStand(studentId: number): { geschafft: string[]; sterne: R
   const st = phStand(runden);
   return { geschafft: st.geschafft, sterne: st.sterne as Record<string, number> };
 }
+
+// ---------- Funktionen verstehen (lib/funktionen.ts) ----------
+
+/** Fähigkeiten aus dem Lehrplan, zu denen es ein Thema in „Funktionen verstehen“ gibt (bisher: die lineare Funktion). */
+const FV_STOFF = /^mathe\.funktionen\.(linear|darstellungen|graphen|wachstum)/;
+
+/**
+ * Gibt es „Funktionen verstehen“ für diesen Schüler, und warum gerade? niko 2026-12-09: Kapitel zum Begreifen, kein
+ * Spiel mit Punkten. Stehen lineare Funktionen im Stoff (Prüfung in den nächsten drei Wochen, aktueller Stoff, letzte
+ * Einheit): ganz oben, mit dem Grund. Sonst für alle mit Mathematik ab der 7. Schulstufe (unter „Mathematik“), und
+ * für den Test-Schüler von „Spiele testen“. null: nicht.
+ */
+export function funktionenWahl(student: repo.Student, heute: string): { grund?: string } | null {
+  const quelle = stoffQuellen(student, heute).find((q) => q.ids.some((id) => FV_STOFF.test(id)));
+  if (quelle) return { grund: quelle.grund };
+  if (student.spiele_test) return {};
+  return student.subjects.includes("Mathematik") && (student.grade || 0) >= 7 ? {} : null;
+}
+
+/** Verstandene und begonnene Kapitel aus allen beendeten Runden von „Funktionen verstehen“. */
+export function funktionenStand(studentId: number): FvStand {
+  const runden = (db().prepare("SELECT antworten FROM spielrunden WHERE student_id = ? AND art = 'funktionen' AND beendet_at IS NOT NULL ORDER BY id").all(studentId) as { antworten: string }[]).map((r) => ({
+    antworten: json<GespeicherteAntwort[]>(r.antworten, []),
+  }));
+  return fvStand(runden);
+}
+
+/** Wie viele Kapitel es gibt (für die Kachel). */
+export const FV_KAPITEL = FV_THEMEN.reduce((n, t) => n + t.kapitel.length, 0);

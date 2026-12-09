@@ -2065,6 +2065,7 @@ const VORSCHAU: Record<SpielArt, string[]> = {
   biotest: ["Reiz", "Axon"],
   oesterreich: ["Tirol", "Wien"],
   physik: ["v = s : t", "F · t"],
+  funktionen: ["y = k · x + d", "f(x)"],
 };
 /** Für den kleinen Zettel, der aus der Kiste schaut: Hochzahlen hochgestellt, Brüche bleiben mit Schrägstrich. */
 const HOCH = "⁰¹²³⁴⁵⁶⁷⁸⁹";

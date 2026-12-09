@@ -9,7 +9,8 @@ import { BioLabor } from "@/components/lernen/BioLabor";
 import { BioTest } from "@/components/lernen/BioTest";
 import { OesterreichSpiel } from "@/components/lernen/OesterreichSpiel";
 import { PhysikLabor } from "@/components/lernen/physik/PhysikLabor";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { Funktionen } from "@/components/lernen/funktionen/Funktionen";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -90,6 +91,12 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
     const wahl = bioWahl(student, heute);
     if (!wahl) redirect(`/lernen/${token}/spiele`);
     return <BioLabor token={token} serie={serie(student.id, heute)} themen={bioThemenStand(student.id)} sicher={bioSicher(student.id)} level={bioLevelStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
+  }
+  // Funktionen verstehen (lib/funktionen.ts): Kapitel zum Begreifen, je Thema ein Modul
+  if (modus === "funktionen" || gewuenscht === "funktionen") {
+    const wahl = funktionenWahl(student, heute);
+    if (!wahl) redirect(`/lernen/${token}/spiele`);
+    return <Funktionen token={token} stand={funktionenStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
   }
   // Physik-Labor (lib/physik.ts): Bewegung und Kräfte, 3. Klasse
   if (modus === "physik" || gewuenscht === "physik") {

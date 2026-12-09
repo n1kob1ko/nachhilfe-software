@@ -933,6 +933,42 @@ Kartenfragen, sondern ein Labor mit Simulationen: ausprobieren, vorhersagen, beo
   6. und 8. mit Physik im Profil oder einer Physik-Einheit in den letzten 60 Tagen, und der Test-Schüler. Nicht bei den
   Fach-Kacheln, kein Tablet, kein Duell.
 
+## Funktionen verstehen (Mathematik, ab der 3. Klasse)
+
+niko 2026-12-09: Das Physik-Labor „sieht zu billig aus“, die Mathe-Funktionen sollen es besser machen: „ich möchte
+die spiele jahrelang verwenden und es soll qualitativ hochwertig sein“, und „es soll wirklich nur zum Verstehen
+dienen, also jedes Thema getrennt“. Darum kein Spiel mit Punkten, Zeit oder Bestenliste, sondern je Thema ein
+eigenes Modul aus kurzen Kapiteln. Spiel `funktionen` (`lib/funktionen.ts`, `components/lernen/funktionen/`,
+`funktionen.css`), ohne KI, alles gezeichnet (SVG), Schrift für Formeln: STIX Two Text (`public/spiele/funktionen/`,
+OFL).
+
+- **Bisher ein Thema: die lineare Funktion** $y = k · x + d$, 8 Kapitel, alle offen: 1 Jedem x sein y, 2 d verschiebt
+  die Gerade, 3 k macht steil oder flach, 4 Das Steigungsdreieck, 5 Vom Term zum Graphen, 6 Vom Graphen zum Term, 7 Von
+  der Tabelle zum Term, 8 Im Alltag (Taxi: Grundgebühr und Preis pro Kilometer).
+- **Ablauf je Kapitel**: eine Figur (Koordinatenebene), an der man selbst zieht; Term, Wertetabelle und Graph ändern
+  sich gemeinsam. Schritte `tun` (ausprobieren, zählt nicht), dann „Verstanden?“: `wahl` (Antworten mit typischen
+  Fehlern, jede falsche hat ihren Tipp, gemischt von `baueKapitel`) und `einstellen` (Gerade selbst einstellen, „Prüfen“,
+  Tipp sagt, ob d oder k nicht passt, nach zwei Versuchen „Lösung zeigen“ als gestrichelte Gerade). Nach jedem
+  Schritt eine kurze Erklärung, am Ende „Das nimmst du mit“. „Lernzettel“ sammelt die Merksätze aller Kapitel.
+- **Gestaltung, die für alle weiteren Themen gilt**: jede Größe hat überall dieselbe Farbe (Gerade blau, k orange, d
+  grün, die Stelle x violett, Vorgabe grau), im Term, an den Griffen, in der Tabelle und im Text (`$…$` setzt
+  `Mathe`, k und d werden gefärbt). Zahlen wie im Heft (Komma, echtes Minus). Griffe rasten ein, beim Ziehen keine
+  Verzögerung, nach einer Antwort gleitet die Figur in 0,45 s zur Lösung. Leise Töne (`klang.raste`, `verstanden`,
+  `nochNicht`, `kapitel`), Ton aus oben rechts. Hell und dunkel, Handy einspaltig, ab 900 px Figur links und Text
+  rechts. Griffe sind auch mit Pfeiltasten bedienbar (`role="slider"`).
+- **Gezählt**: `mathe.funktionen.linear`; jede „Verstanden?“-Frage ist eine Karte `fv:<thema>:<kapitel>:<schritt>` in
+  `spielrunden` (`ja` = beim ersten Versuch, `fast` = später). Ein Kapitel ist verstanden, wenn in einer Runde alle
+  seine Fragen geschafft sind (`fvStand`); verlassen mittendrin speichert das Geschaffte als „angefangen“. Die Namen
+  der Fragen sind in jeder Zufallsfassung gleich (Test).
+- **Wer es sieht** (`funktionenWahl`): stehen lineare Funktionen im Stoff (Prüfung in den nächsten drei Wochen,
+  aktueller Stoff, letzte Einheit; Fähigkeiten `mathe.funktionen.linear…`, `darstellungen`, `graphen`, `wachstum`),
+  steht die Kachel ganz oben in Spiele mit dem Grund. Sonst für alle mit Mathematik ab der 7. Schulstufe unter
+  „Weitere Spiele“, und für den Test-Schüler. Nicht bei den Fach-Kacheln, kein Duell.
+- **Ein weiteres Thema bauen** (quadratische Funktion, Potenz-, Exponential-, Winkelfunktionen): ein neues `Thema` in
+  `THEMEN` mit eigenen Kapiteln; die Bausteine (`Ebene`, `TermLeiste`, `Tabelle`, `Regler`, `Wahl`) bleiben, neue
+  Kurvenformen kommen in `Ebene.tsx` dazu. `lib/funktionen.test.ts` prüft jedes Kapitel in 63 Zufallsfassungen:
+  Antworten eindeutig, Ziel erreichbar und im Bild, jeder Schritt zu schaffen.
+
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 
 niko 2026-11-17: „spiele sind da was fehlt ist stoff“. Vorher hatten die meisten Themen des Lehrplans kein Spiel

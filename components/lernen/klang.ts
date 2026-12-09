@@ -200,4 +200,23 @@ export const klang = {
   rekord() {
     [0, 2, 4, 5, 7, 10].forEach((s, i) => ton(note(s), { t: i * 0.1, lang: 0.6, welle: "triangle", laut: 0.25 }));
   },
+  /** Funktionen verstehen: ein Griff oder Regler rastet ein; `n`: der Wert in Schritten (höher klingt höher) */
+  raste(n = 0) {
+    ton(note(Math.max(-6, Math.min(12, Math.round(n))), 392), { lang: 0.07, welle: "sine", laut: 0.1 });
+  },
+  /** Funktionen verstehen: ein Auftrag zum Ausprobieren ist geschafft (leise, zwei Töne) */
+  verstanden() {
+    ton(note(4), { lang: 0.22, welle: "sine", laut: 0.16 });
+    ton(note(7), { t: 0.09, lang: 0.36, welle: "sine", laut: 0.16 });
+  },
+  /** Funktionen verstehen: noch nicht (weich, kein Brummen) */
+  nochNicht() {
+    ton(294, { lang: 0.16, welle: "sine", laut: 0.14 });
+    ton(247, { t: 0.1, lang: 0.26, welle: "sine", laut: 0.14 });
+  },
+  /** Funktionen verstehen: ein Kapitel ist verstanden */
+  kapitel() {
+    [0, 2, 4, 7].forEach((s, i) => ton(note(s), { t: i * 0.11, lang: 0.5, welle: "sine", laut: 0.18 }));
+    ton(note(9), { t: 0.48, lang: 0.9, welle: "triangle", laut: 0.14 });
+  },
 };
