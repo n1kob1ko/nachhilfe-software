@@ -46,8 +46,7 @@ export default async function VokabelnSeite({
                     Alle Listen auf einmal
                   </span>
                   <span className="mt-0.5 block text-[14px] text-ink-2">
-                    {gesamt.woerter} Wörter in einer Runde, gut vor einem Test ·{" "}
-                    {gesamt.sitzt} sitzen
+                    {gesamt.woerter} Wörter in einer Runde
                   </span>
                 </span>
                 <span className="btn btn-primary">
