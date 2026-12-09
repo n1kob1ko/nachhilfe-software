@@ -308,3 +308,128 @@ test("only the student's own lists; a deleted list takes its stand and rounds wi
   );
   assert.equal(t.alleListenStand(sid).length, 0);
 });
+
+// ---------- Alle auf einmal (niko 2026-12-09: „die sollen alle auf einmal üben, die haben morgen schon Test“) ----------
+test("all at once: every word of the list in one round, new words with four options, then written", async () => {
+  const { sid, listeId } = await setup();
+  const t = await import("./vokabel-training");
+  const r = t.starteVokabelRunde(sid, listeId, {
+    heute: "2026-12-09",
+    rng,
+    alle: true,
+  })!;
+  assert.equal(r.karten.length, 12, "all 12 words, not 10 and not 5 new");
+  assert.ok(
+    r.karten.every(
+      (k) => k.art === "auswahl" && (k.optionen?.length ?? 0) === 4,
+    ),
+    "new words one step harder: four options",
+  );
+  for (const k of r.karten)
+    t.pruefeVokabelKarte(
+      sid,
+      r.rundeId,
+      k.i,
+      await richtigeAntwort(r.rundeId, k.i),
+      { heute: "2026-12-09" },
+    );
+  const ende = t.beendeVokabelRunde(sid, r.rundeId, "2026-12-09")!;
+  assert.deepEqual([ende.richtig, ende.anzahl], [12, 12]);
+  assert.deepEqual(
+    [ende.stand.id, ende.stand.neu, ende.stand.ueben],
+    [listeId, 0, 12],
+  );
+  // the same afternoon again: all 12 once more, now written
+  const r2 = t.starteVokabelRunde(sid, listeId, {
+    heute: "2026-12-09",
+    rng,
+    alle: true,
+  })!;
+  assert.equal(r2.karten.length, 12);
+  assert.ok(
+    r2.karten.every((k) => k.art === "schreiben"),
+    "box 1 in an all-at-once round: written",
+  );
+  // a normal round stays as it was
+  assert.equal(
+    t.starteVokabelRunde(sid, listeId, { heute: "2026-12-09", rng })!.karten
+      .length,
+    10,
+  );
+});
+
+test("all lists at once: each word once, counted in its own list, the end shows all lists together", async () => {
+  const { sid, listeId, teacher } = await setup();
+  const { speichereListe } = await import("./vokabellisten");
+  const zwei = speichereListe({
+    studentId: sid,
+    teacherId: teacher.id,
+    title: "Unit 4",
+    // „dog“ steht auch in Unit 3: es kommt einmal und zählt dort
+    text: "dog = der Hund\nnurse = die Krankenschwester\nlawyer = der Anwalt\ncook = der Koch",
+  });
+  assert.ok(zwei.ok);
+  const zweiId = zwei.ok ? zwei.id : 0;
+  const t = await import("./vokabel-training");
+  const g = t.gesamtStand(sid, "2026-12-09");
+  assert.deepEqual(
+    [g.id, g.title, g.woerter, g.neu],
+    [0, "Alle Listen", 15, 15],
+  );
+  const r = t.starteVokabelRunde(sid, t.ALLE_LISTEN, {
+    heute: "2026-12-09",
+    rng,
+  })!;
+  assert.equal(r.karten.length, 15);
+  assert.ok(
+    !JSON.stringify(r.karten).includes("accepted"),
+    "no solution goes to the student",
+  );
+  for (const k of r.karten)
+    t.pruefeVokabelKarte(
+      sid,
+      r.rundeId,
+      k.i,
+      await richtigeAntwort(r.rundeId, k.i),
+      { heute: "2026-12-09" },
+    );
+  const ende = t.beendeVokabelRunde(sid, r.rundeId, "2026-12-09")!;
+  assert.deepEqual(
+    [
+      ende.richtig,
+      ende.anzahl,
+      ende.stand.id,
+      ende.stand.neu,
+      ende.stand.ueben,
+    ],
+    [15, 15, 0, 0, 15],
+  );
+  const { getListe } = await import("./vokabellisten");
+  const a = t.listenStand(sid, getListe(listeId)!, "2026-12-09");
+  const b = t.listenStand(sid, getListe(zweiId)!, "2026-12-09");
+  assert.deepEqual([a.neu, a.ueben], [0, 12], "Unit 3: all 12 practised");
+  assert.deepEqual(
+    [b.neu, b.ueben],
+    [1, 3],
+    "Unit 4: its 3 own words; dog counted in Unit 3",
+  );
+  // another student has no lists: nothing to start
+  const repo = await import("./repo");
+  const andere = repo.createStudent({
+    name: "Max Muster",
+    grade: 6,
+    klasse: 2,
+    teacher_id: teacher.id,
+    school: "",
+    school_type: "Gymnasium",
+    subjects: ["Englisch"],
+    current_topics: "",
+    strengths_note: "",
+    weaknesses_note: "",
+    goals: "",
+    notes: "",
+    ki_hinweise: "",
+  });
+  assert.equal(t.starteVokabelRunde(andere, t.ALLE_LISTEN), null);
+  assert.equal(t.pruefeVokabelKarte(andere, r.rundeId, 0, "0"), null);
+});

@@ -3,7 +3,14 @@
 import "./vokabeltrainer.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Lightbulb, RotateCcw, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Layers,
+  Lightbulb,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   vokabelPruefenAction,
@@ -22,6 +29,8 @@ import type {
  * Vokabeln üben (lib/vokabel-training.ts): eine Karte nach der anderen, auswählen oder schreiben. Nach jeder Antwort
  * steht gleich das richtige Wort da (mit Beispielsatz); ein falsches Wort kommt am Ende der Runde noch einmal.
  * Was die App nicht sicher weiß, entscheidet der Schüler selbst. Enter geht weiter, 1 bis 4 wählt eine Antwort.
+ * „Alle auf einmal“ (niko, 9.12.2026, vor einem Test): eine Runde mit allen Wörtern der Liste; `stand.id` 0 sind alle
+ * Listen zusammen, dort gibt es nur diese Runde.
  */
 
 type Eintrag = { karte: VokabelKarte; wiederholung: boolean };
@@ -50,32 +59,40 @@ export function VokabelTrainer({
   const [tipp, setTipp] = useState(false);
   const [anzahl, setAnzahl] = useState(0);
   const [ende, setEnde] = useState<VokabelRundenEnde | null>(null);
+  /** alle Listen zusammen: immer alle Wörter */
+  const gesamt = stand.id === 0;
+  /** die laufende oder letzte Runde hat alle Wörter („Noch einmal“ bleibt dabei) */
+  const [alle, setAlle] = useState(gesamt);
   const feld = useRef<HTMLInputElement>(null);
   const weiterKnopf = useRef<HTMLButtonElement>(null);
 
   const eintrag = reihe[pos] ?? null;
   const karte = eintrag?.karte ?? null;
 
-  const starten = useCallback(async () => {
-    setFehler(null);
-    setPhase("laden");
-    const r = await vokabelRundeStartenAction(token, stand.id);
-    if ("fehler" in r) {
-      setFehler(r.fehler);
-      setPhase("start");
-      return;
-    }
-    setRundeId(r.rundeId);
-    setReihe(r.karten.map((karte) => ({ karte, wiederholung: false })));
-    setAnzahl(r.karten.length);
-    setPos(0);
-    setEingabe("");
-    setGewaehlt(null);
-    setAntwort(null);
-    setTipp(false);
-    setEnde(null);
-    setPhase("karte");
-  }, [token, stand.id]);
+  const starten = useCallback(
+    async (alleWoerter: boolean) => {
+      setFehler(null);
+      setAlle(alleWoerter);
+      setPhase("laden");
+      const r = await vokabelRundeStartenAction(token, stand.id, alleWoerter);
+      if ("fehler" in r) {
+        setFehler(r.fehler);
+        setPhase("start");
+        return;
+      }
+      setRundeId(r.rundeId);
+      setReihe(r.karten.map((karte) => ({ karte, wiederholung: false })));
+      setAnzahl(r.karten.length);
+      setPos(0);
+      setEingabe("");
+      setGewaehlt(null);
+      setAntwort(null);
+      setTipp(false);
+      setEnde(null);
+      setPhase("karte");
+    },
+    [token, stand.id],
+  );
 
   async function pruefe(gegeben: string, selbst?: boolean) {
     if (!karte || busy) return;
@@ -176,7 +193,7 @@ export function VokabelTrainer({
             style={{ width: `${(phase === "ende" ? 1 : fortschritt) * 100}%` }}
           />
         </span>
-        <span className="num w-[52px] shrink-0 text-right text-[14px] text-ink-3">
+        <span className="num min-w-[52px] shrink-0 text-right text-[14px] text-ink-3">
           {phase === "karte"
             ? `${Math.min(pos + 1, reihe.length)}/${reihe.length}`
             : ""}
@@ -205,22 +222,54 @@ export function VokabelTrainer({
               </h1>
             </div>
             <StandZeile stand={stand} />
-            <p className="text-[16px] text-ink-2">
-              {stand.dran > 0
-                ? `${stand.dran} ${stand.dran === 1 ? "Wort ist" : "Wörter sind"} heute dran.`
-                : "Heute ist nichts dran. Du übst die unsichersten Wörter."}{" "}
-              Eine Runde hat bis zu 10 Wörter.
-            </p>
-            <button
-              type="button"
-              className="btn btn-primary btn-lg mx-auto min-w-[220px]"
-              onClick={() => void starten()}
-              disabled={phase === "laden"}
-              data-testid="vt-starten"
-            >
-              {phase === "laden" ? "Einen Moment …" : "Runde starten"}{" "}
-              <ArrowRight size={18} aria-hidden />
-            </button>
+            {gesamt ? (
+              <p className="text-[16px] text-ink-2">
+                Alle {stand.woerter} Wörter aus deinen Listen in einer Runde.
+                Was falsch war, kommt am Ende noch einmal.
+              </p>
+            ) : (
+              <p className="text-[16px] text-ink-2">
+                {stand.dran > 0
+                  ? `${stand.dran} ${stand.dran === 1 ? "Wort ist" : "Wörter sind"} heute dran.`
+                  : "Heute ist nichts dran. Du übst die unsichersten Wörter."}{" "}
+                Eine Runde hat bis zu 10 Wörter.
+              </p>
+            )}
+            <div className="mx-auto grid w-full max-w-[320px] gap-3">
+              {!gesamt && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => void starten(false)}
+                  disabled={phase === "laden"}
+                  data-testid="vt-starten"
+                >
+                  {phase === "laden" && !alle
+                    ? "Einen Moment …"
+                    : "Runde starten"}{" "}
+                  <ArrowRight size={18} aria-hidden />
+                </button>
+              )}
+              {(gesamt || stand.woerter > 10) && (
+                <button
+                  type="button"
+                  className={`btn btn-lg ${gesamt ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => void starten(true)}
+                  disabled={phase === "laden"}
+                  data-testid="vt-alle"
+                >
+                  <Layers size={18} aria-hidden />{" "}
+                  {phase === "laden" && alle
+                    ? "Einen Moment …"
+                    : `Alle ${stand.woerter} Wörter auf einmal`}
+                </button>
+              )}
+            </div>
+            {!gesamt && stand.woerter > 10 && (
+              <p className="text-[14px] text-ink-3">
+                Morgen Test? Dann üb alle auf einmal.
+              </p>
+            )}
           </div>
         )}
 
@@ -448,10 +497,11 @@ export function VokabelTrainer({
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
-                onClick={() => void starten()}
+                onClick={() => void starten(alle)}
                 data-testid="vt-nochmal"
               >
-                <RotateCcw size={18} aria-hidden /> Noch eine Runde
+                <RotateCcw size={18} aria-hidden />{" "}
+                {alle ? "Noch einmal alle" : "Noch eine Runde"}
               </button>
               <Link href={zurueck} className="btn btn-secondary btn-lg">
                 Fertig
