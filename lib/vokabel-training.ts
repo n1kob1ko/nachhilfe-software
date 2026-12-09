@@ -13,6 +13,10 @@
  *   bleiben in 0). Was die App nicht sicher entscheiden kann (ein anderes Wort, das nicht in der Liste steht), sagt
  *   der Schüler selbst: „Meins war auch richtig“ oder „Weiter“. Ein falsches Wort kommt am Ende der Runde noch
  *   einmal, ohne zu zählen.
+ * - **Alle auf einmal** (niko, 9.12.2026: „die sollen alle auf einmal üben, die haben morgen schon Test“): eine Runde
+ *   mit allen Wörtern einer Liste oder aller Listen zusammen (ALLE_LISTEN), ohne die Grenze von 10 Wörtern und 5 neuen.
+ *   Gefragt wird eine Stufe schwerer als im Fach (neue mit 4 Antworten, ab Fach 1 geschrieben), damit an einem
+ *   Nachmittag alles einmal geschrieben wird. Der Karteikasten zählt wie sonst, je Wort in seiner Liste.
  * - **Was der Lehrer sieht**: je Liste, wie viele Wörter sitzen (Fach 3 und höher), welche noch geübt werden und
  *   welche oft falsch waren (Schüler › Vokabellisten). Der Lernstand ändert sich nicht.
  */
@@ -33,6 +37,9 @@ import type { Difficulty } from "./curriculum";
 import type { Rng } from "./schulbuch-zahlen";
 
 export const RUNDE = 10;
+/** Statt einer Listen-Id: alle Listen des Schülers zusammen in einer Runde (immer „alle auf einmal“). */
+export const ALLE_LISTEN = 0;
+export const ALLE_LISTEN_TITEL = "Alle Listen";
 export const NEU_JE_RUNDE = 5;
 export const FAECHER = 5;
 /** Ab diesem Fach sitzt ein Wort. */
@@ -83,25 +90,21 @@ export type ListenStand = {
   schwer: { wort: string; falsch: number; richtig: number }[];
 };
 
-/** Der Stand einer Liste: sitzt, wird geübt, neu, heute dran (geübte, die dran sind, plus neue bis 5). */
-export function listenStand(
-  studentId: number,
-  liste: { id: number; title: string; text: string },
-  heute = wienerDatum(),
-): ListenStand {
-  const eintraege = leseListe(liste.text).eintraege;
-  const stand = standVon(studentId, liste.id);
+/** Zählt Wörter mit ihrem Stand: sitzt, wird geübt, neu, heute dran (geübte, die dran sind, plus neue bis 5). */
+function zaehleStand(
+  paare: { e: Vokabel; s: StandZeile | undefined }[],
+  heute: string,
+): Omit<ListenStand, "id" | "title"> {
   let sitzt = 0;
   let ueben = 0;
   let neu = 0;
   let dran = 0;
   const schwer: ListenStand["schwer"] = [];
   const gesehen = new Set<string>();
-  for (const e of eintraege) {
+  for (const { e, s } of paare) {
     const k = wortKey(e);
     if (gesehen.has(k)) continue;
     gesehen.add(k);
-    const s = stand.get(k);
     if (!s) {
       neu++;
       continue;
@@ -118,14 +121,59 @@ export function listenStand(
   }
   schwer.sort((a, b) => b.falsch - a.falsch || a.richtig - b.richtig);
   return {
-    id: liste.id,
-    title: liste.title,
     woerter: gesehen.size,
     sitzt,
     ueben,
     neu,
     dran: dran + Math.min(neu, NEU_JE_RUNDE),
     schwer: schwer.slice(0, 8),
+  };
+}
+
+/** Der Stand einer Liste: sitzt, wird geübt, neu, heute dran (geübte, die dran sind, plus neue bis 5). */
+export function listenStand(
+  studentId: number,
+  liste: { id: number; title: string; text: string },
+  heute = wienerDatum(),
+): ListenStand {
+  const stand = standVon(studentId, liste.id);
+  const paare = leseListe(liste.text).eintraege.map((e) => ({
+    e,
+    s: stand.get(wortKey(e)),
+  }));
+  return { id: liste.id, title: liste.title, ...zaehleStand(paare, heute) };
+}
+
+/**
+ * Die Wörter aller Listen eines Schülers, die älteste Liste zuerst, jedes Wort einmal (es gehört zur ersten Liste, in
+ * der es steht), mit seinem Stand in dieser Liste.
+ */
+function alleWoerter(
+  studentId: number,
+): { e: Vokabel; s: StandZeile | undefined; liste: number }[] {
+  const out: { e: Vokabel; s: StandZeile | undefined; liste: number }[] = [];
+  const gesehen = new Set<string>();
+  for (const l of listenVon(studentId).reverse()) {
+    const stand = standVon(studentId, l.id);
+    for (const e of leseListe(l.text).eintraege) {
+      const k = wortKey(e);
+      if (gesehen.has(k)) continue;
+      gesehen.add(k);
+      out.push({ e, s: stand.get(k), liste: l.id });
+    }
+  }
+  return out;
+}
+
+/** Der Stand aller Listen zusammen (für „Alle Listen auf einmal“), jedes Wort einmal gezählt. */
+export function gesamtStand(
+  studentId: number,
+  heute = wienerDatum(),
+): ListenStand {
+  return {
+    id: ALLE_LISTEN,
+    title: ALLE_LISTEN_TITEL,
+    ...zaehleStand(alleWoerter(studentId), heute),
   };
 }
 
@@ -139,13 +187,18 @@ export function alleListenStand(
     .filter((l) => l.woerter > 0);
 }
 
-/** Die Wörter einer Runde: zuletzt falsche, dann fällige (unsicherste zuerst), dann neue, sonst die unsichersten. */
+/**
+ * Die Wörter einer Runde: zuletzt falsche, dann fällige (unsicherste zuerst), dann neue, sonst die unsichersten.
+ * `alle`: jedes Wort der Liste, in derselben Reihenfolge (die sichersten zuletzt), ohne die Grenze für neue.
+ */
 export function waehleWoerter(
   eintraege: Vokabel[],
   stand: Map<string, Pick<StandZeile, "fach" | "zuletzt" | "zuletzt_falsch">>,
   heute: string,
   n = RUNDE,
+  alle = false,
 ): Vokabel[] {
+  if (alle) n = eintraege.length;
   const einmal: Vokabel[] = [];
   const keys = new Set<string>();
   for (const e of eintraege) {
@@ -179,7 +232,7 @@ export function waehleWoerter(
   };
   nimm(falsch);
   nimm(dran);
-  nimm(neu, NEU_JE_RUNDE);
+  nimm(neu, alle ? n : NEU_JE_RUNDE);
   nimm(rest);
   // eine kurze Liste oder alles sitzt: dann doch mehr neue
   nimm(neu);
@@ -212,7 +265,8 @@ export type VokabelKarte = {
   tipp: string | null;
 };
 
-type GespeicherteKarte = { wort: string; task: TaskDraft };
+/** `liste`: nur in einer Runde über alle Listen, die Liste, in der das Wort zählt. */
+type GespeicherteKarte = { wort: string; task: TaskDraft; liste?: number };
 
 const sprache = (t: TaskDraft): "en" | "de" =>
   (t.answer.vokabel?.sprache ?? (/englische/i.test(t.prompt) ? "en" : "de")) as
@@ -233,19 +287,43 @@ function alsKarte(k: GespeicherteKarte, i: number): VokabelKarte {
   };
 }
 
-/** Startet eine Runde für eine Liste des Schülers; null, wenn es die Liste (für ihn) nicht gibt oder sie leer ist. */
+/**
+ * Startet eine Runde für eine Liste des Schülers; null, wenn es die Liste (für ihn) nicht gibt oder sie leer ist.
+ * `alle`: alle Wörter der Liste in einer Runde. Mit ALLE_LISTEN statt einer Liste: alle Wörter aller seiner Listen.
+ */
 export function starteVokabelRunde(
   studentId: number,
   listeId: number,
-  o: { heute?: string; rng?: Rng } = {},
+  o: { heute?: string; rng?: Rng; alle?: boolean } = {},
 ): { rundeId: number; karten: VokabelKarte[] } | null {
-  const liste = getListe(listeId);
-  if (!liste || liste.student_id !== studentId) return null;
-  const eintraege = leseListe(liste.text).eintraege;
-  if (!eintraege.length) return null;
+  const gesamt = listeId === ALLE_LISTEN;
+  const alle = gesamt || o.alle === true;
+  let eintraege: Vokabel[];
+  let stand: Map<string, StandZeile>;
+  /** Runde über alle Listen: zu welcher Liste ein Wort zählt */
+  const listeVon = new Map<string, number>();
+  let rundenListe = listeId;
+  if (gesamt) {
+    const woerter = alleWoerter(studentId);
+    if (!woerter.length) return null;
+    eintraege = woerter.map((w) => w.e);
+    stand = new Map();
+    for (const w of woerter) {
+      const k = wortKey(w.e);
+      listeVon.set(k, w.liste);
+      if (w.s) stand.set(k, w.s);
+    }
+    // die Runde hängt an der neuesten Liste (liste_id ist Pflicht); gezählt wird je Karte in ihrer Liste
+    rundenListe = woerter[woerter.length - 1].liste;
+  } else {
+    const liste = getListe(listeId);
+    if (!liste || liste.student_id !== studentId) return null;
+    eintraege = leseListe(liste.text).eintraege;
+    if (!eintraege.length) return null;
+    stand = standVon(studentId, listeId);
+  }
   const heute = o.heute ?? wienerDatum();
   const rng = o.rng ?? Math.random;
-  const stand = standVon(studentId, listeId);
   const student = repo.getStudent(studentId);
   const q: Quelle = {
     eintraege,
@@ -254,14 +332,21 @@ export function starteVokabelRunde(
     vs: student?.school_type === "Volksschule",
   };
   const karten: GespeicherteKarte[] = [];
-  for (const e of waehleWoerter(eintraege, stand, heute)) {
-    const fach = stand.get(wortKey(e))?.fach ?? 0;
+  for (const e of waehleWoerter(eintraege, stand, heute, RUNDE, alle)) {
+    const k = wortKey(e);
+    const fach = stand.get(k)?.fach ?? 0;
     const out = vokabelAufgabe(q, {
-      ...formFuer(fach, Boolean(e.satz), rng),
+      // alle auf einmal (vor einem Test): eine Stufe schwerer, damit früher geschrieben wird
+      ...formFuer(alle ? fach + 1 : fach, Boolean(e.satz), rng),
       rng,
       wort: e,
     });
-    if (out) karten.push({ wort: wortKey(e), task: out.task });
+    if (out)
+      karten.push({
+        wort: k,
+        task: out.task,
+        ...(gesamt ? { liste: listeVon.get(k) ?? rundenListe } : {}),
+      });
   }
   if (!karten.length) return null;
   // nicht beendete Runden von gestern und früher räumen sich selbst weg
@@ -274,7 +359,7 @@ export function starteVokabelRunde(
     .prepare(
       "INSERT INTO vokabelrunden (student_id, liste_id, karten, anzahl) VALUES (?, ?, ?, ?)",
     )
-    .run(studentId, listeId, JSON.stringify(karten), karten.length);
+    .run(studentId, rundenListe, JSON.stringify(karten), karten.length);
   return { rundeId: Number(r.lastInsertRowid), karten: karten.map(alsKarte) };
 }
 
@@ -311,6 +396,7 @@ function zaehle(
   wort: string,
   richtig: boolean,
   heute: string,
+  listeId = r.liste_id,
 ): boolean {
   const erste = json<Record<string, boolean>>(r.erste, {});
   if (String(i) in erste) return false;
@@ -322,7 +408,7 @@ function zaehle(
     .prepare(
       "SELECT fach FROM vokabel_stand WHERE student_id = ? AND liste_id = ? AND wort = ?",
     )
-    .get(r.student_id, r.liste_id, wort) as { fach: number } | undefined;
+    .get(r.student_id, listeId, wort) as { fach: number } | undefined;
   const fach = richtig
     ? Math.min(FAECHER, (alt?.fach ?? 0) + 1)
     : Math.min(alt?.fach ?? 0, 1);
@@ -333,7 +419,7 @@ function zaehle(
     )
     .run(
       r.student_id,
-      r.liste_id,
+      listeId,
       wort,
       fach,
       richtig ? 1 : 0,
@@ -385,7 +471,7 @@ export function pruefeVokabelKarte(
   const gezaehlt =
     ergebnis === "offen"
       ? false
-      : zaehle(r, i, k.wort, ergebnis === "richtig", heute);
+      : zaehle(r, i, k.wort, ergebnis === "richtig", heute, k.liste);
   const text =
     ergebnis === "richtig"
       ? check.correct === true
@@ -433,10 +519,14 @@ export function beendeVokabelRunde(
   const nochmal = karten
     .filter((_, i) => erste[String(i)] === false)
     .map((k) => loesungVon(k.task).loesung);
+  // eine Runde über alle Listen (jede Karte kennt ihre Liste) zeigt den Stand aller Listen zusammen
+  const gesamt = karten.some((k) => k.liste != null);
   return {
     richtig,
     anzahl: karten.length,
     nochmal,
-    stand: listenStand(studentId, liste, heute),
+    stand: gesamt
+      ? gesamtStand(studentId, heute)
+      : listenStand(studentId, liste, heute),
   };
 }
