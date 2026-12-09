@@ -433,3 +433,40 @@ test("all lists at once: each word once, counted in its own list, the end shows 
   assert.equal(t.starteVokabelRunde(andere, t.ALLE_LISTEN), null);
   assert.equal(t.pruefeVokabelKarte(andere, r.rundeId, 0, "0"), null);
 });
+
+test("schwer: every word is written, also a new one, German to English or the gap of its sentence", async () => {
+  const { sid, listeId } = await setup();
+  const t = await import("./vokabel-training");
+  const r = t.starteVokabelRunde(sid, listeId, {
+    heute: "2026-12-09",
+    rng,
+    alle: true,
+    schwer: true,
+  })!;
+  assert.equal(r.karten.length, 12);
+  assert.ok(
+    r.karten.every((k) => k.art === "schreiben" && !k.optionen),
+    "no multiple choice",
+  );
+  assert.ok(
+    r.karten.every((k) => k.sprache === "en"),
+    "the answer is the English word",
+  );
+  // a right written answer counts as always: box 1
+  const a = t.pruefeVokabelKarte(
+    sid,
+    r.rundeId,
+    0,
+    await richtigeAntwort(r.rundeId, 0),
+    { heute: "2026-12-09" },
+  )!;
+  assert.deepEqual([a.ergebnis, a.gezaehlt], ["richtig", true]);
+  // also a normal round of 10 can be „schwer“
+  const r2 = t.starteVokabelRunde(sid, listeId, {
+    heute: "2026-12-09",
+    rng,
+    schwer: true,
+  })!;
+  assert.equal(r2.karten.length, 10);
+  assert.ok(r2.karten.every((k) => k.art === "schreiben"));
+});

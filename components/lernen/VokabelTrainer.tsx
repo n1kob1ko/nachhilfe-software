@@ -30,8 +30,12 @@ import type {
  * steht gleich das richtige Wort da (mit Beispielsatz); ein falsches Wort kommt am Ende der Runde noch einmal.
  * Was die App nicht sicher weiß, entscheidet der Schüler selbst. Enter geht weiter, 1 bis 4 wählt eine Antwort.
  * „Alle auf einmal“ (niko, 9.12.2026, vor einem Test): eine Runde mit allen Wörtern der Liste; `stand.id` 0 sind alle
- * Listen zusammen, dort gibt es nur diese Runde.
+ * Listen zusammen, dort gibt es nur diese Runde. „Schwer“ (Schalter am Anfang, bleibt auf dem Gerät): jedes Wort selbst
+ * schreiben.
  */
+
+/** „Schwer“ bleibt auf diesem Gerät eingeschaltet. */
+const SCHWER_SPEICHER = "vt-schwer";
 
 type Eintrag = { karte: VokabelKarte; wiederholung: boolean };
 type Phase = "start" | "laden" | "karte" | "ende";
@@ -63,6 +67,23 @@ export function VokabelTrainer({
   const gesamt = stand.id === 0;
   /** die laufende oder letzte Runde hat alle Wörter („Noch einmal“ bleibt dabei) */
   const [alle, setAlle] = useState(gesamt);
+  /** Schwer: jedes Wort selbst schreiben, auch die neuen */
+  const [schwer, setSchwer] = useState(false);
+  useEffect(() => {
+    try {
+      setSchwer(window.localStorage.getItem(SCHWER_SPEICHER) === "1");
+    } catch {
+      // ohne Speicher (privater Modus) bleibt der Schalter aus
+    }
+  }, []);
+  const setzeSchwer = (an: boolean) => {
+    setSchwer(an);
+    try {
+      window.localStorage.setItem(SCHWER_SPEICHER, an ? "1" : "0");
+    } catch {
+      // gilt dann nur für diese Seite
+    }
+  };
   const feld = useRef<HTMLInputElement>(null);
   const weiterKnopf = useRef<HTMLButtonElement>(null);
 
@@ -74,7 +95,12 @@ export function VokabelTrainer({
       setFehler(null);
       setAlle(alleWoerter);
       setPhase("laden");
-      const r = await vokabelRundeStartenAction(token, stand.id, alleWoerter);
+      const r = await vokabelRundeStartenAction(
+        token,
+        stand.id,
+        alleWoerter,
+        schwer,
+      );
       if ("fehler" in r) {
         setFehler(r.fehler);
         setPhase("start");
@@ -91,7 +117,7 @@ export function VokabelTrainer({
       setEnde(null);
       setPhase("karte");
     },
-    [token, stand.id],
+    [token, stand.id, schwer],
   );
 
   async function pruefe(gegeben: string, selbst?: boolean) {
@@ -236,6 +262,33 @@ export function VokabelTrainer({
               </p>
             )}
             <div className="mx-auto grid w-full max-w-[320px] gap-3">
+              {/* Schwer: jedes Wort selbst schreiben (sonst kommen neue Wörter zuerst mit Auswahl) */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={schwer}
+                onClick={() => setzeSchwer(!schwer)}
+                disabled={phase === "laden"}
+                className="panel flex min-h-[56px] items-center justify-between gap-3 px-4 py-2.5 text-left"
+                data-testid="vt-schwer"
+              >
+                <span className="grid">
+                  <span className="text-[16px] font-semibold">Schwer</span>
+                  <span className="text-[13px] text-ink-2">
+                    {schwer
+                      ? "Du schreibst jedes Wort selbst."
+                      : "Alles selbst schreiben, ohne Auswahl."}
+                  </span>
+                </span>
+                <span
+                  aria-hidden
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${schwer ? "bg-accent" : "bg-[var(--bar-track)]"}`}
+                >
+                  <span
+                    className={`absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-transform ${schwer ? "translate-x-5" : ""}`}
+                  />
+                </span>
+              </button>
               {!gesamt && (
                 <button
                   type="button"
