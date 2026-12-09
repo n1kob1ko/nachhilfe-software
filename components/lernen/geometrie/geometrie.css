@@ -1,0 +1,636 @@
+/*
+ * „Geometrie verstehen“ (components/lernen/geometrie/Geometrie.tsx). Rahmen, Knöpfe, Kacheln und Hinweise kommen aus
+ * „Funktionen verstehen“ (../funktionen/funktionen.css, Klassen fv-…); hier steht nur, was die Geometrie dazu braucht:
+ * das Dreieck, die Flächen, das Heft und der Ziffernblock.
+ * Jede Größe hat überall dieselbe Farbe: a und p blau, b und q orange, h grün, c dunkel; der Griff ist violett.
+ * Das Wurzelzeichen und ≈ kommen aus STIX Two Math (OFL, public/spiele/geometrie/), passend zur Formelschrift.
+ */
+
+@font-face {
+  font-family: "FV Mathe";
+  src: url("/spiele/geometrie/stix-two-zeichen.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+221A, U+2248, U+2260;
+}
+@font-face {
+  font-family: "FV Mathe";
+  src: url("/spiele/geometrie/stix-two-zeichen.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+221A, U+2248, U+2260;
+}
+
+.gv {
+  --gv-a: var(--fv-linie);
+  --gv-a-text: #1a56b8;
+  --gv-a-wash: #dfeafc;
+  --gv-b: var(--fv-k);
+  --gv-b-text: var(--fv-k-text);
+  --gv-b-wash: var(--fv-k-wash);
+  --gv-h: var(--fv-d);
+  --gv-h-text: var(--fv-d-text);
+  --gv-h-wash: var(--fv-d-wash);
+  --gv-c: var(--fv-achse);
+  --gv-griff: var(--fv-x);
+  --gv-heft-linie: rgba(31, 100, 214, 0.13);
+}
+:root[data-theme="dark"] .gv {
+  --gv-a-text: #8ab8ff;
+  --gv-a-wash: #17294a;
+  --gv-heft-linie: rgba(106, 165, 255, 0.12);
+}
+
+/* ---------- Mathe im Text ---------- */
+
+.gv .fv-formel i[data-g="a"],
+.gv .fv-formel i[data-g="p"] {
+  color: var(--gv-a-text);
+}
+.gv .fv-formel i[data-g="b"],
+.gv .fv-formel i[data-g="q"] {
+  color: var(--gv-b-text);
+}
+.gv .fv-formel i[data-g="h"] {
+  color: var(--gv-h-text);
+}
+.gv .fv-formel i[data-g] {
+  font-weight: 600;
+}
+.gv-wurzel {
+  display: inline-flex;
+  align-items: flex-start;
+  white-space: nowrap;
+}
+.gv-wurzel-zeichen {
+  font-style: normal;
+  font-weight: 400;
+}
+.gv-wurzel-inhalt {
+  margin-left: -0.03em;
+  padding: 0 0.12em 0 0.08em;
+  border-top: 0.065em solid currentColor;
+  margin-top: 0.105em;
+}
+
+/* ---------- Themenseite ---------- */
+
+.gv-held-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+.gv-held-flaeche[data-t="h"] {
+  fill: var(--gv-h-wash);
+  stroke: var(--gv-h);
+  stroke-width: 1.5;
+}
+.gv-held-dreieck {
+  fill: color-mix(in srgb, var(--fv-papier) 70%, transparent);
+  stroke: none;
+}
+.gv-held-klappe {
+  fill: none;
+  stroke: var(--gv-a);
+  stroke-width: 1.4;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.gv-held-s {
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.gv-held-s[data-t="a"],
+.gv-held-s[data-t="p"] {
+  stroke: var(--gv-a);
+}
+.gv-held-s[data-t="b"],
+.gv-held-s[data-t="q"] {
+  stroke: var(--gv-b);
+}
+.gv-held-s[data-t="h"] {
+  stroke: var(--gv-h);
+  stroke-width: 2.6;
+  stroke-dasharray: 1 5.4;
+}
+.gv-held-text {
+  font-family: var(--fv-mathe);
+  font-style: italic;
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--gv-h-text);
+}
+.gv-punkte i {
+  width: 14px;
+}
+
+/* ---------- Die Zeile über der Figur ---------- */
+
+.gv-leiste {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  font-size: 19px;
+}
+.gv .gv-chip {
+  min-width: 1.5em;
+}
+.gv .gv-chip[data-g="a"],
+.gv .gv-chip[data-g="p"] {
+  background: var(--gv-a-wash);
+  color: var(--gv-a-text);
+}
+.gv .gv-chip[data-g="b"],
+.gv .gv-chip[data-g="q"] {
+  background: var(--gv-b-wash);
+  color: var(--gv-b-text);
+}
+.gv .gv-chip[data-g="h"] {
+  background: var(--gv-h-wash);
+  color: var(--gv-h-text);
+}
+.gv .gv-chip[data-g="c"] {
+  background: var(--panel);
+  color: var(--ink);
+}
+/* das Ergebnis ist eine Fläche: ein gefülltes Kästchen */
+.gv .gv-chip[data-voll][data-g="a"] {
+  background: var(--gv-a);
+  color: var(--fv-papier);
+}
+.gv .gv-chip[data-voll][data-g="b"] {
+  background: var(--gv-b);
+  color: var(--fv-papier);
+}
+.gv .gv-chip[data-voll][data-g="h"] {
+  background: var(--gv-h);
+  color: var(--fv-papier);
+}
+
+/* ---------- Die Figur ---------- */
+
+.gv-karte {
+  width: min(100%, calc(max(248px, 100dvh - 432px) * var(--gv-form, 1)));
+  transition: width 240ms var(--fv-ease-out);
+}
+.gv-figur {
+  touch-action: pan-y;
+}
+.gv-figur text {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gv-halbkreis {
+  fill: none;
+  stroke: var(--fv-gitter-stark);
+  stroke-width: 1.6;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.gv-dreieck {
+  fill: color-mix(in srgb, var(--fv-linie) 5%, transparent);
+  stroke: none;
+}
+.gv-s {
+  --farbe: var(--gv-c);
+  stroke: var(--farbe);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition:
+    opacity 240ms ease,
+    stroke-width 160ms ease;
+}
+.gv-s[data-t="a"],
+.gv-s[data-t="p"] {
+  --farbe: var(--gv-a);
+}
+.gv-s[data-t="b"],
+.gv-s[data-t="q"] {
+  --farbe: var(--gv-b);
+}
+.gv-s[data-t="h"] {
+  --farbe: var(--gv-h);
+  stroke-width: 3.2;
+  stroke-dasharray: 0.1 7.4;
+}
+.gv-s-unten {
+  stroke-width: 5;
+}
+.gv-figur[data-farblos] .gv-s {
+  --farbe: var(--gv-c);
+}
+.gv-figur[data-farblos] .gv-s[data-t="h"] {
+  --farbe: var(--fv-vorgabe);
+}
+.gv-s[data-leise],
+.gv-winkel[data-leise] {
+  opacity: 0.28;
+}
+.gv-s[data-tippbar] {
+  stroke-width: 5.5;
+}
+.gv-s[data-tippbar][data-t="h"] {
+  stroke-width: 4.2;
+}
+.gv-s[data-falsch],
+.gv-mass[data-falsch] path {
+  stroke: var(--red);
+  animation: fv-nein 300ms var(--fv-ease-out);
+}
+.gv-winkel {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.gv-winkel-punkt {
+  fill: var(--ink-3);
+}
+.gv-mass path {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.gv-mass[data-leise] {
+  opacity: 0.4;
+}
+.gv-ecken text {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 650;
+  fill: var(--ink-3);
+}
+
+/* Schilder an den Stücken: der Buchstabe schräg wie in der Formel, die Zahl gerade */
+.gv-schild text {
+  --farbe: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--farbe);
+  paint-order: stroke;
+  stroke: var(--fv-papier);
+  stroke-width: 4.5px;
+  stroke-linejoin: round;
+}
+.gv-schild-name {
+  font-family: var(--fv-mathe);
+  font-style: italic;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.gv-schild[data-t="a"] text,
+.gv-schild[data-t="p"] text {
+  --farbe: var(--gv-a-text);
+}
+.gv-schild[data-t="b"] text,
+.gv-schild[data-t="q"] text {
+  --farbe: var(--gv-b-text);
+}
+.gv-schild[data-t="h"] text {
+  --farbe: var(--gv-h-text);
+}
+.gv-figur[data-farblos] .gv-schild text {
+  --farbe: var(--ink);
+}
+.gv-schild[data-leise] {
+  opacity: 0.4;
+}
+.gv-schild {
+  transition: opacity 240ms ease;
+}
+/* gesucht: ein dunkles Schild mit Fragezeichen */
+.gv-schild[data-art="frage"] rect {
+  fill: var(--ink);
+}
+.gv-schild[data-art="frage"] text,
+.gv-figur[data-farblos] .gv-schild[data-art="frage"] text {
+  fill: var(--fv-papier);
+  stroke: none;
+}
+.gv-schild[data-art="wert"],
+.gv-schild[data-art="frage"] {
+  animation: fv-pop 240ms var(--fv-ease-out) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Quadrate und Rechtecke */
+.gv-flaeche {
+  --farbe: var(--gv-h);
+  --wash: var(--gv-h);
+  animation: fv-auf 320ms var(--fv-ease-out) both;
+}
+.gv-flaeche[data-t="a"] {
+  --farbe: var(--gv-a);
+}
+.gv-flaeche[data-t="b"] {
+  --farbe: var(--gv-b);
+}
+.gv-flaeche > path:first-child {
+  fill: color-mix(in srgb, var(--farbe) 15%, var(--fv-papier));
+  stroke: var(--farbe);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: fill 300ms ease;
+}
+.gv-flaeche[data-geist] > path:first-child {
+  fill: color-mix(in srgb, var(--farbe) 5%, var(--fv-papier));
+  stroke-dasharray: 4 5;
+}
+.gv-flaeche[data-voll] > path:first-child {
+  fill: color-mix(in srgb, var(--farbe) 34%, var(--fv-papier));
+}
+.gv-kaestchen {
+  fill: none;
+  stroke: color-mix(in srgb, var(--farbe) 42%, var(--fv-papier));
+  stroke-width: 1;
+}
+.gv-wandel {
+  fill: color-mix(in srgb, var(--gv-a) 38%, transparent);
+  stroke: var(--gv-a);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.gv-wandel[data-fertig] {
+  fill: none;
+  stroke: none;
+}
+.gv-flaeche-text {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--gv-h-text);
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--fv-papier) 80%, transparent);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.gv-flaeche-text[data-t="a"] {
+  fill: var(--gv-a-text);
+}
+.gv-flaeche-text[data-t="b"] {
+  fill: var(--gv-b-text);
+}
+.gv-flaeche-name {
+  font-family: var(--fv-mathe);
+  font-style: italic;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.gv-klappe path {
+  fill: none;
+  stroke: var(--gv-a);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.gv-klappe line {
+  stroke: var(--gv-a);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* Stücke zum Antippen */
+.gv-tipp {
+  stroke: transparent;
+  stroke-width: 34;
+  stroke-linecap: round;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .gv-tipp:hover {
+    stroke: color-mix(in srgb, var(--accent-bright) 16%, transparent);
+  }
+}
+.gv .gv-tipp:focus-visible {
+  outline: none;
+  stroke: color-mix(in srgb, var(--accent-bright) 30%, transparent);
+}
+.gv-tipp:active {
+  stroke: color-mix(in srgb, var(--accent-bright) 26%, transparent);
+}
+
+.gv-griff {
+  --c: var(--gv-griff);
+}
+.gv-griff-name {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  fill: var(--c);
+  pointer-events: none;
+}
+.gv-wandel-knopf {
+  width: auto;
+  align-self: center;
+  min-height: 46px;
+}
+
+/* ---------- Das Heft ---------- */
+
+.gv-heft {
+  position: relative;
+  overflow: hidden;
+  padding: 12px 16px 14px 28px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(var(--gv-heft-linie) 1px, transparent 1px) 0 6px / 18px 18px,
+    linear-gradient(90deg, var(--gv-heft-linie) 1px, transparent 1px) 10px 0 / 18px 18px,
+    var(--fv-papier);
+  box-shadow: var(--shadow-card);
+}
+/* der rote Rand wie im Schulheft */
+.gv-heft::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: color-mix(in srgb, var(--red) 38%, transparent);
+}
+.gv-heft h2 {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.gv-heft-kopf {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.gv-heft-kopf > span {
+  width: 62px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.gv-heft-kopf b {
+  font-weight: 600;
+}
+.gv-heft-zeilen {
+  display: grid;
+  gap: 3px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.gv-heft-zeilen p {
+  font-size: 17px;
+  line-height: 1.5;
+  animation: fv-rein 300ms var(--fv-ease-out) both;
+}
+.gv-heft-zeilen p[data-text] {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--green);
+}
+.gv-heft-zeilen p[data-fremd] {
+  color: var(--ink-2);
+  animation: none;
+}
+.gv-heft-zeilen p[data-fremd] .fv-formel i[data-g] {
+  color: inherit;
+}
+
+/* ---------- Ergebnis eintippen ---------- */
+
+.gv-eingabe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gv-eingabe-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  font-size: 21px;
+}
+.gv-eingabe-zeile .fv-formel {
+  font-size: 1.08em;
+}
+.gv-feld {
+  display: inline-flex;
+  min-width: 76px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--fv-papier);
+  border: 2px solid var(--accent-bright);
+  box-shadow: 0 0 0 4px var(--accent-wash);
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gv-feld i {
+  width: 2px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 2px;
+  background: var(--accent-bright);
+  animation: gv-blinkt 1.1s steps(1) infinite;
+}
+.gv-feld[data-wackelt] {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-wash);
+  animation: fv-nein 300ms var(--fv-ease-out);
+}
+@keyframes gv-blinkt {
+  50% {
+    opacity: 0;
+  }
+}
+.gv-einheit {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.gv-tasten {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.gv-taste {
+  display: grid;
+  height: 48px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--fv-papier);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms ease,
+    transform 120ms var(--fv-ease-out);
+}
+.gv-taste:active {
+  background: var(--accent-wash);
+  transform: scale(0.96);
+}
+@media (hover: hover) {
+  .gv-taste:hover {
+    border-color: var(--accent-bright);
+  }
+}
+
+/* ---------- Handy: in den Rechenkapiteln bleibt die Antwort unten stehen, Figur und Heft rollen darüber ---------- */
+
+@media (max-width: 899px) {
+  .gv-buehne[data-heft] .gv-karte {
+    width: min(100%, calc(max(150px, 100dvh - 640px) * var(--gv-form, 1)));
+  }
+  .gv-buehne[data-heft] {
+    padding-bottom: 0;
+  }
+  .gv-buehne[data-heft] .fv-antwort {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: auto -16px 0;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--fv-grund) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 520px) {
+  .gv-karte {
+    width: min(100%, calc(max(300px, 100dvh - 190px) * var(--gv-form, 1)));
+  }
+  .gv-leiste {
+    font-size: 23px;
+  }
+  .gv-eingabe-zeile {
+    font-size: 23px;
+  }
+}

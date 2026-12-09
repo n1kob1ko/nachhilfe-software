@@ -495,6 +495,50 @@
 :root[data-theme="dark"] .sp-fv-k {
   fill: #151d29;
 }
+/* Geometrie verstehen: das Dreieck mit dem Quadrat über der Höhe und dem Rechteck aus den Abschnitten */
+.sp-gv-quadrat {
+  fill: #dbf3e9;
+  stroke: #12a373;
+  stroke-width: 1;
+}
+.sp-gv-dreieck {
+  fill: rgba(255, 255, 255, 0.72);
+}
+.sp-gv-h,
+.sp-gv-a,
+.sp-gv-b {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sp-gv-h {
+  stroke: #12a373;
+  stroke-width: 2;
+  stroke-dasharray: 0.5 4;
+}
+.sp-gv-a {
+  stroke: #1f64d6;
+}
+.sp-gv-b {
+  stroke: #ee7a1e;
+}
+:root[data-theme="dark"] .sp-gv-quadrat {
+  fill: #10332a;
+  stroke: #4fd3a1;
+}
+:root[data-theme="dark"] .sp-gv-dreieck {
+  fill: rgba(21, 29, 41, 0.72);
+}
+:root[data-theme="dark"] .sp-gv-h {
+  stroke: #4fd3a1;
+}
+:root[data-theme="dark"] .sp-gv-a {
+  stroke: #6aa5ff;
+}
+:root[data-theme="dark"] .sp-gv-b {
+  stroke: #ff9a57;
+}
 .sp-biotest-bild {
   display: grid;
   place-items: center;

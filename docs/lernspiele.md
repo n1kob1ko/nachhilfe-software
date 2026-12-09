@@ -969,6 +969,39 @@ OFL).
   Kurvenformen kommen in `Ebene.tsx` dazu. `lib/funktionen.test.ts` prüft jedes Kapitel in 63 Zufallsfassungen:
   Antworten eindeutig, Ziel erreichbar und im Bild, jeder Schritt zu schaffen.
 
+## Geometrie verstehen: Höhensatz und Kathetensatz (Mathematik, 4. Klasse)
+
+niko 2026-12-09, mit dem Übungsblatt einer Schülerin (Höhensatz, Kathetensatz, 4. Klasse): Sie „versteht es ganz und
+gar nicht, mach es in ein Spiel und einfacher, damit sie es versteht“. Gebaut wie „Funktionen verstehen“: ohne Punkte,
+Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometrie` (`lib/geometrie.ts`,
+`components/lernen/geometrie/`, `geometrie.css`; die Hülle, Kacheln und Töne kommen aus `funktionen.css` und
+`klang`), ohne KI, alles gezeichnet (SVG). Zeichen √ ≈ ≠ aus STIX Two Math (`public/spiele/geometrie/`, OFL).
+
+- **Ein Thema, 9 Kapitel, alle offen**: 1 Das rechtwinklige Dreieck (Ecke C wandert auf dem Halbkreis, der Winkel
+  bleibt 90°; Katheten, Hypotenuse, Höhe, $p + q = c$), 2 Wer gehört zu wem? (Abschnitt = „Schatten“ der Kathete:
+  $a$ mit $p$, $b$ mit $q$, auch gespiegelt), 3 Der Höhensatz (Quadrat über $h$ und Rechteck aus $p$ und $q$ mit
+  Kästchen zum Zählen), 4 Der Kathetensatz (Quadrat über $a$ wird zum Rechteck $c · p$ geschert, am Ende
+  Pythagoras), 5 Welcher Satz passt?, 6 Rechnen in drei Schritten (Formel, einsetzen, Wurzel), 7 Den Abschnitt suchen
+  (umformen, $q = c − p$), 8 Alle Stücke berechnen (mit Fehlersuche), 9 Im Alltag (Zelt). Die Zahlen sind andere als
+  auf dem Übungsblatt: Das Blatt bleibt zum Rechnen im Heft.
+- **Schritte**: `tun` (am Griff C oder H ziehen, „Verwandeln“ ansehen; zählt nicht), dann „Verstanden?“: `wahl`,
+  `tippe` (auf eine Strecke der Figur tippen) und `eingabe` (Ergebnis mit dem eigenen Ziffernblock, Komma wie im
+  Heft; typische falsche Ergebnisse haben ihren eigenen Tipp: Wurzel vergessen, falscher Abschnitt, addiert statt
+  multipliziert; nach zwei Versuchen „Lösung zeigen“). Ab Kapitel 6 schreibt ein **Heft** mit (Gegeben, Gesucht, jede
+  Rechenzeile), am Handy rückt es nach und die Antwort liegt unten fest.
+- **Gestaltung**: $a$ und $p$ blau, $b$ und $q$ orange, $h$ grün, überall (Figur, Formel, Text, Heft). Die Figur
+  ist immer maßstäblich (Hypotenuse auf 10 Einheiten gerechnet, `masse`), `eng` schneidet sie in den Rechenkapiteln
+  knapp zu (`feldVon`).
+- **Gezählt**: neue Fähigkeit `mathe.pythagoras.hoehensatz` (Lehrplan 4. Klasse MS und AHS, beim Beweis des
+  pythagoräischen Lehrsatzes; mit Quiz-Bank für die anderen Spiele). Karten `gv:<thema>:<kapitel>:<schritt>`,
+  verstanden wie bei den Funktionen (`gvStand`).
+- **Wer es sieht** (`geometrieWahl`): steht die Fähigkeit im Stoff, ganz oben in Spiele mit dem Grund. In der
+  8. Schulstufe mit Mathematik auch ohne Eintrag („Stoff der 4. Klasse“), bis alle Kapitel verstanden sind; solange
+  auch als Karte auf dem Start (`GeometrieTeaser`). Danach und für die 9. und 10. Schulstufe unter „Weitere Spiele“.
+- **Ein weiteres Thema bauen** (Pythagoras, Ähnlichkeit, Strahlensatz): neues `Thema` in `THEMEN`; neue Figuren
+  brauchen eine eigene Zeichnung neben `Dreieck.tsx`. `lib/geometrie.test.ts` prüft jedes Kapitel in 63
+  Zufallsfassungen: Lösungen passen zur Figur, Ziele am Griff erreichbar, Figur im Bild, Namen der Fragen fest.
+
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 
 niko 2026-11-17: „spiele sind da was fehlt ist stoff“. Vorher hatten die meisten Themen des Lehrplans kein Spiel
