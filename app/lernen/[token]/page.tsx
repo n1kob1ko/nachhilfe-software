@@ -7,6 +7,7 @@ import { AppHinweis } from "@/components/AppHinweis";
 import { EigeneTestsTeaser } from "@/components/lernen/EigeneTestsTeaser";
 import { Hausuebungen } from "@/components/lernen/Hausuebungen";
 import { ArenaTeaser } from "@/components/lernen/ArenaTeaser";
+import { GeometrieTeaser } from "@/components/lernen/GeometrieTeaser";
 import { LernspielTeaser } from "@/components/lernen/LernspielTeaser";
 import { LiveDuellRuf } from "@/components/lernen/LiveDuellRuf";
 import { NaechsterTermin } from "@/components/lernen/NaechsterTermin";
@@ -111,6 +112,8 @@ export default async function LearnHome({ params }: { params: Promise<{ token: s
 
       {/* Lernspiel zum aktuellen Stoff (lib/lernspiele.ts): nach dem, was offen ist */}
       {/* alle Spiele und die Duelle stehen im Tab „Spiele“; hier nur das passende Spiel und ein Duell, das wartet */}
+      {/* „Höhensatz und Kathetensatz“ zum Verstehen, solange es zum Stoff passt (lib/geometrie.ts) */}
+      <GeometrieTeaser student={student} token={token} />
       <LernspielTeaser student={student} token={token} />
       <ArenaTeaser student={student} token={token} nurWennDran />
 

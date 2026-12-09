@@ -752,6 +752,11 @@
    "Umkehrung des pythagoräischen Lehrsatzes"
   ],
   [
+   "mathe.pythagoras.hoehensatz",
+   "MS-MAT-4-B3-K1",
+   "Nachvollziehen und Erläutern eines Beweises"
+  ],
+  [
    "mathe.aehnlichkeit.figuren",
    "MS-MAT-3-B3-K2",
    "zentrisches Vergrößern"
@@ -2751,6 +2756,11 @@
    "mathe.pythagoras.umkehrung",
    "AHS-MAT-4-B3-K1",
    "Umkehrung des pythagoräischen Lehrsatzes"
+  ],
+  [
+   "mathe.pythagoras.hoehensatz",
+   "AHS-MAT-4-B3-K1",
+   "Nachvollziehen und Erläutern eines Beweises"
   ],
   [
    "mathe.aehnlichkeit.figuren",

@@ -1164,6 +1164,18 @@ const BEREICHE: Bereich[] = [
           "Seiten nicht quadriert (5 + 12 ist nicht 13, also angeblich nicht rechtwinkelig)",
         ],
       },
+      {
+        id: "mathe.pythagoras.hoehensatz",
+        name: "Höhensatz und Kathetensatz",
+        suchwoerter: ["Höhensatz", "Kathetensatz", "Hypotenusenabschnitte", "Satzgruppe des Pythagoras", "Euklid"],
+        stufen: [8, 9],
+        erklaerung: "Im rechtwinkeligen Dreieck teilt die Höhe h die Hypotenuse c in die Abschnitte p (unter der Kathete a) und q (unter der Kathete b), p + q = c. Höhensatz: h² = p · q. Kathetensatz: a² = c · p und b² = c · q. Beispiel: p = 4 cm, q = 9 cm → h² = 36, h = 6 cm. Ist ein Abschnitt gesucht, wird dividiert: q = h² : p.",
+        fehler: [
+          "Den falschen Abschnitt genommen (a² = c · q statt a² = c · p)",
+          "Die Wurzel am Ende vergessen (h = 36 cm)",
+          "Die Abschnitte addiert statt multipliziert (h² = p + q)",
+        ],
+      },
     ],
   },
   {
@@ -1415,6 +1427,7 @@ const VORAUSSETZUNGEN: [string, string][] = [
   ["mathe.pythagoras.figuren", "mathe.pythagoras.seite"],
   ["mathe.pythagoras.koerper", "mathe.pythagoras.figuren"],
   ["mathe.pythagoras.umkehrung", "mathe.pythagoras.seite"],
+  ["mathe.pythagoras.hoehensatz", "mathe.pythagoras.seite"],
   ["mathe.statistik.haeufigkeiten", "mathe.brueche.dezimal"],
   ["mathe.wahrscheinlichkeit.laplace", "mathe.statistik.haeufigkeiten"],
   ["mathe.wahrscheinlichkeit.zweistufig", "mathe.wahrscheinlichkeit.laplace"],

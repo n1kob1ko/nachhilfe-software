@@ -197,6 +197,23 @@ const pythUmkehr = (rng: Rng) => {
   const cc = echt ? c : c + eins(rng, [1, -1, 2]);
   return wahl(`Ist ein Dreieck mit ${a} cm, ${b} cm und ${cc} cm rechtwinkelig?`, echt ? "ja" : "nein", [echt ? "nein" : "ja"], `${a}² + ${b}² = ${a * a + b * b}, ${cc}² = ${cc * cc}: ${echt ? "gleich, also rechtwinkelig" : "nicht gleich"}.`);
 };
+/** Höhensatz und Kathetensatz (wie in „Geometrie verstehen“, lib/geometrie.ts): h aus p und q, a aus c und p, q aus h und p. */
+const hoehenKatheten = (rng: Rng) => {
+  const art = ganz(rng, 0, 2);
+  if (art === 0) {
+    const [p, q] = eins(rng, [[4, 9], [2, 8], [3, 12], [4, 16], [9, 16], [2, 18], [1, 9]]);
+    const h = Math.sqrt(p * q);
+    return wahl(`Höhensatz: p = ${cm(p)}, q = ${cm(q)}. h = ___`, cm(h), [cm(p * q), cm(p + q), cm((p * q) / 2)], `h² = p · q = ${p * q}, also h = ${zahl(h)} cm (Wurzel ziehen).`);
+  }
+  if (art === 1) {
+    const [c, p] = eins(rng, [[25, 9], [25, 16], [16, 4], [9, 4], [18, 8], [12, 3], [20, 5]]);
+    const a = Math.sqrt(c * p);
+    return wahl(`Kathetensatz: c = ${cm(c)}, p = ${cm(p)} (unter a). a = ___`, cm(a), [cm(c * p), cm(Math.round(Math.sqrt(c * (c - p)) * 100) / 100), cm(c + p)], `a² = c · p = ${c * p}, also a = ${zahl(a)} cm.`);
+  }
+  const [h, p] = eins(rng, [[6, 4], [6, 3], [8, 4], [10, 5], [6, 2], [12, 8]]);
+  const q = (h * h) / p;
+  return wahl(`Höhe h = ${cm(h)}, Abschnitt p = ${cm(p)}. q = ___`, cm(q), [cm(h * p), cm(h * h), cm(h * h - p)], `h² = p · q, also q = h² : p = ${h * h} : ${p} = ${zahl(q)} cm.`);
+};
 const aehnlich = (rng: Rng) => {
   const k = eins(rng, [2, 3, 0.5, 1.5, 4]);
   const a = 2 * ganz(rng, 1, 8);
@@ -545,6 +562,13 @@ Mantellinie s eines Kegels mit r = 3 cm, h = 4 cm: s = ___ = 5 cm | 7 cm | 12 cm
 Gilt a² + b² > c² (c die längste Seite), dann ist das Dreieck ___ = spitzwinkelig | stumpfwinkelig | rechtwinkelig
 Gilt a² + b² < c² (c die längste Seite), dann ist das Dreieck ___ = stumpfwinkelig | spitzwinkelig | rechtwinkelig
 Mit einem Seil mit 12 gleichen Abständen (3, 4, 5) kann man ___ abstecken. = einen rechten Winkel | einen Kreis | eine Parallele`, erzeuge: pythUmkehr },
+  "mathe.pythagoras.hoehensatz": { text: `Höhensatz: ___ = h² ＝ p · q | h² ＝ p + q | h ＝ p · q
+Kathetensatz für die Kathete a: ___ = a² ＝ c · p | a² ＝ c · q | a² ＝ p · q
+Kathetensatz für die Kathete b: ___ = b² ＝ c · q | b² ＝ c · p | b² ＝ p · q
+Die Höhe teilt die Hypotenuse c in die Abschnitte p und q. Es gilt ___ = p + q ＝ c | p · q ＝ c | p − q ＝ c
+Der Abschnitt p liegt ___ = direkt unter der Kathete a | direkt unter der Kathete b | genau in der Mitte
+p = 4 cm, q = 9 cm. h = ___ = 6 cm | 36 cm | 13 cm
+Merke: Höhensatz h² = p · q, Kathetensatz a² = c · p und b² = c · q. Am Ende die Wurzel ziehen.`, erzeuge: hoehenKatheten },
   "mathe.aehnlichkeit.figuren": { text: `Ähnliche Figuren haben ___ = gleiche Winkel und Seiten im gleichen Verhältnis | gleiche Seiten | gleiche Fläche
 k > 1 bedeutet ___ = Vergrößerung | Verkleinerung | gleiche Größe
 0 < k < 1 bedeutet ___ = Verkleinerung | Vergrößerung | Spiegelung

@@ -10,8 +10,9 @@ import { BioTest } from "@/components/lernen/BioTest";
 import { OesterreichSpiel } from "@/components/lernen/OesterreichSpiel";
 import { PhysikLabor } from "@/components/lernen/physik/PhysikLabor";
 import { Funktionen } from "@/components/lernen/funktionen/Funktionen";
+import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
 import { Reported } from "@/components/lernen/reported/Reported";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, reportedStand, reportedWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -98,6 +99,12 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
     const wahl = funktionenWahl(student, heute);
     if (!wahl) redirect(`/lernen/${token}/spiele`);
     return <Funktionen token={token} stand={funktionenStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
+  }
+  // Geometrie verstehen (lib/geometrie.ts): Höhensatz und Kathetensatz zum Begreifen
+  if (modus === "geometrie" || gewuenscht === "geometrie") {
+    const wahl = geometrieWahl(student, heute);
+    if (!wahl) redirect(`/lernen/${token}/spiele`);
+    return <Geometrie token={token} stand={geometrieStand(student.id)} grund={wahl.grund} zurueck={von === "start" ? `/lernen/${token}` : undefined} />;
   }
   // Reported Speech (lib/reported.ts): Kapitel zum Begreifen und Üben
   if (modus === "reported" || gewuenscht === "reported") {

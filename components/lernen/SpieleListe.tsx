@@ -44,6 +44,7 @@ export function SpieleListe({
   oesterreich,
   physik,
   funktionen,
+  geometrie,
   reported,
   europa,
 }: {
@@ -82,6 +83,8 @@ export function SpieleListe({
   physik?: { href: string; grund?: string; stationen: number };
   /** Funktionen verstehen (lib/funktionen.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
   funktionen?: { href: string; grund?: string; verstanden: number; von: number };
+  /** Geometrie verstehen (lib/geometrie.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
+  geometrie?: { href: string; grund?: string; verstanden: number; von: number };
   /** Reported Speech (lib/reported.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
   reported?: { href: string; grund?: string; verstanden: number; von: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
@@ -180,7 +183,7 @@ export function SpieleListe({
   };
   // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass aufgeklappt
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
-  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
+  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
   return (
     <>
       {/* das Spiel, das gerade am besten passt */}
@@ -207,6 +210,7 @@ export function SpieleListe({
         <Kaertchen art={erstes.art} gross />
       </section>
 
+      {geometrie?.grund && <GeometrieKachel {...geometrie} className="mt-3" />}
       {reported?.grund && <ReportedKachel {...reported} className="mt-3" />}
       {funktionen?.grund && <FunktionenKachel {...funktionen} className="mt-3" />}
       {physik?.grund && <PhysikKachel {...physik} className="mt-3" />}
@@ -398,6 +402,7 @@ export function SpieleListe({
               {bio && !bio.grund && <BioKachel {...bio} />}
               {blatt && !blatt.grund && blattKachel}
               {oesterreich && !oesterreich.grund && <OesterreichKachel {...oesterreich} />}
+              {geometrie && !geometrie.grund && <GeometrieKachel {...geometrie} />}
               {funktionen && !funktionen.grund && <FunktionenKachel {...funktionen} />}
               {reported && !reported.grund && <ReportedKachel {...reported} />}
               {physik && !physik.grund && <PhysikKachel {...physik} />}
@@ -521,6 +526,33 @@ export function FunktionenKachel({ href, grund, verstanden, von, className = "" 
         <span className="sp-titel">Funktionen verstehen</span>
         <span className="sp-kurz">Lineare Funktion: an der Geraden ziehen und sehen, was k und d machen. Ohne Punkte, ohne Zeit.</span>
         <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-funktionen-stand">
+          {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
+          {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/** Die Kachel „Geometrie verstehen“ (lib/geometrie.ts): Höhensatz und Kathetensatz, Kapitel zum Begreifen. */
+export function GeometrieKachel({ href, grund, verstanden, von, className = "" }: { href: string; grund?: string; verstanden: number; von: number; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-geometrie">
+      <span className="sp-bio-bild sp-fv-bild sp-gv-bild" aria-hidden>
+        <svg viewBox="0 0 58 64">
+          <rect x="22" y="13.5" width="18" height="18" className="sp-gv-quadrat" />
+          <rect x="9" y="31.5" width="13" height="26" className="sp-gv-quadrat" />
+          <path d="M9 31.5L22 13.5L48 31.5Z" className="sp-gv-dreieck" />
+          <path d="M22 31.5V13.5" className="sp-gv-h" />
+          <path d="M9 31.5L22 13.5M9 31.5H22" className="sp-gv-b" />
+          <path d="M48 31.5L22 13.5M22 31.5H48" className="sp-gv-a" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="sp-titel">Höhensatz und Kathetensatz</span>
+        <span className="sp-kurz">Am Dreieck ziehen und sehen, wie aus einem Quadrat ein gleich großes Rechteck wird. Dann rechnen wie im Heft. Ohne Punkte, ohne Zeit.</span>
+        <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-geometrie-stand">
           {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
           {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
         </span>
