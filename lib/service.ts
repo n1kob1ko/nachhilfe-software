@@ -20,6 +20,7 @@ import { carelessCredit } from "./lehrplan";
 import { isMinitest } from "./quick-round";
 import { WEISS_NICHT, WEISS_NICHT_ANTWORT } from "./blatt";
 import { onAnswer } from "./ai/realtime";
+import { vorschlagNachAbgabe } from "./antwort-vorschlag";
 import { maxTeiluebungen, sorteOfSkill, teiluebungenFor } from "./schreibauftrag";
 import { quelleForStudent } from "./schreibauftrag-store";
 import { textNotenFuerLernstand } from "./text-note";
@@ -359,6 +360,10 @@ async function evaluate(input: SubmitInput, student: repo.Student, assignment: r
 
   const after = (attempt: { attempt_no: number; final: number; correct: number }, errorType: string | null, waitsForTeacher = false) => {
     documentAssignment(assignment.id);
+    // a free answer that waits for the teacher: the KI's suggestion is fetched in the background, so it is there when the teacher
+    // opens „Zu bewerten“ (lib/antwort-vorschlag.ts); it counts nowhere and the student never waits for it
+    const wartet = waitsForTeacher ? repo.pendingReviews({ assignmentId: assignment.id }).find((a) => a.task_id === task.id && a.final) : undefined;
+    if (wartet) vorschlagNachAbgabe(wartet.id, unit?.teacher_id ?? null);
     // the KI looks at it in the background (lib/ai/realtime.ts decides whether a request is worth it)
     // a free answer waiting for the teacher's grade is neither right nor wrong for the live analysis
     if (unit && !waitsForTeacher)

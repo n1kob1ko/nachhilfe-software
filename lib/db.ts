@@ -1666,6 +1666,18 @@ CREATE TABLE IF NOT EXISTS uebungshefte (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_uebungshefte_text ON uebungshefte(text_id);
+
+-- KI-Vorschlag für freie Antworten (lib/antwort-vorschlag.ts, niko 10.12.2026): was die KI zu einer Antwort vorschlägt, die auf die
+-- Lehrkraft wartet. Ein Aufruf je Antwort. status: fertig | fehler; bewertung: richtig | teilweise | falsch | unklar; grund: ein bis
+-- zwei Sätze für die Lehrkraft, bei fehler der kurze Grund. Zählt nirgends: es zählt nur attempts.review, das die Lehrkraft setzt.
+CREATE TABLE IF NOT EXISTS antwort_vorschlaege (
+  attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  bewertung TEXT,
+  grund TEXT NOT NULL DEFAULT '',
+  call_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 /** Columns added after the first release. Added in place so existing databases keep their data. */

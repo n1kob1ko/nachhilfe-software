@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ClipboardCheck, ShieldAlert } from "lucide-react";
+import { ClipboardCheck, ShieldAlert, Sparkles } from "lucide-react";
+import { VorschlagLader, VorschlagNochmal } from "@/components/KiVorschlag";
 import { MathText } from "@/components/MathText";
 import { ReviewButtons } from "@/components/ReviewButtons";
 import { Pill } from "@/components/ui";
@@ -8,17 +9,52 @@ import { GRUND_TEXT, QUELLE_TEXT, zuBewertenTitel, type OffeneAntwort, type Offe
 
 const mathe = (t: string) => /[\^/√]|sqrt/.test(t);
 const VORSCHLAG = { richtig: "richtig", teilweise: "teilweise", falsch: "falsch", leer: "leer" } as const;
+const KI_WORT = { richtig: "Richtig", teilweise: "Teilweise", falsch: "Falsch" } as const;
 
 /**
  * „Zu bewerten“ (lib/zu-bewerten.ts): die eine Liste offener Entscheidungen, im Unterricht, im Abschluss und im Profil gleich.
  * Je Zeile woher (Gerät, Papier, Probeschularbeit, Text), warum offen, die Aufgabe kurz, die Antwort, die Lösung für dich und
  * Richtig / Teilweise / Falsch (mit Punkten, wo die Aufgabe welche hat). Nur auf Lehrerseiten; `bewerten` false: nur lesen.
+ * Freie Antworten bekommen einen KI-Vorschlag (lib/antwort-vorschlag.ts): der vorgeschlagene Knopf ist markiert, ein Tipp bestätigt
+ * ihn, jeder andere Knopf geht wie immer. Fehlende Vorschläge holt die Liste selbst (`VorschlagLader`).
  */
 export function ZuBewertenListe({ zeilen, bewerten = true }: { zeilen: ZuBewerten[]; bewerten?: boolean }) {
+  const wartet = bewerten ? zeilen.flatMap((z) => (z.art === "antwort" && z.ki?.stand === "wartet" ? [z.attemptId] : [])) : [];
   return (
-    <ul className="grid gap-3" data-testid="zu-bewerten-liste">
-      {zeilen.map((z) => (z.art === "antwort" ? <AntwortZeile key={z.key} z={z} bewerten={bewerten} /> : <TextZeile key={z.key} z={z} bewerten={bewerten} />))}
-    </ul>
+    <>
+      {wartet.length > 0 && <VorschlagLader ids={wartet} />}
+      <ul className="grid gap-3" data-testid="zu-bewerten-liste">
+        {zeilen.map((z) => (z.art === "antwort" ? <AntwortZeile key={z.key} z={z} bewerten={bewerten} /> : <TextZeile key={z.key} z={z} bewerten={bewerten} />))}
+      </ul>
+    </>
+  );
+}
+
+/** Der Vorschlag der KI zu einer freien Antwort: was sie vorschlägt und warum, dass er noch kommt, oder warum es keinen gibt. */
+function KiZeile({ z, bewerten }: { z: OffeneAntwort; bewerten: boolean }) {
+  const ki = z.ki;
+  if (!ki) return null;
+  if (ki.stand === "wartet")
+    return bewerten ? (
+      <p className="flex items-center gap-1.5 text-[13.5px] text-ink-2" data-testid="ki-vorschlag" data-stand="wartet" role="status">
+        <Sparkles size={15} className="shrink-0 text-accent motion-safe:animate-pulse" aria-hidden />
+        KI sieht sich die Antwort an …
+      </p>
+    ) : null;
+  if (ki.stand === "fehler")
+    return bewerten ? (
+      <p className="flex flex-wrap items-center gap-x-2 text-[13.5px] text-ink-3" data-testid="ki-vorschlag" data-stand="fehler">
+        <span>Kein KI-Vorschlag: {ki.grund}</span>
+        <VorschlagNochmal attemptId={z.attemptId} />
+      </p>
+    ) : null;
+  return (
+    <p className="flex items-start gap-1.5 rounded-lg bg-accent-wash px-3 py-2 text-[14px] leading-snug" data-testid="ki-vorschlag" data-stand="fertig" data-bewertung={ki.bewertung}>
+      <Sparkles size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      <span className="min-w-0 break-words">
+        <span className="font-semibold">{ki.bewertung === "unklar" ? "KI ist unsicher." : `KI-Vorschlag: ${KI_WORT[ki.bewertung]}.`}</span> {ki.grund}
+      </span>
+    </p>
   );
 }
 
@@ -58,7 +94,8 @@ function AntwortZeile({ z, bewerten }: { z: OffeneAntwort; bewerten: boolean }) 
           </span>
         </p>
       )}
-      {bewerten && <ReviewButtons attemptId={z.attemptId} review={null} kurz max={z.max} />}
+      <KiZeile z={z} bewerten={bewerten} />
+      {bewerten && <ReviewButtons attemptId={z.attemptId} review={null} kurz max={z.max} vorschlag={z.ki?.stand === "fertig" && z.ki.bewertung !== "unklar" ? z.ki.bewertung : null} />}
     </li>
   );
 }

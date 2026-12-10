@@ -15,6 +15,7 @@
  * Nie die eines anderen Schülers; Musterlösungen stehen nur hier für die Lehrkraft, nie auf einer Schülerseite.
  */
 import { antwortAnzeige } from "./antwort-text";
+import { gespeicherteVorschlaege, vorschlaegeAn, vorschlagPasst, type KiVorschlag } from "./antwort-vorschlag";
 import { arbeitsauftraege } from "./bewertung-kriterien";
 import { PAPIER_ANTWORT } from "./blatt-einlesen";
 import type { Bewertung } from "./blatt-regeln";
@@ -40,7 +41,7 @@ type Basis = { key: string; quelle: Quelle; grund: Grund; /** der Grund in einem
  * Eine Antwort, die auf die Lehrkraft wartet. `aufgabe` und `antwort` kurz; `loesung`: Musterlösung oder erwartete Antwort, nur für
  * die Lehrkraft; `max`: die Punkte der Aufgabe, wenn sie welche hat (teilweise = die Hälfte); `vorschlag`: was die Lesung vorschlug.
  */
-export type OffeneAntwort = Basis & { art: "antwort"; attemptId: number; assignmentId: number; papier: boolean; nr: string; aufgabe: string; antwort: string; loesung: string; max: number | null; vorschlag: Bewertung | null; /** Papier: die Lesung fand an dieser Stelle nichts Lesbares */ nichtLesbar?: boolean };
+export type OffeneAntwort = Basis & { art: "antwort"; attemptId: number; assignmentId: number; papier: boolean; nr: string; aufgabe: string; antwort: string; loesung: string; max: number | null; vorschlag: Bewertung | null; /** Papier: die Lesung fand an dieser Stelle nichts Lesbares */ nichtLesbar?: boolean; /** freie Antwort: der Vorschlag der KI (lib/antwort-vorschlag.ts), oder dass er noch kommt; fehlt, wo es keinen gibt. Zählt nie, bis die Lehrkraft tippt. */ ki?: KiVorschlag };
 /** Eine Textarbeit mit „Bewertung offen“: bewertet wird in der Korrektur (`href`); `vorschlag`: ein Vorschlag liegt bereit. */
 export type OffenerText = Basis & { art: "text"; textId: number; woerter: number; vorschlag: boolean; linkText: string };
 export type ZuBewerten = OffeneAntwort | OffenerText;
@@ -111,6 +112,9 @@ function offeneAntworten(o: { unitId: number; studentId: number; hwAssignment: n
     }
     return b;
   };
+  // KI-Vorschlag (lib/antwort-vorschlag.ts): what is stored for these answers; where none is and the KI is on, one is to come
+  const vorschlaege = gespeicherteVorschlaege(rows.map((r) => r.id));
+  const kiAn = rows.length ? vorschlaegeAn(o.studentId) : false;
   return rows.flatMap((r): OffeneAntwort[] => {
     const b = blatt(r);
     const i = b.tasks.findIndex((t) => t.id === r.task_id);
@@ -119,6 +123,7 @@ function offeneAntworten(o: { unitId: number; studentId: number; hwAssignment: n
     const g = grundVon(r, t);
     // „Auf Papier gelöst“ is a placeholder: where a reading exists, the answer it read (or that nothing was legible)
     const gelesen = r.answer === PAPIER_ANTWORT ? gelesenZu(r.assignment_id, t.id) : null;
+    const ki = vorschlagPasst(t, r) ? (vorschlaege.get(r.id) ?? (kiAn ? ({ stand: "wartet" } as const) : null)) : null;
     return [
       {
         key: `a${r.id}`,
@@ -137,6 +142,7 @@ function offeneAntworten(o: { unitId: number; studentId: number; hwAssignment: n
         aufgabe: kurz(frageText(t), 240),
         antwort: kurz(gelesen?.antwort || antwortAnzeige(t, r.answer) || "–", 400),
         ...(gelesen && !gelesen.antwort && gelesen.nichtLesbar ? { nichtLesbar: true } : {}),
+        ...(ki ? { ki } : {}),
         loesung: loesungText(t),
         max: b.punkte.get(t.id) ?? null,
         href: `/schueler/${r.student_id}/ergebnis/${r.assignment_id}`,

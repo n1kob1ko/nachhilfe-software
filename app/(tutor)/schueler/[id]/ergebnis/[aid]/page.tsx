@@ -12,6 +12,7 @@ import { ErgebnisGesehen } from "@/components/ErgebnisGesehen";
 import { FixCompare } from "@/components/FixMarks";
 import { closestVersion } from "@/lib/fix-text";
 import { ReviewButtons } from "@/components/ReviewButtons";
+import { gespeicherteVorschlaege } from "@/lib/antwort-vorschlag";
 import { AufgabeBewertung } from "@/components/AufgabeBewertung";
 import { requireTeacher } from "@/lib/auth";
 import { bewertungenJeAufgabe } from "@/lib/bewertungen";
@@ -46,6 +47,8 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   // Aufgaben bewerten (lib/bewertungen.ts): die Aufgabe, nie die Antwort des Schülers
   const bewertungen = bewertungenJeAufgabe(tasks, (await requireTeacher()).id);
   const attempts = repo.listAttemptsForAssignment(assignment.id);
+  // KI-Vorschlag für freie Antworten (lib/antwort-vorschlag.ts): was „Zu bewerten“ dazu schon geholt hat, steht auch hier
+  const kiVorschlaege = gespeicherteVorschlaege(attempts.filter((a) => a.final && a.review === "offen").map((a) => a.id));
   const finals = attempts.filter((a) => a.final);
   const hintUses = repo.hintUsesForAssignment(assignment.id);
   const correct = finals.filter((a) => a.correct).length;
@@ -266,7 +269,18 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                 ) : null}
                 {fin && !fin.solution_viewed && (TEACHER_GRADED.has(t.type) || fin.review) && (
                   <div className="mt-3">
-                    <ReviewButtons attemptId={fin.id} review={fin.review ?? null} />
+                    {(() => {
+                      const ki = fin.review === "offen" ? kiVorschlaege.get(fin.id) : undefined;
+                      if (ki?.stand !== "fertig") return <ReviewButtons attemptId={fin.id} review={fin.review ?? null} />;
+                      return (
+                        <>
+                          <p className="no-print mb-2 max-w-[640px] rounded-lg bg-accent-wash px-3 py-2 text-[14px] leading-snug" data-testid="ki-vorschlag">
+                            <span className="font-semibold">{ki.bewertung === "unklar" ? "KI ist unsicher." : `KI-Vorschlag: ${REVIEWS[ki.bewertung]}.`}</span> {ki.grund}
+                          </p>
+                          <ReviewButtons attemptId={fin.id} review={fin.review ?? null} vorschlag={ki.bewertung === "unklar" ? null : ki.bewertung} />
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
                 <div className="no-print mt-2 flex flex-wrap items-center gap-1.5">
