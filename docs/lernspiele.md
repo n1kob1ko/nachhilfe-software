@@ -964,6 +964,7 @@ OFL).
   aktueller Stoff, letzte Einheit; Fähigkeiten `mathe.funktionen.linear…`, `darstellungen`, `graphen`, `wachstum`),
   steht die Kachel ganz oben in Spiele mit dem Grund. Sonst für alle mit Mathematik ab der 7. Schulstufe unter
   „Weitere Spiele“, und für den Test-Schüler. Nicht bei den Fach-Kacheln, kein Duell.
+- **Tablet**: Ansicht `funktionen` (siehe „Geometrie verstehen“).
 - **Ein weiteres Thema bauen** (quadratische Funktion, Potenz-, Exponential-, Winkelfunktionen): ein neues `Thema` in
   `THEMEN` mit eigenen Kapiteln; die Bausteine (`Ebene`, `TermLeiste`, `Tabelle`, `Regler`, `Wahl`) bleiben, neue
   Kurvenformen kommen in `Ebene.tsx` dazu. `lib/funktionen.test.ts` prüft jedes Kapitel in 63 Zufallsfassungen:
@@ -998,6 +999,12 @@ Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometr
 - **Wer es sieht** (`geometrieWahl`): steht die Fähigkeit im Stoff, ganz oben in Spiele mit dem Grund. In der
   8. Schulstufe mit Mathematik auch ohne Eintrag („Stoff der 4. Klasse“), bis alle Kapitel verstanden sind; solange
   auch als Karte auf dem Start (`GeometrieTeaser`). Danach und für die 9. und 10. Schulstufe unter „Weitere Spiele“.
+- **Tablet** (niko 2026-12-10, in der Stunde mit Victoria: „warum hat Victoria das Spiel mit Höhensatz nicht“): die
+  Liste am Schüler-Tablet (`/geraet`, Knopf „Spiele“) zeigt die drei Module zum Verstehen wie die Schüler-App, mit
+  derselben Regel, wer sie sieht. Ansicht `verstehen` mit `modul` (`geometrie`, `funktionen`, `reported`; in
+  `units.device_view` steht nur der Name, `VERSTEHEN_MODULE` in lib/live.ts). Die Module bekommen `amTablet`: Start
+  über `tablet…StartenAction`, gespeichert wird mit `tabletSpielBeendenAction` für den Schüler der Einheit.
+  Physik-Labor und Österreich erobern gibt es am Tablet weiterhin nicht.
 - **Ein weiteres Thema bauen** (Pythagoras, Ähnlichkeit, Strahlensatz): neues `Thema` in `THEMEN`; neue Figuren
   brauchen eine eigene Zeichnung neben `Dreieck.tsx`. `lib/geometrie.test.ts` prüft jedes Kapitel in 63
   Zufallsfassungen: Lösungen passen zur Figur, Ziele am Griff erreichbar, Figur im Bild, Namen der Fragen fest.
@@ -1038,7 +1045,7 @@ verstanden, wenn alle seine Fragen in einer Runde geschafft sind (`rsStand`). F�
 **Wer es sieht** (`reportedWahl`): Reported Speech im Stoff: oben mit Grund. Sonst ab der 8. Schulstufe mit
 Englisch (Fach, eigene Vokabelliste oder Englisch-Einheit in den letzten 60 Tagen): in der 8. Schulstufe oben
 („Stoff der 4. Klasse“), solange nicht alle Kapitel verstanden sind, danach und in höheren Klassen unter „Weitere
-Spiele“. Der Test-Schüler sieht es immer.
+Spiele“. Der Test-Schüler sieht es immer. **Tablet**: Ansicht `reported` (siehe „Geometrie verstehen“).
 
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 

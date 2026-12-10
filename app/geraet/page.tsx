@@ -11,6 +11,9 @@ import { PhantomSpiel } from "@/components/lernen/PhantomSpiel";
 import { BlattSpiel } from "@/components/lernen/BlattSpiel";
 import { BioLabor } from "@/components/lernen/BioLabor";
 import { BioTest } from "@/components/lernen/BioTest";
+import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
+import { Funktionen } from "@/components/lernen/funktionen/Funktionen";
+import { Reported } from "@/components/lernen/reported/Reported";
 import { EuropaSpiel } from "@/components/lernen/EuropaSpiel";
 import { SpieleListe } from "@/components/lernen/SpieleListe";
 import { Duell } from "@/components/lernen/Duell";
@@ -45,7 +48,7 @@ import { nochAufPapier, textDoc, textsForUnit, wordsLabel } from "@/lib/texts";
 import { runningUnits } from "@/lib/units";
 import { shortNames } from "@/lib/vornamen";
 import { ensureBoardForUnit } from "@/lib/whiteboard";
-import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
+import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, geometrieStand, geometrieWahl, GV_KAPITEL, funktionenStand, funktionenWahl, FV_KAPITEL, reportedStand, reportedWahl, RS_KAPITEL, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { wienerDatum } from "@/lib/planung/zeit";
 import { analyzeStudent } from "@/lib/service";
 
@@ -127,7 +130,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
   // a Textarbeit of this student: written here, saved continuously
   const text = view.kind === "text" && !onLaptop ? unitText(unit, view.textId) : null;
 
-  const aufAufgaben = view.kind !== "tafel" && view.kind !== "praesentation" && view.kind !== "spiele" && view.kind !== "spiel" && view.kind !== "glas" && view.kind !== "wort" && view.kind !== "phantom" && view.kind !== "blatt" && view.kind !== "europa" && view.kind !== "bio" && view.kind !== "biotest" && view.kind !== "duell";
+  const aufAufgaben = view.kind !== "tafel" && view.kind !== "praesentation" && view.kind !== "spiele" && view.kind !== "spiel" && view.kind !== "glas" && view.kind !== "wort" && view.kind !== "phantom" && view.kind !== "blatt" && view.kind !== "europa" && view.kind !== "bio" && view.kind !== "biotest" && view.kind !== "verstehen" && view.kind !== "duell";
   let content: React.ReactNode;
   if (onLaptop) {
     content = (
@@ -255,6 +258,23 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
     ) : (
       <p className="panel px-5 py-5 text-[16px] text-ink-2">Dieses Bio-Spiel gibt es für diesen Schüler gerade nicht.</p>
     );
+  } else if (view.kind === "verstehen") {
+    // Kapitel zum Verstehen am Tablet (niko 2026-12-10: in der Stunde fehlte „Höhensatz und Kathetensatz“): dieselben
+    // Module wie in der Schüler-App, gezählt für den Schüler der Einheit
+    const heute = wienerDatum();
+    const zurueck = "/geraet/ansicht?zu=spiele";
+    const gv = view.modul === "geometrie" ? geometrieWahl(student, heute) : null;
+    const fv = view.modul === "funktionen" ? funktionenWahl(student, heute) : null;
+    const rs = view.modul === "reported" ? reportedWahl(student, heute) : null;
+    content = gv ? (
+      <Geometrie token="" amTablet stand={geometrieStand(student.id)} grund={gv.grund} zurueck={zurueck} />
+    ) : fv ? (
+      <Funktionen token="" amTablet stand={funktionenStand(student.id)} grund={fv.grund} zurueck={zurueck} />
+    ) : rs ? (
+      <Reported token="" amTablet stand={reportedStand(student.id)} grund={rs.grund} zurueck={zurueck} />
+    ) : (
+      <p className="panel px-5 py-5 text-[16px] text-ink-2">Das gibt es für diesen Schüler gerade nicht.</p>
+    );
   } else if (view.kind === "europa") {
     // Europa am Tablet: gezählt für den Schüler der Einheit
     const heute = wienerDatum();
@@ -340,6 +360,15 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
             })()} bio={(() => {
               const w = bioWahl(student, heute);
               return w ? { href: "/geraet/ansicht?zu=bio", grund: w.grund, sicher: bioSicher(student.id).length } : undefined;
+            })()} geometrie={(() => {
+              const w = geometrieWahl(student, heute);
+              return w ? { href: "/geraet/ansicht?zu=geometrie", grund: w.grund, verstanden: geometrieStand(student.id).verstanden.length, von: GV_KAPITEL } : undefined;
+            })()} funktionen={(() => {
+              const w = funktionenWahl(student, heute);
+              return w ? { href: "/geraet/ansicht?zu=funktionen", grund: w.grund, verstanden: funktionenStand(student.id).verstanden.length, von: FV_KAPITEL } : undefined;
+            })()} reported={(() => {
+              const w = reportedWahl(student, heute);
+              return w ? { href: "/geraet/ansicht?zu=reported", grund: w.grund, verstanden: reportedStand(student.id).verstanden.length, von: RS_KAPITEL } : undefined;
             })()} biotest={(() => {
               const w = biotestWahl(student, heute);
               return w ? { href: "/geraet/ansicht?zu=biotest", grund: w.grund, sicher: biotestStand(student.id).sicher.length } : undefined;
@@ -470,8 +499,8 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
             {!onLaptop && (
               <a
                 href="/geraet/ansicht?zu=spiele"
-                aria-current={view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" ? "page" : undefined}
-                className={`flex min-h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" ? "bg-surface shadow-[var(--shadow-card)]" : "text-ink-2"}`}
+                aria-current={view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "verstehen" ? "page" : undefined}
+                className={`flex min-h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "verstehen" ? "bg-surface shadow-[var(--shadow-card)]" : "text-ink-2"}`}
                 data-testid="geraet-spiele"
               >
                 <Gamepad2 size={18} aria-hidden /> Spiele

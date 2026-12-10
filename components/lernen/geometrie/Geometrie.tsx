@@ -5,7 +5,7 @@ import "./geometrie.css";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Hand, Pointer, Shuffle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { geometrieStartenAction, spielBeendenAction } from "@/app/lernspiel-actions";
+import { geometrieStartenAction, spielBeendenAction, tabletGeometrieStartenAction, tabletSpielBeendenAction } from "@/app/lernspiel-actions";
 import { baueKapitel, bildVon, feldVon, gvKey, GLEICH, masse, SPAETER, THEMEN, zaehlt, zahl, type Aufgabe, type GvStand, type Kapitel, type Schritt, type Stand, type Teil } from "@/lib/geometrie";
 import { aufTon, klang, setzeTon, tonAn } from "../klang";
 import { vibriere } from "../SpielTeile";
@@ -24,8 +24,10 @@ type Phase = "thema" | "laden" | "kapitel" | "ende" | "zettel";
 
 const wenigerBewegung = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; stand: GvStand; grund?: string; zurueck?: string }) {
+export function Geometrie({ token, amTablet, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; /** am Schüler-Tablet in der Einheit: gespielt wird für den Schüler der Einheit, ohne Link */ amTablet?: boolean; stand: GvStand; grund?: string; zurueck?: string }) {
   const zurueck = zurueckZiel ?? `/lernen/${token}/spiele`;
+  // am Tablet schaltet der Weg zurück die Ansicht um (app/geraet/ansicht): ein echter Seitenwechsel, kein Link von Next
+  const ZuLink = amTablet ? "a" : Link;
   const thema = THEMEN[0];
   const [phase, setPhase] = useState<Phase>("thema");
   const [fehler, setFehler] = useState<string | null>(null);
@@ -129,7 +131,7 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
     if (startet) return;
     setStartet(k.id);
     setFehler(null);
-    const r = await geometrieStartenAction(token, thema.id, k.id).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
+    const r = await (amTablet ? tabletGeometrieStartenAction(thema.id, k.id) : geometrieStartenAction(token, thema.id, k.id)).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
     setStartet(null);
     if ("fehler" in r) {
       setFehler(r.fehler);
@@ -152,11 +154,8 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
   const speichern = async (e: Map<string, string>) => {
     if (rundeId === null || !e.size) return true;
     try {
-      const r = await spielBeendenAction(
-        token,
-        rundeId,
-        [...e.entries()].map(([key, wahl]) => ({ key, wahl })),
-      );
+      const antworten = [...e.entries()].map(([key, wahl]) => ({ key, wahl }));
+      const r = await (amTablet ? tabletSpielBeendenAction(rundeId, antworten) : spielBeendenAction(token, rundeId, antworten));
       if (!("fehler" in r) && r.geometrie) setFortschritt(r.geometrie);
       return true;
     } catch {
@@ -272,9 +271,9 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
     return (
       <div className="fv gv" role="dialog" aria-modal="true" aria-label={thema.titel}>
         <header className="fv-kopf">
-          <Link href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="gv-schliessen">
+          <ZuLink href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="gv-schliessen">
             <X size={22} aria-hidden />
-          </Link>
+          </ZuLink>
           <span className="fv-kopf-titel">Geometrie verstehen</span>
           {tonKnopf}
         </header>
