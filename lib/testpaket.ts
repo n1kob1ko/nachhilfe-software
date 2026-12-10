@@ -10,12 +10,18 @@
  *
  * Die **Ampel** zeigt je Thema, wie der Schüler steht. Sie rechnet nur aus dem, was er an den Aufgaben dieses Pakets wirklich
  * getan hat (attempts), nichts wird geschätzt:
- * - je Aufgabe zählt die letzte Antwort (eine Aufgabe, die zweimal gesendet wurde, zählt einmal, mit dem neueren Stand);
+ * - je Aufgabe zählt der **erste Versuch** des neuesten Durchgangs: wer beim Üben erst beim zweiten Versuch richtig liegt, kann
+ *   die Aufgabe noch nicht. Eine Aufgabe, die später noch einmal gesendet wurde, zählt einmal, mit dem neueren Durchgang;
  * - je Thema zählen die letzten 6 bearbeiteten Aufgaben, damit ein schlechter Kurzcheck nach gutem Üben nicht ewig nachhängt;
  * - richtig ist eine Antwort nur ohne angesehene Lösung;
- * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 80 % richtig (von 6 also 5,
+ * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 4 Aufgaben und mindestens 80 % richtig (von 6 also 5,
  *   ein einzelner Flüchtigkeitsfehler macht ein Thema nicht wieder gelb) · **wackelt**: mindestens
- *   die Hälfte richtig (oder erst eine einzige Aufgabe, und die richtig) · **fehlt**: weniger als die Hälfte.
+ *   die Hälfte richtig (oder noch zu wenige Aufgaben, auch wenn alle richtig sind) · **fehlt**: weniger als die Hälfte.
+ * - Der Probetest steht je Thema eigens da (`probetest`), auch wenn späteres Üben ihn aus den letzten 6 schiebt.
+ *
+ * Strenger seit dem 10.12.2026 (niko, Einheit mit Coco): zwei richtige Fragen im Kurzcheck machten jedes Thema „sicher“, der
+ * Probetest kam sofort und wurde eine 3; danach schoben fünf Übungen, zum Teil erst im zweiten Versuch richtig, seine Fehler
+ * aus den letzten 6, und überall stand wieder „sicher“.
  * - „Weiß ich nicht“ im Kurzcheck ist eine Antwort wie jede falsche, steht aber eigens da: dort fehlt Wissen, kein Flüchtigkeitsfehler.
  * - Gezählt werden alle Blätter des Pakets: Kurzcheck, die Übungen je Thema, neue Aufgaben, die später dazukamen, der Probetest
  *   und die Übungsblätter für zu Hause (am Gerät gelöst oder vom Foto eingelesen, lib/papier-einheit.ts).
@@ -34,6 +40,8 @@ export const FARBE_WORT: Record<Farbe, string> = { offen: "noch offen", fehlt: "
 /** So viele zuletzt bearbeitete Aufgaben zählen je Thema. */
 export const FENSTER = 6;
 export const SICHER_AB = 0.8;
+/** So viele gezählte Aufgaben braucht „sicher“ mindestens: die zwei Fragen des Kurzchecks allein reichen nicht. */
+export const MIN_SICHER = 4;
 export const WACKELT_AB = 0.5;
 
 export type ThemaStand = {
@@ -58,6 +66,8 @@ export type ThemaStand = {
   muendlich: boolean;
   /** was die Antworten allein sagen würden */
   ausAntworten: Farbe;
+  /** die Aufgaben des Probetests zu diesem Thema, sobald welche beantwortet sind: so viele, und so viele davon richtig */
+  probetest: { bearbeitet: number; richtig: number } | null;
 };
 
 export type BlattStand = { aufgaben: number; bearbeitet: number; richtig: number };
@@ -74,11 +84,18 @@ export type Ampel = {
 export function farbeAus(gezaehlt: number, richtig: number): Farbe {
   if (gezaehlt <= 0) return "offen";
   const quote = richtig / gezaehlt;
-  if (gezaehlt >= 2 && quote >= SICHER_AB) return "sicher";
+  if (gezaehlt >= MIN_SICHER && quote >= SICHER_AB) return "sicher";
   return quote >= WACKELT_AB ? "wackelt" : "fehlt";
 }
 
-type Antwort = { task_id: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number; error_label: string | null };
+/** Alles richtig, aber noch zu wenige Aufgaben für „sicher“ (nach dem Kurzcheck): das steht dazu, sonst wirkt „wackelt“ falsch. */
+export const zuWenige = (t: Pick<ThemaStand, "farbe" | "gezaehlt" | "richtig" | "muendlich">) => !t.muendlich && t.farbe === "wackelt" && t.gezaehlt < MIN_SICHER && t.richtig / Math.max(1, t.gezaehlt) >= SICHER_AB;
+
+/** Der Stand eines Themas in Worten: „wackelt, 2 von 2 richtig, noch zu wenige Aufgaben für sicher“. */
+export const standWort = (t: ThemaStand) =>
+  t.farbe === "offen" ? "noch keine Antwort" : t.muendlich ? `${FARBE_WORT[t.farbe]}, mündlich eingeschätzt` : `${FARBE_WORT[t.farbe]}, ${t.richtig} von ${t.gezaehlt} richtig${zuWenige(t) ? ", noch zu wenige Aufgaben für sicher" : ""}`;
+
+type Antwort = { task_id: number; assignment_id: number; attempt_no: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number; error_label: string | null };
 
 /** Ein gespeicherter Zeitpunkt in ms: SQLite „JJJJ-MM-TT HH:MM:SS“ ist UTC ohne Zone, sonst ISO. */
 export const zeit = (s: string) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? Date.parse(`${s.replace(" ", "T")}Z`) : Date.parse(s));
@@ -135,14 +152,27 @@ export function ampelVon(p: PaketKern): Ampel {
   const ids = aufgaben.map((a) => a.id);
   const antworten = ids.length
     ? (db()
-        .prepare(`SELECT id, task_id, correct, solution_viewed, time_ms, hints_used, created_at, error_label FROM attempts WHERE student_id = ? AND task_id IN (${ids.map(() => "?").join(",")}) AND ${repo.COUNTED} ORDER BY created_at, id`)
+        .prepare(`SELECT id, task_id, assignment_id, attempt_no, correct, solution_viewed, time_ms, hints_used, created_at, error_label FROM attempts WHERE student_id = ? AND task_id IN (${ids.map(() => "?").join(",")}) AND ${repo.COUNTED} ORDER BY created_at, id`)
         .all(p.student_id, ...ids) as Antwort[])
     : [];
-  // je Aufgabe: die letzte Antwort entscheidet, Zeit und Hilfen zählen von allen
-  const je = new Map<number, { letzte: Antwort; ms: number; hilfen: number }>();
+  // je Aufgabe: der neueste Durchgang (die Zuweisung mit der jüngsten Antwort) entscheidet, und darin der erste Versuch.
+  // Zeit und Hilfen zählen von allen Antworten.
+  const durchgaenge = new Map<number, Map<number, { erste: Antwort; juengste: Antwort }>>();
+  const summe = new Map<number, { ms: number; hilfen: number }>();
   for (const a of antworten) {
-    const x = je.get(a.task_id);
-    je.set(a.task_id, { letzte: a, ms: (x?.ms ?? 0) + (a.time_ms || 0), hilfen: Math.max(x?.hilfen ?? 0, a.hints_used || 0) });
+    const d = durchgaenge.get(a.task_id) ?? new Map<number, { erste: Antwort; juengste: Antwort }>();
+    const x = d.get(a.assignment_id);
+    const vor = (p: Antwort, q: Antwort) => p.attempt_no < q.attempt_no || (p.attempt_no === q.attempt_no && p.id < q.id);
+    d.set(a.assignment_id, { erste: x && vor(x.erste, a) ? x.erste : a, juengste: a });
+    durchgaenge.set(a.task_id, d);
+    const z = summe.get(a.task_id);
+    summe.set(a.task_id, { ms: (z?.ms ?? 0) + (a.time_ms || 0), hilfen: Math.max(z?.hilfen ?? 0, a.hints_used || 0) });
+  }
+  // `antworten` ist nach Zeit geordnet: der Durchgang, dessen jüngste Antwort am weitesten hinten steht, ist der neueste
+  const je = new Map<number, { zaehlt: Antwort; ms: number; hilfen: number }>();
+  for (const [taskId, d] of durchgaenge) {
+    const neuester = [...d.values()].reduce((p, q) => (antworten.indexOf(q.juengste) > antworten.indexOf(p.juengste) ? q : p));
+    je.set(taskId, { zaehlt: neuester.erste, ...summe.get(taskId)! });
   }
   const istRichtig = (a: Antwort) => a.correct === 1 && !a.solution_viewed;
   const muendlich = einschaetzungenVon(p.id);
@@ -150,13 +180,14 @@ export function ampelVon(p: PaketKern): Ampel {
   const themen: ThemaStand[] = themenVon(p).map((thema) => {
     const seine = aufgaben.filter((a) => a.thema === thema);
     const getan = seine.map((a) => je.get(a.id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
-    const letzte = [...getan].sort((a, b) => (a.letzte.created_at < b.letzte.created_at ? 1 : a.letzte.created_at > b.letzte.created_at ? -1 : b.letzte.id - a.letzte.id)).slice(0, FENSTER);
-    const richtig = letzte.filter((x) => istRichtig(x.letzte)).length;
-    const zuletzt = letzte[0]?.letzte.created_at ?? null;
+    const letzte = [...getan].sort((a, b) => (a.zaehlt.created_at < b.zaehlt.created_at ? 1 : a.zaehlt.created_at > b.zaehlt.created_at ? -1 : b.zaehlt.id - a.zaehlt.id)).slice(0, FENSTER);
+    const richtig = letzte.filter((x) => istRichtig(x.zaehlt)).length;
+    const zuletzt = letzte[0]?.zaehlt.created_at ?? null;
     const ausAntworten = farbeAus(letzte.length, richtig);
     // die Einschätzung der Lehrkraft gilt, solange sie neuer ist als die letzte Antwort zu diesem Thema
     const e = muendlich.get(thema);
     const gilt = Boolean(e && (!zuletzt || zeit(e.created_at) > zeit(zuletzt)));
+    const probe = seine.filter((a) => a.blatt === "test").map((a) => je.get(a.id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
     return {
       thema,
       farbe: gilt ? e!.farbe : ausAntworten,
@@ -166,16 +197,17 @@ export function ampelVon(p: PaketKern): Ampel {
       richtig,
       ms: getan.reduce((s, x) => s + x.ms, 0),
       hilfen: getan.reduce((s, x) => s + x.hilfen, 0),
-      weissNicht: getan.filter((x) => x.letzte.error_label === WEISS_NICHT).length,
+      weissNicht: getan.filter((x) => x.zaehlt.error_label === WEISS_NICHT).length,
       zuletzt,
       muendlich: gilt,
       ausAntworten,
+      probetest: probe.length ? { bearbeitet: probe.length, richtig: probe.filter((x) => istRichtig(x.zaehlt)).length } : null,
     };
   });
   const blatt = (b: BlattRolle): BlattStand => {
     const seine = aufgaben.filter((a) => a.blatt === b);
     const getan = seine.map((a) => je.get(a.id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
-    return { aufgaben: seine.length, bearbeitet: getan.length, richtig: getan.filter((x) => istRichtig(x.letzte)).length };
+    return { aufgaben: seine.length, bearbeitet: getan.length, richtig: getan.filter((x) => istRichtig(x.zaehlt)).length };
   };
   return { themen, aufgaben: aufgaben.length, bearbeitet: je.size, blaetter: { vorbereitung: blatt("vorbereitung"), uebung: blatt("uebung"), test: blatt("test"), tag: blatt("tag") } };
 }
@@ -196,8 +228,7 @@ export function naechsterSchritt(a: Ampel): string {
   if (!dran.length) return a.blaetter.test.aufgaben && !a.blaetter.test.bearbeitet ? "Alle Themen sind sicher. Jetzt der Probetest." : "Alle Themen sind sicher.";
   const t = dran[0];
   if (t.farbe === "offen") return `Als Nächstes: „${t.thema}“, dazu gibt es noch keine Antwort.`;
-  if (t.muendlich) return `Als Nächstes: „${t.thema}“ (${FARBE_WORT[t.farbe]}, mündlich eingeschätzt).`;
-  return `Als Nächstes: „${t.thema}“ (${FARBE_WORT[t.farbe]}, ${t.richtig} von ${t.gezaehlt} richtig).`;
+  return `Als Nächstes: „${t.thema}“ (${standWort(t)}).`;
 }
 
 /**

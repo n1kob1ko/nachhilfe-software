@@ -48,12 +48,23 @@ Schritt 2 des Plans „Test-Fahrplan“: der Knopf, das Test-Paket und die Ampel
 
 Gerechnet nur aus den Antworten des Schülers auf die Aufgaben dieses Pakets (`attempts`), nichts geschätzt:
 
-- je Aufgabe zählt die **letzte** Antwort; eine Aufgabe zählt einmal, auch wenn sie zweimal gesendet wurde;
+- je Aufgabe zählt der **erste Versuch** des neuesten Durchgangs: wer beim Üben erst im zweiten Versuch richtig liegt, kann
+  die Aufgabe noch nicht. Eine Aufgabe zählt einmal, auch wenn sie später noch einmal gesendet wurde (dann der neuere Durchgang);
 - je Thema zählen die **letzten 6** bearbeiteten Aufgaben;
 - richtig ist eine Antwort nur, wenn die Lösung nicht angesehen wurde; Antworten, die auf die Bewertung der
   Lehrkraft warten, zählen noch nicht;
-- **noch offen**: nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 80 % richtig (5 von 6) ·
-  **wackelt**: mindestens die Hälfte richtig · **fehlt**: weniger.
+- **noch offen**: nichts bearbeitet · **sicher**: mindestens 4 Aufgaben (`MIN_SICHER`) und mindestens 80 % richtig
+  (5 von 6) · **wackelt**: mindestens die Hälfte richtig, oder alles richtig, aber noch zu wenige Aufgaben (das steht
+  dann dabei: „noch zu wenige Aufgaben für sicher“) · **fehlt**: weniger.
+- Der **Probetest** steht je Thema eigens da („im Probetest 0 von 2 richtig“), auch wenn späteres Üben ihn aus den letzten 6
+  schiebt, und der nächste Schritt nennt sein Ergebnis („der Probetest ist gemacht (4 von 7 richtig)“).
+
+Strenger seit dem 10.12.2026 (niko, nach einer Einheit): Im Kurzcheck waren alle 8 Fragen richtig, das sind 2 je Thema, und
+2 von 2 galt als „sicher“. Also schlug die App sofort den Probetest vor, der eine 3 wurde. Danach wurden zwei Themen geübt,
+4 der 10 Aufgaben erst im zweiten Versuch richtig; die 5 Übungen je Thema schoben die Fehler des Probetests aus den letzten 6,
+und überall stand wieder „sicher“. Jetzt reicht der Kurzcheck allein nie für „sicher“: zu jedem Thema wird geübt (oder die
+Lehrkraft schätzt es mündlich ein), bevor der Probetest kommt. In der letzten Einheit vor dem Test wartet der Probetest wie
+bisher nur, bis nichts mehr fehlt.
 
 Dazu je Thema die Zeit, die Hilfen und wie viele Aufgaben noch offen sind, und ein Satz „Als Nächstes“: zuerst
 der Kurzcheck, dann das schwächste Thema, am Ende der Probetest. Die Farbe steht immer mit Wort und Zeichen da.
