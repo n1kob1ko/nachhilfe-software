@@ -249,6 +249,25 @@ export async function tabletBiotestStartenAction(uebungId: string, nur?: string[
   return biotestStarten(student, uebungId, nur);
 }
 
+/** Die Kapitel zum Verstehen am Schüler-Tablet: gezählt für den Schüler der Einheit. */
+export async function tabletGeometrieStartenAction(thema: string, kapitel: string): Promise<SpielStart> {
+  const student = await tabletSchueler();
+  if (!student) return { fehler: "Die Einheit läuft nicht mehr." };
+  return geometrieStarten(student, String(thema ?? ""), String(kapitel ?? ""));
+}
+
+export async function tabletFunktionenStartenAction(thema: string, kapitel: string): Promise<SpielStart> {
+  const student = await tabletSchueler();
+  if (!student) return { fehler: "Die Einheit läuft nicht mehr." };
+  return funktionenStarten(student, String(thema ?? ""), String(kapitel ?? ""));
+}
+
+export async function tabletReportedStartenAction(kapitel: string): Promise<SpielStart> {
+  const student = await tabletSchueler();
+  if (!student) return { fehler: "Die Einheit läuft nicht mehr." };
+  return reportedStarten(student, String(kapitel ?? ""));
+}
+
 export async function tabletEuropaStartenAction(wunsch: EuropaWunsch): Promise<SpielStart> {
   const student = await tabletSchueler();
   if (!student) return { fehler: "Die Einheit läuft nicht mehr." };

@@ -5,11 +5,12 @@ import "./geometrie.css";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Hand, Pointer, Shuffle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { geometrieStartenAction, spielBeendenAction } from "@/app/lernspiel-actions";
-import { baueKapitel, bildVon, feldVon, gvKey, GLEICH, masse, SPAETER, THEMEN, zaehlt, zahl, type Aufgabe, type GvStand, type Kapitel, type Schritt, type Stand, type Teil } from "@/lib/geometrie";
+import { geometrieStartenAction, spielBeendenAction, tabletGeometrieStartenAction, tabletSpielBeendenAction } from "@/app/lernspiel-actions";
+import { baueKapitel, bildVon, feldVon, gvKey, GLEICH, masse, SPAETER, THEMEN, zaehlt, zahl, type Aufgabe, type GvStand, type Kapitel, type Schritt, type Stand, type Stueck, type Teil } from "@/lib/geometrie";
 import { aufTon, klang, setzeTon, tonAn } from "../klang";
 import { vibriere } from "../SpielTeile";
 import { Dreieck } from "./Dreieck";
+import { Skizze, skizzeText } from "./Skizze";
 import { Eingabe, Formel, Heft, Hinweis, Leiste, Mathe, Wahl } from "./teile";
 
 /**
@@ -24,8 +25,10 @@ type Phase = "thema" | "laden" | "kapitel" | "ende" | "zettel";
 
 const wenigerBewegung = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; stand: GvStand; grund?: string; zurueck?: string }) {
+export function Geometrie({ token, amTablet, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; /** am Schüler-Tablet in der Einheit: gespielt wird für den Schüler der Einheit, ohne Link */ amTablet?: boolean; stand: GvStand; grund?: string; zurueck?: string }) {
   const zurueck = zurueckZiel ?? `/lernen/${token}/spiele`;
+  // am Tablet schaltet der Weg zurück die Ansicht um (app/geraet/ansicht): ein echter Seitenwechsel, kein Link von Next
+  const ZuLink = amTablet ? "a" : Link;
   const thema = THEMEN[0];
   const [phase, setPhase] = useState<Phase>("thema");
   const [fehler, setFehler] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
   const [figur, setFigurRoh] = useState<Stand>(thema.kapitel[0].start);
   const [geschafft, setGeschafft] = useState(false);
   const [tipp, setTipp] = useState<string | null>(null);
-  const [falsch, setFalsch] = useState<Teil | null>(null);
+  const [falsch, setFalsch] = useState<Teil | Stueck | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [heft, setHeft] = useState<{ aufgabe: Aufgabe; zeilen: string[] } | null>(null);
   const [ergebnis, setErgebnis] = useState<Map<string, string>>(new Map());
@@ -129,7 +132,7 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
     if (startet) return;
     setStartet(k.id);
     setFehler(null);
-    const r = await geometrieStartenAction(token, thema.id, k.id).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
+    const r = await (amTablet ? tabletGeometrieStartenAction(thema.id, k.id) : geometrieStartenAction(token, thema.id, k.id)).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
     setStartet(null);
     if ("fehler" in r) {
       setFehler(r.fehler);
@@ -152,11 +155,8 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
   const speichern = async (e: Map<string, string>) => {
     if (rundeId === null || !e.size) return true;
     try {
-      const r = await spielBeendenAction(
-        token,
-        rundeId,
-        [...e.entries()].map(([key, wahl]) => ({ key, wahl })),
-      );
+      const antworten = [...e.entries()].map(([key, wahl]) => ({ key, wahl }));
+      const r = await (amTablet ? tabletSpielBeendenAction(rundeId, antworten) : spielBeendenAction(token, rundeId, antworten));
       if (!("fehler" in r) && r.geometrie) setFortschritt(r.geometrie);
       return true;
     } catch {
@@ -203,9 +203,9 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
     }
   };
 
-  const tippeAuf = (t: Teil) => {
+  const tippeAuf = (t: Teil | Stueck) => {
     if (!schritt || schritt.art !== "tippe" || geschafft) return;
-    if (t === schritt.ziel) {
+    if (t === schritt.ziel || (schritt.auch as string[] | undefined)?.includes(t)) {
       klang.richtig();
       fertig(schritt);
       return;
@@ -272,9 +272,9 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
     return (
       <div className="fv gv" role="dialog" aria-modal="true" aria-label={thema.titel}>
         <header className="fv-kopf">
-          <Link href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="gv-schliessen">
+          <ZuLink href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="gv-schliessen">
             <X size={22} aria-hidden />
-          </Link>
+          </ZuLink>
           <span className="fv-kopf-titel">Geometrie verstehen</span>
           {tonKnopf}
         </header>
@@ -465,10 +465,22 @@ export function Geometrie({ token, stand: standAnfang, grund, zurueck: zurueckZi
 
         <div className="fv-figur">
           <div className="fv-figur-kopf">
-            <Leiste bild={bild} stand={figur} />
+            {bild.skizze ? (
+              bild.skizze.formel && (
+                <p className="fv-term gv-sk-formel" key={bild.skizze.formel.replace(/⟦.*⟧/, "▢")} data-testid="gv-sk-formel">
+                  <Formel t={bild.skizze.formel} />
+                </p>
+              )
+            ) : (
+              <Leiste bild={bild} stand={figur} />
+            )}
           </div>
           <div className="fv-ebene-karte gv-karte" style={{ "--gv-form": form } as CSSProperties}>
-            <Dreieck bild={bild} stand={figur} falsch={falsch} onGriff={stelle} onTipp={tippeAuf} beschriftung={`Rechtwinkliges Dreieck, p = ${zahl(m.p)}, q = ${zahl(m.q)}, h = ${zahl(m.h)}`} />
+            {bild.skizze ? (
+              <Skizze bild={bild} falsch={falsch} onTipp={tippeAuf} beschriftung={skizzeText(bild)} />
+            ) : (
+              <Dreieck bild={bild} stand={figur} falsch={falsch as Teil | null} onGriff={stelle} onTipp={tippeAuf} beschriftung={`Rechtwinkliges Dreieck, p = ${zahl(m.p)}, q = ${zahl(m.q)}, h = ${zahl(m.h)}`} />
+            )}
           </div>
           {bild.knopf === "verwandeln" && (
             <button type="button" className="fv-knopf gv-wandel-knopf" data-zweit onClick={verwandle} disabled={laeuft} data-testid="gv-verwandeln">

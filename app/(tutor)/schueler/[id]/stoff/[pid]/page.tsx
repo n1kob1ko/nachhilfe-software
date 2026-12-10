@@ -18,7 +18,7 @@ import { getPraesEntwurf } from "@/lib/praesentation-ki";
 import { getPraesentation } from "@/lib/praesentationen";
 import * as repo from "@/lib/repo";
 import { blaetterVon, getStoffpaket, kostenUsd } from "@/lib/stoffpaket";
-import { ampelVon, FENSTER, SICHER_AB, tageBis } from "@/lib/testpaket";
+import { ampelVon, FENSTER, MIN_SICHER, SICHER_AB, tageBis } from "@/lib/testpaket";
 import { kopieVon, kopieZiele } from "@/lib/testpaket-kopie";
 import { fahrplanVon } from "@/lib/testplan";
 import { spielkartenVon } from "@/lib/spielkarten";
@@ -176,7 +176,7 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
               </span>
             </div>
             <TestAmpel ampel={ampel} ohneSchritt={Boolean(fahrplan)} />
-            <p className="text-[13px] text-ink-3">Die Ampel rechnet nur aus dem, was {first} an den Aufgaben dieses Pakets beantwortet hat (am Tablet oder auf einem Blatt, das du fotografiert hast): je Thema die letzten {FENSTER} Aufgaben. Sicher heißt mindestens {Math.round(SICHER_AB * 100)} % richtig, von {FENSTER} Aufgaben also {Math.ceil(SICHER_AB * FENSTER)}.</p>
+            <p className="text-[13px] text-ink-3">Die Ampel rechnet nur aus dem, was {first} an den Aufgaben dieses Pakets beantwortet hat (am Tablet oder auf einem Blatt, das du fotografiert hast): je Thema die letzten {FENSTER} Aufgaben, bei jeder der erste Versuch. Sicher heißt mindestens {MIN_SICHER} Aufgaben und mindestens {Math.round(SICHER_AB * 100)} % richtig, von {FENSTER} Aufgaben also {Math.ceil(SICHER_AB * FENSTER)}.</p>
           </section>
         )}
 

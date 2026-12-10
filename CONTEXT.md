@@ -131,7 +131,7 @@ _Avoid_: Einstufung, Vortest. Nicht verwechseln mit dem **Minitest** (zum Stoff 
 
 **Ampel je Thema**:
 Je Thema eines **Test-Pakets**, wo der Schüler steht: noch offen, fehlt, wackelt oder sicher. Gerechnet nur aus
-seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, sicher ab 80 %), immer mit Wort und
+seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, je Aufgabe der erste Versuch, sicher ab 4 Aufgaben und 80 %), immer mit Wort und
 Zeichen (`lib/testpaket.ts` `ampelVon`, `components/TestAmpel.tsx`).
 _Avoid_: Fortschritt, Lernstand (das ist der Stand je **Fähigkeit** über alle Übungen)
 

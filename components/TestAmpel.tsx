@@ -1,5 +1,5 @@
 import { Check, CircleDashed, TriangleAlert, X } from "lucide-react";
-import { FARBE_WORT, naechsterSchritt, type Ampel, type Farbe } from "@/lib/testpaket";
+import { FARBE_WORT, naechsterSchritt, zuWenige, type Ampel, type Farbe } from "@/lib/testpaket";
 
 const TON: Record<Farbe, string> = {
   sicher: "bg-green-wash text-green",
@@ -59,7 +59,7 @@ export function TestAmpel({ ampel, kurz, ohneSchritt }: { ampel: Ampel; kurz?: b
             </div>
             <p className="num text-[13px] text-ink-2">
               {t.gezaehlt
-                ? `${t.richtig} von ${t.gezaehlt} richtig${t.bearbeitet > t.gezaehlt ? ` (die letzten ${t.gezaehlt} von ${t.bearbeitet})` : ""} · ${minuten(t.ms)}${t.hilfen ? ` · ${t.hilfen} ${t.hilfen === 1 ? "Hilfe" : "Hilfen"}` : ""}${t.weissNicht ? ` · ${t.weissNicht}× „Weiß ich nicht“` : ""} · ${t.aufgaben - t.bearbeitet} noch offen`
+                ? `${t.richtig} von ${t.gezaehlt} richtig${t.bearbeitet > t.gezaehlt ? ` (die letzten ${t.gezaehlt} von ${t.bearbeitet})` : ""} · ${minuten(t.ms)}${t.hilfen ? ` · ${t.hilfen} ${t.hilfen === 1 ? "Hilfe" : "Hilfen"}` : ""}${t.weissNicht ? ` · ${t.weissNicht}× „Weiß ich nicht“` : ""} · ${t.aufgaben - t.bearbeitet} noch offen${t.probetest ? ` · im Probetest ${t.probetest.richtig} von ${t.probetest.bearbeitet} richtig` : ""}${zuWenige(t) ? " · noch zu wenige Aufgaben für sicher" : ""}`
                 : t.aufgaben
                   ? `${t.aufgaben} Aufgaben, noch keine beantwortet`
                   : "dazu gibt es in diesem Paket keine Aufgabe"}

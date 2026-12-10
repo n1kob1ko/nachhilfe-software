@@ -964,6 +964,7 @@ OFL).
   aktueller Stoff, letzte Einheit; Fähigkeiten `mathe.funktionen.linear…`, `darstellungen`, `graphen`, `wachstum`),
   steht die Kachel ganz oben in Spiele mit dem Grund. Sonst für alle mit Mathematik ab der 7. Schulstufe unter
   „Weitere Spiele“, und für den Test-Schüler. Nicht bei den Fach-Kacheln, kein Duell.
+- **Tablet**: Ansicht `funktionen` (siehe „Geometrie verstehen“).
 - **Ein weiteres Thema bauen** (quadratische Funktion, Potenz-, Exponential-, Winkelfunktionen): ein neues `Thema` in
   `THEMEN` mit eigenen Kapiteln; die Bausteine (`Ebene`, `TermLeiste`, `Tabelle`, `Regler`, `Wahl`) bleiben, neue
   Kurvenformen kommen in `Ebene.tsx` dazu. `lib/funktionen.test.ts` prüft jedes Kapitel in 63 Zufallsfassungen:
@@ -977,13 +978,25 @@ Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometr
 `components/lernen/geometrie/`, `geometrie.css`; die Hülle, Kacheln und Töne kommen aus `funktionen.css` und
 `klang`), ohne KI, alles gezeichnet (SVG). Zeichen √ ≈ ≠ aus STIX Two Math (`public/spiele/geometrie/`, OFL).
 
-- **Ein Thema, 9 Kapitel, alle offen**: 1 Das rechtwinklige Dreieck (Ecke C wandert auf dem Halbkreis, der Winkel
+- **Ein Thema, 11 Kapitel, alle offen**: 1 Das rechtwinklige Dreieck (Ecke C wandert auf dem Halbkreis, der Winkel
   bleibt 90°; Katheten, Hypotenuse, Höhe, $p + q = c$), 2 Wer gehört zu wem? (Abschnitt = „Schatten“ der Kathete:
   $a$ mit $p$, $b$ mit $q$, auch gespiegelt), 3 Der Höhensatz (Quadrat über $h$ und Rechteck aus $p$ und $q$ mit
   Kästchen zum Zählen), 4 Der Kathetensatz (Quadrat über $a$ wird zum Rechteck $c · p$ geschert, am Ende
   Pythagoras), 5 Welcher Satz passt?, 6 Rechnen in drei Schritten (Formel, einsetzen, Wurzel), 7 Den Abschnitt suchen
-  (umformen, $q = c − p$), 8 Alle Stücke berechnen (mit Fehlersuche), 9 Im Alltag (Zelt). Die Zahlen sind andere als
-  auf dem Übungsblatt: Das Blatt bleibt zum Rechnen im Heft.
+  (umformen, $q = c − p$), 8 Alle Stücke berechnen (mit Fehlersuche), 9 Im Alltag (Zelt), 10 Dreieck im Dreieck,
+  11 Formeln ergänzen. Die Zahlen sind andere als auf dem Übungsblatt: Das Blatt bleibt zum Rechnen im Heft.
+- **Kapitel 10 und 11, die verschachtelte Skizze** (niko 2026-12-10, mit einem zweiten Blatt „Ergänze den Text
+  anhand der Skizze“: Formel mit Lücke, dazu P, H oder K und das Dreieck; „so eine Übung fehlt noch“): eine eigene
+  Figur (`Skizze.tsx`, `bild.skizze`), das Dreieck RST mit der Höhe $g$ und im Dreieck SRU noch einmal die Höhe $z$.
+  Andere Buchstaben als am Blatt und gespiegelt ($k$, $e$, $f$, $g$, $z$, $u$, $v$; Punkte und Längen in `SK_PUNKTE`,
+  `SK_LAENGE`, ein 3-4-5-Dreieck, damit alle Formeln wirklich stimmen). Kapitel 10 zeigt die drei Dreiecke
+  nacheinander gefärbt: Hypotenuse und Höhe antippen (`tippe` mit `auch`, weil eine Seite aus zwei Stücken besteht),
+  Abschnitt zur Kathete, und dass $g$ drei Rollen hat (Höhe, Kathete, Hypotenuse). Nach der Antwort bekommen die
+  Stücke die Farben ihrer Rolle (`SK_ROLLEN`), dieselben wie in den Kapiteln davor. Kapitel 11 ist das Blatt in
+  drei kleinen Fragen je Formel, in der Reihenfolge, in der man es herausfindet: zuerst das Dreieck, dann der Satz,
+  dann die Lücke. Vier Formeln je Runde aus elf (`SK_AUFGABEN`: Höhensatz, Kathetensatz, Pythagoras, eine
+  umgestellte mit Geteilt); die Formel steht über der Skizze, „▢“ ist die Lücke, „⟦…⟧“ die gefüllte (`teile.tsx`).
+  Der Test rechnet jede Formel mit den Längen nach: mit der richtigen Lücke stimmt sie, mit keiner falschen.
 - **Schritte**: `tun` (am Griff C oder H ziehen, „Verwandeln“ ansehen; zählt nicht), dann „Verstanden?“: `wahl`,
   `tippe` (auf eine Strecke der Figur tippen) und `eingabe` (Ergebnis mit dem eigenen Ziffernblock, Komma wie im
   Heft; typische falsche Ergebnisse haben ihren eigenen Tipp: Wurzel vergessen, falscher Abschnitt, addiert statt
@@ -998,6 +1011,12 @@ Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometr
 - **Wer es sieht** (`geometrieWahl`): steht die Fähigkeit im Stoff, ganz oben in Spiele mit dem Grund. In der
   8. Schulstufe mit Mathematik auch ohne Eintrag („Stoff der 4. Klasse“), bis alle Kapitel verstanden sind; solange
   auch als Karte auf dem Start (`GeometrieTeaser`). Danach und für die 9. und 10. Schulstufe unter „Weitere Spiele“.
+- **Tablet** (niko 2026-12-10, in der Stunde mit Victoria: „warum hat Victoria das Spiel mit Höhensatz nicht“): die
+  Liste am Schüler-Tablet (`/geraet`, Knopf „Spiele“) zeigt die drei Module zum Verstehen wie die Schüler-App, mit
+  derselben Regel, wer sie sieht. Ansicht `verstehen` mit `modul` (`geometrie`, `funktionen`, `reported`; in
+  `units.device_view` steht nur der Name, `VERSTEHEN_MODULE` in lib/live.ts). Die Module bekommen `amTablet`: Start
+  über `tablet…StartenAction`, gespeichert wird mit `tabletSpielBeendenAction` für den Schüler der Einheit.
+  Physik-Labor und Österreich erobern gibt es am Tablet weiterhin nicht.
 - **Ein weiteres Thema bauen** (Pythagoras, Ähnlichkeit, Strahlensatz): neues `Thema` in `THEMEN`; neue Figuren
   brauchen eine eigene Zeichnung neben `Dreieck.tsx`. `lib/geometrie.test.ts` prüft jedes Kapitel in 63
   Zufallsfassungen: Lösungen passen zur Figur, Ziele am Griff erreichbar, Figur im Bild, Namen der Fragen fest.
@@ -1038,7 +1057,7 @@ verstanden, wenn alle seine Fragen in einer Runde geschafft sind (`rsStand`). F�
 **Wer es sieht** (`reportedWahl`): Reported Speech im Stoff: oben mit Grund. Sonst ab der 8. Schulstufe mit
 Englisch (Fach, eigene Vokabelliste oder Englisch-Einheit in den letzten 60 Tagen): in der 8. Schulstufe oben
 („Stoff der 4. Klasse“), solange nicht alle Kapitel verstanden sind, danach und in höheren Klassen unter „Weitere
-Spiele“. Der Test-Schüler sieht es immer.
+Spiele“. Der Test-Schüler sieht es immer. **Tablet**: Ansicht `reported` (siehe „Geometrie verstehen“).
 
 ## Quiz je Fach (Mathe-Quiz, Deutsch-Quiz, Englisch-Quiz)
 

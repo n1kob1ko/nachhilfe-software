@@ -40,6 +40,25 @@ function setze(t: string, schluessel = ""): ReactNode[] {
       i = j;
       continue;
     }
+    // die Lücke einer Formel (Kapitel „Formeln ergänzen“): leer „▢“ oder gefüllt „⟦…⟧“
+    if (t[i] === "▢") {
+      leere();
+      aus.push(<span className="gv-luecke" key={`${schluessel}l${i}`} aria-label="Lücke" />);
+      continue;
+    }
+    if (t[i] === "⟦") {
+      const j = t.indexOf("⟧", i);
+      if (j > i) {
+        leere();
+        aus.push(
+          <span className="gv-luecke" data-voll="" key={`${schluessel}l${i}`}>
+            {setze(t.slice(i + 1, j), `${schluessel}l${i}`)}
+          </span>,
+        );
+        i = j;
+        continue;
+      }
+    }
     const z = t[i];
     if (/[a-z]/.test(z)) {
       leere();

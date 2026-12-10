@@ -4,7 +4,7 @@ import "./funktionen.css";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Hand, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { funktionenStartenAction, spielBeendenAction } from "@/app/lernspiel-actions";
+import { funktionenStartenAction, spielBeendenAction, tabletFunktionenStartenAction, tabletSpielBeendenAction } from "@/app/lernspiel-actions";
 import { baueKapitel, bildVon, fvKey, geradenTipp, GLEICH, SPAETER, termText, THEMEN, trifft, zaehlt, type FvStand, type Gerade, type Griff, type Kapitel, type Schritt, type Stand } from "@/lib/funktionen";
 import { aufTon, klang, setzeTon, tonAn } from "../klang";
 import { vibriere } from "../SpielTeile";
@@ -22,8 +22,10 @@ type Phase = "thema" | "laden" | "kapitel" | "ende" | "zettel";
 
 const wenigerBewegung = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Funktionen({ token, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; stand: FvStand; grund?: string; zurueck?: string }) {
+export function Funktionen({ token, amTablet, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; /** am Schüler-Tablet in der Einheit: gespielt wird für den Schüler der Einheit, ohne Link */ amTablet?: boolean; stand: FvStand; grund?: string; zurueck?: string }) {
   const zurueck = zurueckZiel ?? `/lernen/${token}/spiele`;
+  // am Tablet schaltet der Weg zurück die Ansicht um (app/geraet/ansicht): ein echter Seitenwechsel, kein Link von Next
+  const ZuLink = amTablet ? "a" : Link;
   const thema = THEMEN[0];
   const [phase, setPhase] = useState<Phase>("thema");
   const [fehler, setFehler] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export function Funktionen({ token, stand: standAnfang, grund, zurueck: zurueckZ
     if (startet) return;
     setStartet(k.id);
     setFehler(null);
-    const r = await funktionenStartenAction(token, thema.id, k.id).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
+    const r = await (amTablet ? tabletFunktionenStartenAction(thema.id, k.id) : funktionenStartenAction(token, thema.id, k.id)).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
     setStartet(null);
     if ("fehler" in r) {
       setFehler(r.fehler);
@@ -121,11 +123,8 @@ export function Funktionen({ token, stand: standAnfang, grund, zurueck: zurueckZ
   const speichern = async (e: Map<string, string>) => {
     if (rundeId === null || !e.size) return true;
     try {
-      const r = await spielBeendenAction(
-        token,
-        rundeId,
-        [...e.entries()].map(([key, wahl]) => ({ key, wahl })),
-      );
+      const antworten = [...e.entries()].map(([key, wahl]) => ({ key, wahl }));
+      const r = await (amTablet ? tabletSpielBeendenAction(rundeId, antworten) : spielBeendenAction(token, rundeId, antworten));
       if (!("fehler" in r) && r.funktionen) setFortschritt(r.funktionen);
       return true;
     } catch {
@@ -227,9 +226,9 @@ export function Funktionen({ token, stand: standAnfang, grund, zurueck: zurueckZ
     return (
       <div className="fv" role="dialog" aria-modal="true" aria-label={thema.titel}>
         <header className="fv-kopf">
-          <Link href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="fv-schliessen">
+          <ZuLink href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="fv-schliessen">
             <X size={22} aria-hidden />
-          </Link>
+          </ZuLink>
           <span className="fv-kopf-titel">Funktionen verstehen</span>
           {tonKnopf}
         </header>
