@@ -709,6 +709,9 @@ function UnitExercisesArea({ unit, student, mayManage }: { unit: UnitView; stude
               <Link href={`/uebungen/neu?schueler=${student.id}`} className="btn btn-primary btn-lg">
                 <Plus size={18} aria-hidden /> Neue Übung erstellen
               </Link>
+              <Link href={`/schueler/${student.id}/test-steht-an`} className="btn btn-secondary btn-lg" data-testid="test-steht-an-einheit">
+                <CalendarClock size={18} aria-hidden /> Test steht an
+              </Link>
               <Link href={`/schueler/${student.id}/stoff`} className="btn btn-secondary btn-lg" data-testid="stoff-vorbereiten-einheit">
                 <BookOpenCheck size={18} aria-hidden /> Stoff vorbereiten
               </Link>

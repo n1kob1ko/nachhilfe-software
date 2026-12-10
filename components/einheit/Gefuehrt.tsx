@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, Check, Eye, Keyboard, Loader2, NotebookPen, PenLine, Printer, RotateCcw, Send, ShieldAlert, Sparkles, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Camera, Check, Eye, Keyboard, Loader2, NotebookPen, PenLine, Printer, RotateCcw, Send, ShieldAlert, Sparkles, Wrench } from "lucide-react";
 import {
   ansichtAction,
   papierOhneFotoAction,
@@ -64,6 +64,8 @@ import { heftInfo, heftLaufZumText, heftMoeglich } from "@/lib/uebungsheft";
 import { getLernpaket, type LernpaketMitSchritten } from "@/lib/lernpakete";
 import { getPraesEntwurf } from "@/lib/praesentation-ki";
 import { kostenSchaetzung, stoffpaketMoeglich, vorschlagFach, type Stoffpaket } from "@/lib/stoffpaket";
+import { ampelVon, tageBis, testpaketeVon } from "@/lib/testpaket";
+import { TestAmpel } from "@/components/TestAmpel";
 import { dayOf } from "@/lib/exams";
 import { keinNameBestaetigt } from "@/lib/kein-name";
 import { studentDevice } from "@/lib/live";
@@ -274,7 +276,49 @@ function StartKarte({ unit, name, faecher }: { unit: UnitView; name: string; fae
           <Leise>{name} zeigt den Stoff, du fotografierst ihn ab.</Leise>
         </>
       )}
+      <TestZeile studentId={unit.student_id} name={name} />
     </Karte>
+  );
+}
+
+/**
+ * „Test steht an“ am Anfang der Einheit (lib/testpaket.ts): gibt es schon ein Test-Paket für einen kommenden Test, führt ein
+ * Knopf dorthin, mit der Ampel je Thema; sonst (und für einen weiteren Test) der Weg zu Fach, Datum und Fotos.
+ */
+function TestZeile({ studentId, name }: { studentId: number; name: string }) {
+  const kommt = testpaketeVon(studentId).find((x) => x.pruefung && tageBis(x.pruefung.date).tage >= 0 && x.paket.status !== "fehler");
+  const gross = "btn btn-secondary btn-lg w-full !text-[17px]";
+  const stil = { whiteSpace: "normal", textAlign: "center", paddingBlock: 10 } as const;
+  if (!kommt?.pruefung) {
+    return (
+      <div className="grid gap-4 border-t border-line pt-4" data-testid="start-test">
+        <Link href={`/schueler/${studentId}/test-steht-an`} className={gross} style={stil} data-testid="start-test-steht-an">
+          <CalendarClock size={19} aria-hidden /> Test steht an
+        </Link>
+        <Leise>Fach, Datum und Fotos vom Stoff. Die App baut das Test-Paket und zeigt je Thema, wo {name} steht.</Leise>
+      </div>
+    );
+  }
+  const { paket, pruefung } = kommt;
+  const bereit = paket.status === "fertig" || paket.status === "uebernommen";
+  return (
+    <div className="grid gap-3 border-t border-line pt-4" data-testid="start-test">
+      <Link href={`/schueler/${studentId}/stoff/${paket.id}`} className={gross} style={stil} data-testid="start-test-paket">
+        <CalendarClock size={19} aria-hidden /> {pruefung.subject}: {pruefung.kind || "Test"} am {Number(pruefung.date.slice(8, 10))}.{Number(pruefung.date.slice(5, 7))}. ({tageBis(pruefung.date).text})
+      </Link>
+      {bereit ? (
+        <div className="flex justify-center">
+          <TestAmpel ampel={ampelVon(paket)} kurz />
+        </div>
+      ) : (
+        <p className="text-center text-[14px] text-ink-2">Das Test-Paket wird gerade gebaut.</p>
+      )}
+      <div className="flex justify-center">
+        <Link href={`/schueler/${studentId}/test-steht-an`} className="treffer inline-flex min-h-[44px] items-center gap-1.5 text-[14.5px] font-medium text-accent hover:underline" data-testid="start-test-steht-an">
+          Ein anderer Test steht an
+        </Link>
+      </div>
+    </div>
   );
 }
 

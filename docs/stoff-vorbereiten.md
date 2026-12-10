@@ -6,6 +6,10 @@ einen test und gibt mir die lösungen. villt sollten wir beim schüler auch ein 
 prompt und dann wird das über die software alles gemacht?“ Der Begriff steht in [CONTEXT.md](../CONTEXT.md):
 **Stoff vorbereiten**.
 
+Seit 10.12.2026 baut **Test steht an** auf demselben Lauf auf ([test-steht-an.md](test-steht-an.md)): ein
+Test-Paket mit Themen, Kurzcheck, Probetest und zweiter Prüfung jeder Aufgabe; „Stoff vorbereiten“ selbst ist
+dadurch unverändert.
+
 Phase 1 von drei: hier entsteht alles in einem Schritt. Phase 2 (das ganze Blatt am Tablet, mit Tracking) und
 Phase 3 (das ausgefüllte Blatt drucken) bauen darauf auf.
 

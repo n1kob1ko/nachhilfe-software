@@ -2014,6 +2014,10 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   // Spielkarten (lib/spielkarten.ts, niko 2026-11-30): welchen Satz der Schüler in „Dein Stoff“ und im Blockwerk spielt,
   // die id eines Satzes oder '' = alle Sätze im Spiel gemischt
   ["students", "stoff_wahl", "TEXT NOT NULL DEFAULT ''"],
+  // Test-Paket (lib/testpaket.ts, niko 2026-12-10): art 'test' = ein Stoffpaket zu einer Prüfung („Test steht an“), mit den
+  // Themen des Prüfungsstoffs (JSON-Liste), nach denen die Ampel rechnet; '' = „Stoff vorbereiten“ wie bisher
+  ["stoffpakete", "art", "TEXT NOT NULL DEFAULT ''"],
+  ["stoffpakete", "themen", "TEXT NOT NULL DEFAULT '[]'"],
 ];
 
 /** Teachers to start with; more can be added later. */

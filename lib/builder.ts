@@ -762,7 +762,7 @@ export function normalizeTask(t: TaskDraft): TaskDraft {
     out.answer = { ...out.answer, accepted, fixes };
   }
   if (out.type === "rechenweg") {
-    out.data = { ...(out.data.start?.trim() ? { start: out.data.start.trim() } : {}), ...(out.data.variable?.trim() ? { variable: out.data.variable.trim().slice(0, 1) } : {}), ...(out.data.figure ? { figure: out.data.figure } : {}) };
+    out.data = { ...(out.data.start?.trim() ? { start: out.data.start.trim() } : {}), ...(out.data.variable?.trim() ? { variable: out.data.variable.trim().slice(0, 1) } : {}), ...(out.data.figure ? { figure: out.data.figure } : {}), ...(out.data.thema ? { thema: out.data.thema } : {}) };
     out.answer = { ...out.answer, accepted: (out.answer.accepted ?? []).map((a) => a.trim()).filter(Boolean), unit: out.answer.unit?.trim() || null };
     out.solutionSteps = (out.solutionSteps ?? []).map((l) => l.trim()).filter(Boolean);
   }

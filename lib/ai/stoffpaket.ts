@@ -44,6 +44,13 @@ export const ANZAHL = { uebung: 8, test: 6, vorbereitung: 4 } as const;
 /** So viele Spielkarten für „Dein Stoff“ und Blockwerk (lib/spielkarten.ts) soll die KI schreiben. */
 export const SPIELKARTEN_ANZAHL = 40;
 export type Blatt = keyof typeof ANZAHL;
+/**
+ * Test-Paket („Test steht an“, lib/testpaket.ts): mehr Aufgaben als bei „Stoff vorbereiten“, weil die Ampel je Thema aus
+ * ihnen rechnet. Der Vorbereitungstest ist hier der Kurzcheck (2 Aufgaben je Thema), der Test der Probetest.
+ */
+export const ANZAHL_TEST: Record<Blatt, number> = { uebung: 12, test: 8, vorbereitung: 8 };
+/** So viele Themen hat ein Test-Paket höchstens. */
+export const THEMEN_MAX = 6;
 /** Die Minuten des Unterrichtsablaufs (die Präsentation folgt ihm). */
 export const UNTERRICHT_MINUTEN = 50;
 
@@ -108,6 +115,16 @@ export const StoffpaketSchema = z.object({
 });
 export type StoffpaketKi = z.infer<typeof StoffpaketSchema>;
 
+const AufgabeMitThema = TaskSchema.extend({ thema: z.string().describe("das Thema dieser Aufgabe: genau eines aus „themen“, wörtlich") });
+/** Die Antwort für ein Test-Paket: wie ein Stoffpaket, dazu die Themen des Prüfungsstoffs und an jeder Aufgabe ihr Thema. */
+export const TestpaketSchema = StoffpaketSchema.extend({
+  themen: z.array(z.string()).describe("die 3 bis 6 Themen des Prüfungsstoffs, je 1 bis 4 Wörter, so wie sie am Stoffzettel oder im Buch heißen, z. B. „Flüsse und Seen“"),
+  uebungsblatt: z.array(AufgabeMitThema).describe("die Aufgaben des Übungsblatts; leer, wenn es nicht verlangt ist"),
+  test: z.array(AufgabeMitThema).describe("die Aufgaben des Probetests; leer, wenn er nicht verlangt ist"),
+  vorbereitungstest: z.array(AufgabeMitThema).describe("die Aufgaben des Kurzchecks; leer, wenn er nicht verlangt ist"),
+});
+export type TestpaketKi = z.infer<typeof TestpaketSchema>;
+
 export const STOFFPAKET_SYSTEM = [
   "Du bereitest für eine Nachhilfelehrkraft in Österreich den Stoff eines Schülers vor. Du bekommst Fotos oder PDF-Seiten aus dem Schulbuch, von Arbeitsblättern, dem Heft oder einem Stoffzettel, dazu was die Lehrkraft schreibt und was die App über den Schüler weiß.",
   "Lies zuerst alle Seiten genau. Alles, was du machst, gehört zu genau diesem Stoff: dieselben Begriffe, dieselbe Schreibweise, dieselbe Art von Aufgaben und dasselbe Niveau wie auf den Seiten. Erfinde keinen Stoff, der dort nicht vorkommt. Schreib keine Aufgabe aus dem Buch wörtlich ab, mach neue in derselben Art.",
@@ -144,6 +161,10 @@ export type StoffpaketAuftrag = {
   dateien: number;
   /** Vornamen für Beispiele und Aufgaben, keiner davon aus der App (lib/ai/beispielnamen.ts) */
   beispielNamen?: string[];
+  /** Test-Paket: die Prüfung, für die alles entsteht („Test“, „18.12.2026“); dann gibt es Themen und ein Thema je Aufgabe */
+  testpaket?: { art: string; datum: string };
+  /** wie viele Aufgaben je Blatt; ohne Angabe ANZAHL */
+  anzahl?: Record<Blatt, number>;
 };
 
 const einzeilig = (s: string, n: number) => {
@@ -171,6 +192,7 @@ export function stoffpaketText(a: StoffpaketAuftrag, namen: string[] = []): stri
   const pattern = namePattern(namen);
   const m = (s: string, n: number) => einzeilig(maskText(s, pattern).masked, n);
   const will = new Set(a.teile);
+  const anzahl = a.anzahl ?? ANZAHL;
   const z: string[] = [];
   z.push(a.dateien ? `Die ${a.dateien === 1 ? "Datei oben ist" : `${a.dateien} Dateien oben sind`} die Unterlagen, in dieser Reihenfolge.` : "Es gibt keine Fotos; der Stoff steht nur im Text der Lehrkraft.");
   z.push(`Fach: ${a.fach}`);
@@ -184,10 +206,21 @@ export function stoffpaketText(a: StoffpaketAuftrag, namen: string[] = []): stri
   z.push("", "Was verlangt ist:");
   z.push(will.has("lernzettel") ? "- lernzettel: ja" : "- lernzettel: nein, null");
   z.push(will.has("praesentation") ? `- unterricht: ja, Dauer genau ${UNTERRICHT_MINUTEN} Minuten` : "- unterricht: nein, null");
-  z.push(will.has("uebung") ? `- uebungsblatt: ${ANZAHL.uebung} Aufgaben` : "- uebungsblatt: nein, leer");
-  z.push(will.has("test") ? `- test: ${ANZAHL.test} Aufgaben` : "- test: nein, leer");
-  z.push(will.has("vorbereitung") ? `- vorbereitungstest: ${ANZAHL.vorbereitung} Aufgaben` : "- vorbereitungstest: nein, leer");
+  z.push(will.has("uebung") ? `- uebungsblatt: ${anzahl.uebung} Aufgaben` : "- uebungsblatt: nein, leer");
+  z.push(will.has("test") ? `- test: ${anzahl.test} Aufgaben` : "- test: nein, leer");
+  z.push(will.has("vorbereitung") ? `- vorbereitungstest: ${anzahl.vorbereitung} Aufgaben` : "- vorbereitungstest: nein, leer");
   z.push(will.has("spielkarten") ? `- spielkarten: etwa ${SPIELKARTEN_ANZAHL} Karten, die meisten „wahl“, dazu 2 bis 4 „reihe“, wenn der Stoff Reihenfolgen hat` : "- spielkarten: nein, leer");
+
+  if (a.testpaket) {
+    z.push(
+      "",
+      `Das ist ein Test-Paket: Der Schüler hat am ${m(a.testpaket.datum, 20)} ${m(a.testpaket.art || "Test", 40)} zu genau diesem Stoff. Alles dient der Vorbereitung darauf.`,
+      `- themen: Teile den Stoff der Unterlagen in 3 bis ${THEMEN_MAX} Themen, kurz (1 bis 4 Wörter), so wie sie am Stoffzettel oder im Buch heißen.`,
+      "- Jede Aufgabe trägt in thema genau eines dieser Themen, wörtlich.",
+      "- vorbereitungstest ist hier der Kurzcheck am Anfang: zu jedem Thema gleich viele Aufgaben, mindestens 2, kurz und eindeutig, am Tablet in unter einer Minute zu beantworten (Auswahl oder Kurzantwort, kein langer Rechenweg).",
+      "- uebungsblatt und test decken alle Themen ab. Der test ist der Probetest: so aufgebaut und so schwer wie die echte Prüfung.",
+    );
+  }
 
   z.push("", "Fähigkeiten (ID | Thema › Fähigkeit), nur IDs aus dieser Liste:");
   if (!a.faehigkeiten.length) z.push("- keine; skill_ids bleibt leer");
@@ -222,6 +255,8 @@ export type StoffpaketEntwurf = {
   spielkarten: string;
   /** Aufgaben, die weggefallen sind, mit Grund */
   weggelassen: string[];
+  /** Test-Paket: die Themen des Prüfungsstoffs; jede Aufgabe trägt ihres in data.thema. Sonst leer */
+  themen: string[];
 };
 
 const text = (s: string | null | undefined, n: number) => (s ?? "").trim().slice(0, n);
@@ -270,8 +305,8 @@ function minutenAuf(werte: number[], gesamt: number): number[] {
  * jede Aufgabe geht durch aiTaskToDraft und checkTask, was durchfällt, steht in `weggelassen`.
  */
 export function stoffpaketAusAntwort(
-  raw: StoffpaketKi,
-  a: Pick<StoffpaketAuftrag, "fach" | "teile"> & { faehigkeiten: Pick<Skill, "id" | "name" | "area" | "subject">[]; schulart: string; klasse: number | null; schwierigkeit?: Difficulty },
+  raw: StoffpaketKi & { themen?: string[] },
+  a: Pick<StoffpaketAuftrag, "fach" | "teile" | "anzahl"> & { faehigkeiten: Pick<Skill, "id" | "name" | "area" | "subject">[]; schulart: string; klasse: number | null; schwierigkeit?: Difficulty },
   rng: () => number = Math.random,
 ): StoffpaketEntwurf {
   const will = new Set(a.teile);
@@ -281,14 +316,29 @@ export function stoffpaketAusAntwort(
   const thema = einzeilig(raw.thema || "", 120);
   const kats = kiKategorien(a.fach);
   const schwierigkeit = a.schwierigkeit ?? "mittel";
+  const anzahl = a.anzahl ?? ANZAHL;
+  // jedes Thema einmal, in der ersten Schreibweise
+  const themen: string[] = [];
+  for (const x of (raw.themen ?? []).map((t) => einzeilig(t ?? "", 60)).filter(Boolean)) {
+    if (themen.length < THEMEN_MAX && !themen.some((t) => t.toLowerCase() === x.toLowerCase())) themen.push(x);
+  }
+  // das Thema einer Aufgabe: wörtlich aus der Liste; sonst das eine, das darin steckt (oder umgekehrt); sonst keines
+  const themaVon = (s: string | undefined): string => {
+    const t = einzeilig(s ?? "", 60).toLowerCase();
+    if (!t) return "";
+    const genau = themen.find((x) => x.toLowerCase() === t);
+    if (genau) return genau;
+    const nah = themen.filter((x) => x.toLowerCase().includes(t) || t.includes(x.toLowerCase()));
+    return nah.length === 1 ? nah[0] : "";
+  };
 
   const blatt = (roh: StoffpaketKi["uebungsblatt"], name: Blatt): TaskDraft[] => {
     if (!will.has(name)) return [];
     const out: TaskDraft[] = [];
     const gesehen = new Set<string>();
-    roh.slice(0, ANZAHL[name] + 2).forEach((k, i) => {
+    roh.slice(0, anzahl[name] + 2).forEach((k, i) => {
       const wo = `${TEILE[name]}, Aufgabe ${i + 1}`;
-      if (out.length >= ANZAHL[name]) return;
+      if (out.length >= anzahl[name]) return;
       const typ = kats.find((c) => c.key === k.category);
       if (!typ) {
         weggelassen.push(`${wo}: unbekannter Aufgabentyp „${einzeilig(k.category, 30)}“.`);
@@ -326,7 +376,8 @@ export function stoffpaketAusAntwort(
       const key = [ohneReihenfolge(erste), ...rest].join("\n");
       if (gesehen.has(key)) return;
       gesehen.add(key);
-      out.push(t);
+      const thema = themaVon((k as { thema?: string }).thema);
+      out.push(thema ? { ...t, data: { ...t.data, thema } } : t);
     });
     return out;
   };
@@ -345,6 +396,7 @@ export function stoffpaketAusAntwort(
     lernpaket: will.has("praesentation") ? lernpaketDatei(raw.unterricht, { ...a, thema, skillIds, schwierigkeit, blaetter }) : null,
     spielkarten: will.has("spielkarten") ? spielkartenAus(raw.spielkarten ?? [], weggelassen) : "",
     weggelassen,
+    themen,
   };
 }
 

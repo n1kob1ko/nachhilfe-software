@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, ClipboardCheck, FileText, Gamepad2, Loader2, Pencil, Presentation, Printer, RotateCcw, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, FileText, Gamepad2, Loader2, Pencil, Presentation, Printer, RotateCcw, ShieldAlert, Gauge } from "lucide-react";
 import { nochmalStoffpaketAction, uebernimmStoffpaketAction, verwirfStoffpaketAction } from "@/app/stoffpaket-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { TabletSend } from "@/components/device/TabletSend";
@@ -8,6 +8,7 @@ import { FormKnopf } from "@/components/FormKnopf";
 import { LernzettelInhalt } from "@/components/Lernzettel";
 import { MathText } from "@/components/MathText";
 import { FolieVorschau } from "@/components/praesentation/KiVorschlag";
+import { TestAmpel } from "@/components/TestAmpel";
 import { PageHeader, Pill, Reveal } from "@/components/ui";
 import { budget } from "@/lib/ai/config";
 import { requireTeacher } from "@/lib/auth";
@@ -15,6 +16,7 @@ import { getPraesEntwurf } from "@/lib/praesentation-ki";
 import { getPraesentation } from "@/lib/praesentationen";
 import * as repo from "@/lib/repo";
 import { blaetterVon, getStoffpaket, kostenUsd } from "@/lib/stoffpaket";
+import { ampelVon, tageBis } from "@/lib/testpaket";
 import { spielkartenVon } from "@/lib/spielkarten";
 import { leseKarten } from "@/lib/spielkarten-text";
 import { runningUnitForStudent } from "@/lib/units";
@@ -25,6 +27,12 @@ const BLATT_HILFE = {
   vorbereitung: "Zum Einstieg: zeigt, was schon sitzt. Ein Versuch, keine Tipps.",
   uebung: "Zum Üben, mit Hilfen.",
   test: "Wie eine Schularbeit: ein Versuch, keine Tipps, mit Lösungen für dich.",
+} as const;
+/** Dieselben Blätter in einem Test-Paket („Test steht an“, lib/testpaket.ts). */
+const TEST_BLATT_HILFE = {
+  vorbereitung: "Zuerst am Tablet: zeigt je Thema, was schon sitzt. Ein Versuch, keine Tipps.",
+  uebung: "Zum Üben, mit Hilfen. Jede Antwort zählt für die Ampel.",
+  test: "Zum Schluss, wie der echte Test: ein Versuch, keine Tipps, mit Punkten und Note.",
 } as const;
 
 /**
@@ -39,18 +47,25 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
   if (!p || p.student_id !== Number(id)) notFound();
   const student = repo.getStudent(p.student_id)!;
   const first = student.name.split(" ")[0];
-  const back = { href: `/schueler/${student.id}/stoff`, label: "Stoff vorbereiten" };
+  // ein Test-Paket: dieselbe Seite mit anderen Worten, dazu die Ampel je Thema
+  const istTest = p.art === "test";
+  const back = istTest ? { href: `/schueler/${student.id}/test-steht-an`, label: "Test steht an" } : { href: `/schueler/${student.id}/stoff`, label: "Stoff vorbereiten" };
+  const kopf = istTest ? `Test steht an: ${student.name}` : `Stoff vorbereiten: ${student.name}`;
 
   if (p.status === "laeuft") {
     return (
       <>
-        <PageHeader title={`Stoff vorbereiten: ${student.name}`} back={back} />
+        <PageHeader title={kopf} back={back} />
         <AutoRefresh seconds={4} />
         <section className="panel grid max-w-[720px] gap-3 px-5 py-6" aria-live="polite" data-testid="stoffpaket-laeuft">
           <p className="flex items-center gap-3 text-[17px] font-semibold">
-            <Loader2 size={20} className="animate-spin text-accent" aria-hidden /> Wird erstellt: {p.schritt || "Unterlagen lesen"} …
+            <Loader2 size={20} className="animate-spin text-accent" aria-hidden /> {istTest ? "Das Test-Paket wird gebaut" : "Wird erstellt"}: {p.schritt || "Unterlagen lesen"} …
           </p>
-          <p className="text-[14.5px] text-ink-2">Das dauert meist 2 bis 5 Minuten. Du kannst die Seite schließen, es läuft weiter. Unter „Stoff vorbereiten“ beim Schüler findest du es wieder.</p>
+          <p className="text-[14.5px] text-ink-2">
+            {istTest
+              ? "Das dauert meist 3 bis 6 Minuten, weil jede Aufgabe ein zweites Mal geprüft wird. Du kannst die Seite schließen, es läuft weiter. Unter „Test steht an“ beim Schüler findest du es wieder."
+              : "Das dauert meist 2 bis 5 Minuten. Du kannst die Seite schließen, es läuft weiter. Unter „Stoff vorbereiten“ beim Schüler findest du es wieder."}
+          </p>
         </section>
       </>
     );
@@ -59,7 +74,7 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
   if (p.status === "fehler" || p.status === "verworfen") {
     return (
       <>
-        <PageHeader title={`Stoff vorbereiten: ${student.name}`} back={back} />
+        <PageHeader title={kopf} back={back} />
         <section className="panel grid max-w-[720px] gap-3 px-5 py-5" data-testid="stoffpaket-fehler">
           <p className="text-[15.5px]">{p.status === "verworfen" ? "Verworfen. Beim Schüler ist nichts davon angekommen." : p.fehler || "Das hat nicht geklappt."}</p>
           {p.status === "fehler" && (
@@ -84,13 +99,16 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
   const targets = unit ? [{ unitId: unit.id, student: first }] : [];
   const fertig = p.status === "fertig";
   const pruefung = p.pruefung_id ? repo.getTest(p.pruefung_id) : null;
+  const ampel = istTest ? ampelVon(p) : null;
+  const tag = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
+  const kurzcheck = blaetter.find((b) => b.blatt === "vorbereitung");
 
   return (
     <>
       <PageHeader
         title={p.thema || "Stoff"}
         back={back}
-        subtitle={`${p.fach} · für ${student.name}${usd > 0 ? ` · hat ${cent < 1 ? "unter 1" : cent} Cent gekostet` : ""}`}
+        subtitle={`${p.fach}${istTest && pruefung ? ` · ${pruefung.kind || "Test"} am ${tag(pruefung.date)} (${tageBis(pruefung.date).text})` : ""} · für ${student.name}${usd > 0 ? ` · hat ${cent < 1 ? "unter 1" : cent} Cent gekostet` : ""}`}
       />
       <div className="grid max-w-[1000px] gap-6">
         {sp.fehler && (
@@ -100,9 +118,15 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
         )}
         {fertig ? (
           <section className="panel grid gap-3 px-5 py-4" data-testid="stoffpaket-fertig">
-            <p className="text-[15.5px]">
-              Alles ist fertig. Schau es kurz durch. Mit <span className="font-semibold">„Alles übernehmen“</span> steht der Ablauf mit der Präsentation für die {unit ? "laufende" : "nächste"} Einheit bereit und der Lernzettel{spielkarten.length ? " und die Spielkarten" : ""} in {first}s App. Die Blätter schickst du dann aufs Tablet oder druckst sie.
-            </p>
+            {istTest ? (
+              <p className="text-[15.5px]">
+                Das Test-Paket ist fertig, jede Aufgabe wurde ein zweites Mal geprüft. Schau es kurz durch. Mit <span className="font-semibold">„Alles übernehmen“</span> steht der Lernzettel{spielkarten.length ? " mit den Spielkarten" : ""} in {first}s App, und du schickst als Erstes den Kurzcheck aufs Tablet.
+              </p>
+            ) : (
+              <p className="text-[15.5px]">
+                Alles ist fertig. Schau es kurz durch. Mit <span className="font-semibold">„Alles übernehmen“</span> steht der Ablauf mit der Präsentation für die {unit ? "laufende" : "nächste"} Einheit bereit und der Lernzettel{spielkarten.length ? " und die Spielkarten" : ""} in {first}s App. Die Blätter schickst du dann aufs Tablet oder druckst sie.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <form action={uebernimmStoffpaketAction.bind(null, p.id)}>
                 <FormKnopf className="btn btn-primary" icon={<CheckCircle2 size={16} aria-hidden />} data-testid="stoffpaket-uebernehmen">
@@ -120,11 +144,27 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
           <section className="panel flex flex-wrap items-center gap-3 px-5 py-4" data-testid="stoffpaket-uebernommen">
             <CheckCircle2 size={18} className="shrink-0 text-green" aria-hidden />
             <p className="min-w-0 flex-1 text-[15px]">Übernommen. {sp.ziel || "Der Lernzettel steht in der Schüler-App."}</p>
+            {istTest && unit && kurzcheck?.id && ampel && !ampel.blaetter.vorbereitung.bearbeitet && <TabletSend targets={targets} worksheetId={kurzcheck.id} small />}
             {unit && (
               <Link href={`/einheiten/${unit.id}`} className="btn btn-secondary btn-sm">
                 Zur Einheit
               </Link>
             )}
+          </section>
+        )}
+
+        {ampel && (
+          <section className="panel grid gap-3 px-5 py-5" aria-label="Ampel je Thema" data-testid="testpaket-ampel">
+            <div className="flex flex-wrap items-center gap-2">
+              <Gauge size={18} className="text-accent" aria-hidden />
+              <h2 className="min-w-0 flex-1 text-[17px] font-semibold">Wo {first} steht</h2>
+              <span className="num text-[13px] text-ink-3">
+                {ampel.bearbeitet} von {ampel.aufgaben} Aufgaben beantwortet
+              </span>
+            </div>
+            <TestAmpel ampel={ampel} />
+            <p className="text-[13px] text-ink-3">Die Ampel rechnet nur aus dem, was {first} an den Aufgaben dieses Pakets beantwortet hat: je Thema die letzten 6 Aufgaben. Sicher heißt mindestens 85 % richtig.</p>
+            {!fertig && !unit && <p className="text-[13.5px] text-ink-2">Aufs Tablet schicken geht, sobald die Einheit mit {first} läuft.</p>}
           </section>
         )}
 
@@ -211,7 +251,7 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
                 <div className="flex flex-wrap items-center gap-2">
                   <ClipboardCheck size={18} className="text-accent" aria-hidden />
                   <h2 className="min-w-0 flex-1 text-[17px] font-semibold">
-                    {b.blatt === "test" && pruefung ? `Probeschularbeit zur ${pruefung.kind || "Prüfung"} am ${Number(pruefung.date.slice(8, 10))}.${Number(pruefung.date.slice(5, 7))}.` : b.titel}
+                    {istTest ? b.titel : b.blatt === "test" && pruefung ? `Probeschularbeit zur ${pruefung.kind || "Prüfung"} am ${tag(pruefung.date)}` : b.titel}
                     {b.id && <span className="font-normal text-ink-3"> · {tasks.length} Aufgaben</span>}
                   </h2>
                   {bearbeitet ? (
@@ -226,12 +266,13 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
                   <p className="text-[14.5px] text-ink-2">Dafür hat die KI keine brauchbaren Aufgaben geliefert.</p>
                 ) : (
                   <>
-                    <p className="text-[14px] text-ink-2">{BLATT_HILFE[b.blatt]}</p>
+                    <p className="text-[14px] text-ink-2">{(istTest ? TEST_BLATT_HILFE : BLATT_HILFE)[b.blatt]}</p>
                     <ol className="grid list-decimal gap-1 pl-6 text-[14.5px]">
                       {tasks.map((t) => (
                         <li key={t.id} className="min-w-0">
                           <span className="line-clamp-2">
                             <MathText text={t.prompt} />
+                            {istTest && t.data.thema ? <span className="text-ink-3"> · {t.data.thema}</span> : null}
                           </span>
                         </li>
                       ))}

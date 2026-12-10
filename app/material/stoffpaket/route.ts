@@ -13,11 +13,13 @@ const fail = (error: string, status = 400, materials?: number[]) => Response.jso
 
 /** So heißen die Fotos beim Schüler (Mehr › Material). */
 const TITEL = "Stoff vorbereiten";
+const TITEL_TEST = "Stoff für den Test";
 
 /**
  * „Stoff vorbereiten“ (lib/stoffpaket.ts): Fotos oder PDFs (`datei`, gespeichert als Material des Schülers), vorhandenes
  * Material (`material`), der Text der Lehrkraft (`text`), das Fach (`fach`), die gewählten Teile (`teil`) und ob auf den
- * Blättern kein Name steht (`keine_namen`). Startet den Lauf und gibt seine Id zurück; die Seite des Laufs zeigt den
+ * Blättern kein Name steht (`keine_namen`). Mit `test=1` wird es ein Test-Paket („Test steht an“, lib/testpaket.ts): `datum`
+ * ist der Tag des Tests, `pruefung` eine schon eingetragene Prüfung, `art` die Art einer neuen. Startet den Lauf und gibt seine Id zurück; die Seite des Laufs zeigt den
  * Fortschritt. Ein Route Handler, kein Server Action, weil Fotos größer sein können als das Limit einer Action; außerhalb
  * des Proxys aus demselben Grund, daher prüft er die Sitzung selbst.
  */
@@ -50,12 +52,13 @@ export async function POST(request: Request) {
   if (files.length + vorhanden.length > 0 && !keinName) return fail("Bitte bestätigen, dass auf den Blättern kein Name steht (oder er abgedeckt ist).");
   const fach = String(form.get("fach") ?? "").trim();
   if (!fach) return fail("Bitte ein Fach wählen.");
+  const istTest = form.get("test") === "1";
   const materialIds: number[] = [...vorhanden];
   for (const file of files) {
     const data = Buffer.from(await file.arrayBuffer());
     if (!sniffType(data)) return fail("Bitte Fotos (JPG, PNG, WebP) oder PDFs wählen.", 400, materialIds);
     try {
-      const id = saveUpload({ name: file.name, data }, { title: TITEL, subject: fach, studentId: student.id, teacherId: teacher.id }).id;
+      const id = saveUpload({ name: file.name, data }, { title: istTest ? TITEL_TEST : TITEL, subject: fach, studentId: student.id, teacherId: teacher.id }).id;
       if (!materialIds.includes(id)) materialIds.push(id);
     } catch (e) {
       return fail(e instanceof Error ? e.message : "Eine Datei konnte nicht gespeichert werden.", 400, materialIds);
@@ -72,6 +75,7 @@ export async function POST(request: Request) {
     materialIds,
     teile,
     keinName,
+    ...(istTest ? { test: { datum: String(form.get("datum") ?? ""), art: String(form.get("art") ?? ""), pruefungId: Number(form.get("pruefung")) || null } } : {}),
   });
   if ("fehler" in out) return fail(out.fehler, 400, materialIds);
   revalidatePath(`/schueler/${student.id}`);

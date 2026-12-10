@@ -134,6 +134,8 @@ export type TaskDraft = {
     heft?: { teil: number; uebung: number };
     /** Vokabeltrainer: a key of the asked word that does not show it (lib/vokabeln.ts wortSchluessel); one word once on a sheet. */
     wort?: string;
+    /** Test-Paket (lib/testpaket.ts): das Thema des Prüfungsstoffs, zu dem die Aufgabe gehört; daraus entsteht die Ampel je Thema. */
+    thema?: string;
     /** Aufgabe mit Bild: Zahlenstrahl, Koordinatensystem oder Figur (lib/figur.ts). Die Antwort steht
      *  trotzdem in answer; das Bild enthält die Zahlen, aus denen sie berechnet wurde. Schülerinnen und
      *  Schüler bekommen nur das fertige SVG ohne Lösung, nie diese Angaben. */

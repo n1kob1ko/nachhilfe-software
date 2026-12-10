@@ -108,6 +108,31 @@ KI-Anfrage zu **Lernzettel**, Vorbereitungstest, Übungsblatt, Test mit Lösunge
 Einheit bereit ([docs/stoff-vorbereiten.md](docs/stoff-vorbereiten.md)).
 _Avoid_: Stoffpaket (nur im Code). Nicht verwechseln mit **Foto vom Stoff** (eine Übung in der laufenden Einheit)
 
+**Test steht an**:
+Der Weg für einen Schüler, der kurz vor einem Test mit dem Stoff kommt (`/schueler/[id]/test-steht-an`,
+`lib/testpaket.ts`): Fach, Datum des Tests und Fotos vom Stoff, sonst nichts. Das Datum ist frei wählbar; ist im
+Fach schon ein Test eingetragen, steht sein Datum schon da, sonst wird der Test dabei eingetragen. Daraus
+entsteht das **Test-Paket** ([docs/test-steht-an.md](docs/test-steht-an.md)).
+_Avoid_: Test anlegen, Prüfungsvorbereitung starten
+
+**Test-Paket**:
+Alles für einen Test aus einem Lauf: **Lernzettel**, **Kurzcheck**, Übungen, Probetest und **Spielkarten**, der
+Stoff in 3 bis 6 Themen geteilt, jede Aufgabe mit ihrem Thema, jede von einer zweiten KI-Anfrage nachgerechnet.
+Im Code ein Stoffpaket mit `art = 'test'`, gebunden an die Prüfung.
+_Avoid_: Testmappe, Vorbereitungspaket. Nicht verwechseln mit **Stoff vorbereiten** (ohne Test, mit
+Präsentation) und dem **Lernpaket** (der Unterrichtsablauf)
+
+**Kurzcheck**:
+Die 8 kurzen Aufgaben am Anfang eines **Test-Pakets**, je Thema gleich viele, am Tablet im Testmodus (ein
+Versuch, keine Hilfen). Er zeigt, welche Themen schon sitzen.
+_Avoid_: Einstufung, Vortest. Nicht verwechseln mit dem **Minitest** (zum Stoff der letzten Einheit, ohne KI)
+
+**Ampel je Thema**:
+Je Thema eines **Test-Pakets**, wo der Schüler steht: noch offen, fehlt, wackelt oder sicher. Gerechnet nur aus
+seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, sicher ab 85 %), immer mit Wort und
+Zeichen (`lib/testpaket.ts` `ampelVon`, `components/TestAmpel.tsx`).
+_Avoid_: Fortschritt, Lernstand (das ist der Stand je **Fähigkeit** über alle Übungen)
+
 **Ganzes Blatt**:
 Eine Übung am Gerät mit allen Aufgaben untereinander wie auf Papier, statt einer nach der anderen (`lib/blatt.ts`).
 Gilt für die Blätter aus **Stoff vorbereiten** und jede Übung, bei der die Lehrkraft „Am Tablet: Ganzes Blatt“ wählt.
