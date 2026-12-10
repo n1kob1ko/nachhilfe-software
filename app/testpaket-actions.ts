@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { resendAction } from "@/app/device-actions";
 import { requireTeacher } from "@/lib/auth";
 import { datumLabel } from "@/lib/planung/zeit";
+import * as repo from "@/lib/repo";
 import { getStoffpaket, setzeNachschub, verschiebeTest } from "@/lib/stoffpaket";
 import { nimmEinschaetzungZurueck, schaetzeEin } from "@/lib/testpaket";
+import { kopiereTestpaket } from "@/lib/testpaket-kopie";
 import { gibMit, nachschubLaeuft, starteNachschub } from "@/lib/testpaket-nachschub";
 import { runningUnitForStudent } from "@/lib/units";
 
@@ -87,4 +89,21 @@ export async function erneutSendenAction(paketId: number, assignmentId: number, 
   await resendAction(assignmentId);
   revalidatePath("/", "layout");
   redirect(ziel(zurueck, p.student_id, p.id));
+}
+
+/**
+ * „Auch für einen weiteren Schüler“ (lib/testpaket-kopie.ts): das fertige Test-Paket wird kopiert, ohne die KI zu fragen.
+ * `zielFest` = der Schüler steht schon fest (das Angebot bei „Test steht an“), sonst kommt er aus dem Formular. Danach die
+ * Seite der Kopie; geht es nicht, die Seite, von der der Tipp kam, mit dem Grund.
+ */
+export async function kopiereTestpaketAction(paketId: number, zielFest: number | null, formData: FormData) {
+  const { t, p } = await paketFuer(paketId);
+  const zielId = zielFest ?? Number(formData.get("ziel"));
+  const datum = String(formData.get("datum") ?? "");
+  const out = kopiereTestpaket(paketId, zielId, t.id, { datum });
+  if ("fehler" in out) redirect(`${zielFest ? `/schueler/${zielFest}/test-steht-an` : `/schueler/${p.student_id}/stoff/${p.id}`}?fehler=${encodeURIComponent(out.fehler)}`);
+  revalidatePath("/", "layout");
+  const von = repo.getStudent(p.student_id)?.name.split(" ")[0] ?? "";
+  const text = out.neu ? `Das Test-Paket${von ? ` von ${von}` : ""} steht jetzt auch hier bereit, ohne neue KI-Kosten. Der Lernzettel ist in der Schüler-App.` : "Dieses Test-Paket war schon da.";
+  redirect(`/schueler/${zielId}/stoff/${out.id}?ziel=${encodeURIComponent(text)}`);
 }

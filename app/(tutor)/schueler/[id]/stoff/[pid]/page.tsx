@@ -9,6 +9,7 @@ import { LernzettelInhalt } from "@/components/Lernzettel";
 import { MathText } from "@/components/MathText";
 import { FolieVorschau } from "@/components/praesentation/KiVorschlag";
 import { TestAmpel } from "@/components/TestAmpel";
+import { PaketFuerWeitere } from "@/components/test/PaketKopie";
 import { TestAbschluss, TestFahrplan } from "@/components/test/TestFahrplan";
 import { PageHeader, Pill, Reveal } from "@/components/ui";
 import { budget } from "@/lib/ai/config";
@@ -18,6 +19,7 @@ import { getPraesentation } from "@/lib/praesentationen";
 import * as repo from "@/lib/repo";
 import { blaetterVon, getStoffpaket, kostenUsd } from "@/lib/stoffpaket";
 import { ampelVon, FENSTER, MIN_SICHER, SICHER_AB, tageBis } from "@/lib/testpaket";
+import { kopieVon, kopieZiele } from "@/lib/testpaket-kopie";
 import { fahrplanVon } from "@/lib/testplan";
 import { spielkartenVon } from "@/lib/spielkarten";
 import { leseKarten } from "@/lib/spielkarten-text";
@@ -106,13 +108,15 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
   const tag = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
   const fahrplan = istTest ? fahrplanVon(p) : null;
   const hier = `/schueler/${student.id}/stoff/${p.id}`;
+  // übernommen von einem anderen Schüler (lib/testpaket-kopie.ts): das steht oben, und Kosten gab es keine
+  const uebernommenVon = istTest ? kopieVon(p) : null;
 
   return (
     <>
       <PageHeader
         title={p.thema || "Stoff"}
         back={back}
-        subtitle={`${p.fach}${istTest && pruefung ? ` · ${pruefung.kind || "Test"} am ${tag(pruefung.date)} (${tageBis(pruefung.date).text})` : ""} · für ${student.name}${usd > 0 ? ` · hat ${cent < 1 ? "unter 1" : cent} Cent gekostet` : ""}`}
+        subtitle={`${p.fach}${istTest && pruefung ? ` · ${pruefung.kind || "Test"} am ${tag(pruefung.date)} (${tageBis(pruefung.date).text})` : ""} · für ${student.name}${usd > 0 ? ` · hat ${cent < 1 ? "unter 1" : cent} Cent gekostet` : ""}${uebernommenVon ? ` · übernommen von ${uebernommenVon}` : ""}`}
       />
       <div className="grid max-w-[1000px] gap-6">
         {sp.fehler && (
@@ -155,6 +159,9 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
             )}
           </section>
         )}
+
+        {/* zwei Schüler, derselbe Stoff: das Paket mit einem Tipp auch für den zweiten, ohne die KI noch einmal zu fragen */}
+        {istTest && <PaketFuerWeitere paketId={p.id} name={first} ziele={kopieZiele(p)} datum={pruefung?.date ?? null} />}
 
         {/* übernommen: der nächste Schritt bis zum Test, mit den Einheiten aus dem Stundenplan (lib/testplan.ts) */}
         {fahrplan && !fertig && <TestFahrplan f={fahrplan} name={first} unitId={unit?.id ?? null} zurueck={hier} voll stand={false} />}

@@ -119,6 +119,8 @@ _Avoid_: Test anlegen, Prüfungsvorbereitung starten
 Alles für einen Test aus einem Lauf: **Lernzettel**, **Kurzcheck**, Übungen, Probetest und **Spielkarten**, der
 Stoff in 3 bis 6 Themen geteilt, jede Aufgabe mit ihrem Thema, jede von einer zweiten KI-Anfrage nachgerechnet.
 Im Code ein Stoffpaket mit `art = 'test'`, gebunden an die Prüfung.
+Lernt ein zweiter Schüler denselben Stoff, wird das fertige Paket für ihn **übernommen** (kopiert, ohne KI;
+`lib/testpaket-kopie.ts`): eigenes Paket, eigene Blätter, eigene Ampel.
 _Avoid_: Testmappe, Vorbereitungspaket. Nicht verwechseln mit **Stoff vorbereiten** (ohne Test, mit
 Präsentation) und dem **Lernpaket** (der Unterrichtsablauf)
 

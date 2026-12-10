@@ -2033,6 +2033,9 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   // neue Aufgaben zu einem Thema oder die Übungsblätter für zu Hause, die gerade entstehen (lib/testpaket-nachschub.ts):
   // JSON { status: laeuft | fertig | fehler, was, seit, fehler }, leer = nie gestartet
   ["stoffpakete", "nachschub", "TEXT NOT NULL DEFAULT ''"],
+  // ein Test-Paket, das für einen weiteren Schüler übernommen wurde (lib/testpaket-kopie.ts, niko 2026-12-10): die id des
+  // Pakets, das die KI wirklich gebaut hat; leer = selbst gebaut. Ohne Fremdschlüssel: die Kopie bleibt, wenn das erste weg ist.
+  ["stoffpakete", "kopie_von", "INTEGER"],
 ];
 
 /** Teachers to start with; more can be added later. */

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { StoffpaketForm } from "@/components/StoffpaketForm";
 import { TestAmpel } from "@/components/TestAmpel";
+import { PaketAngebote } from "@/components/test/PaketKopie";
 import { PageHeader, Pill } from "@/components/ui";
 import { requireTeacher } from "@/lib/auth";
 import { einheitFuerKeinName, keinNameBestaetigt } from "@/lib/kein-name";
@@ -10,6 +11,7 @@ import { PRUEFUNGSARTEN } from "@/lib/pruefungsarten";
 import * as repo from "@/lib/repo";
 import { faecherZurWahl, kostenSchaetzung, stoffpaketMoeglich, vorschlagFach } from "@/lib/stoffpaket";
 import { ampelVon, eingetrageneTests, tageBis, testpaketeVon } from "@/lib/testpaket";
+import { kopieAngebote } from "@/lib/testpaket-kopie";
 import { wienerDatum } from "@/lib/planung/zeit";
 import { runningUnitForStudent } from "@/lib/units";
 import { materialZurWahl } from "@/lib/vorgabe";
@@ -23,7 +25,7 @@ const ARTEN = ["Test", ...PRUEFUNGSARTEN.filter((a) => a !== "Test" && a !== "Mi
  * „Test steht an“ (lib/testpaket.ts): Fach, Datum und Fotos vom Stoff, daraus baut die App das Test-Paket. Das Datum ist frei
  * wählbar; ist im Fach schon ein Test eingetragen, steht sein Datum schon da. Darunter die Test-Pakete des Schülers mit Ampel.
  */
-export default async function TestStehtAnPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pruefung?: string; verworfen?: string }> }) {
+export default async function TestStehtAnPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pruefung?: string; verworfen?: string; fehler?: string }> }) {
   const teacher = await requireTeacher();
   const student = repo.getStudent(Number((await params).id));
   if (!student) notFound();
@@ -44,6 +46,13 @@ export default async function TestStehtAnPage({ params, searchParams }: { params
       />
       <div className="grid max-w-[900px] grid-cols-1 gap-6">
         {sp.verworfen && <p className="rounded-2xl bg-panel px-4 py-3 text-[15px] text-ink-2">Verworfen. Beim Schüler ist nichts davon angekommen. Der Test bleibt bei den Prüfungen eingetragen.</p>}
+        {sp.fehler && (
+          <p role="alert" className="rounded-2xl bg-red-wash px-4 py-3 text-[15px] text-red">
+            {sp.fehler}
+          </p>
+        )}
+        {/* ein anderer Schüler derselben Schulstufe hat das Paket schon: übernehmen statt noch einmal bauen */}
+        <PaketAngebote studentId={student.id} name={first} angebote={kopieAngebote(student)} />
         <section className="panel px-5 py-5">
           <StoffpaketForm
             studentId={student.id}
