@@ -11,8 +11,11 @@ import type * as repo from "@/lib/repo";
 import { SteinBild } from "./FunkelSteine";
 import { PhantomGesicht } from "./PhantomGesicht";
 
-/** Pro Fach stehen so viele Spiele offen da (die passendsten zuerst), der Rest hinter „Alle … zeigen“. */
-const PRO_FACH = 4;
+/**
+ * So viele Spiele stehen offen da (niko, 9.12.2026: „zu viele Spiele“, „sehr unübersichtlich“): „Für dich“, die Spiele mit einem
+ * Anlass (Test, Stoff der letzten Einheit) und dann die passendsten bis zu dieser Zahl. Alles andere liegt hinter „Mehr Spiele“.
+ */
+const OFFEN = 5;
 
 /** Warum ein Spiel gerade passt, kurz für das Schild auf der Kachel. */
 const SCHILD: Partial<Record<SpielVorschlag["quelle"], string>> = { pruefung: "Schularbeit", stoff: "Dein Stoff", einheit: "Letzte Einheit", lernstand: "Üben lohnt sich" };
@@ -181,9 +184,16 @@ export function SpieleListe({
       </li>
     );
   };
-  // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass aufgeklappt
+  // offen: „Für dich“, die Spiele mit Anlass, dann die passendsten Spiele bis OFFEN; der Rest hinter „Mehr Spiele“
+  const mitAnlass = [geometrie?.grund, reported?.grund, funktionen?.grund, physik?.grund, oesterreich?.grund, biotest?.grund, bio?.grund, blatt?.grund, europa?.grund, phantom?.grund].filter(Boolean).length;
+  const alle = [...new Set(vorschlaege.map((v) => v.art))];
+  const oben = alle.filter((a) => a !== erstes.art).slice(0, Math.max(0, OFFEN - 1 - mitAnlass));
+  const nichtOffen = new Set<SpielArt>([erstes.art, ...oben]);
+  const rest = faecher.map((f) => ({ fach: f.fach, spiele: f.spiele.filter((a) => !nichtOffen.has(a)) })).filter((f) => f.spiele.length > 0);
+  // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass darunter
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
   const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
+  const mehr = halle + rest.reduce((n, f) => n + f.spiele.length, 0) + weitere;
   return (
     <>
       {/* das Spiel, das gerade am besten passt */}
@@ -221,8 +231,18 @@ export function SpieleListe({
       {europa?.grund && europaKachel}
       {phantom?.grund && phantomKachel}
 
+      {oben.length > 0 && (
+        <ul className="staffel mt-3 grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="spiele-oben">
+          {oben.map((art) => kachel(art, SPIEL_FACH[art]))}
+        </ul>
+      )}
+
+      {mehr > 0 && (
+        <section className="mt-9" data-testid="spiele-mehr">
+          <Aufklappen label={`Mehr Spiele (${mehr})`}>
+            <div className="grid gap-7">
       {halle > 0 && (
-        <section className="mt-9" aria-labelledby="spiele-halle" data-testid="spiele-halle">
+        <section className="min-w-0" aria-labelledby="spiele-halle" data-testid="spiele-halle">
           <h2 id="spiele-halle" className="mb-3 flex items-baseline gap-2 text-[18px] font-semibold">
             Spielhalle
             <span className="text-[14px] font-normal text-ink-3">{halle} Spiele mit Punkten{halle > 1 ? " · wischen" : ""}</span>
@@ -377,26 +397,23 @@ export function SpieleListe({
         </section>
       )}
 
-      {faecher.map(({ fach, spiele }) => (
-        <section key={fach} className="mt-9" aria-labelledby={`spiele-${fach}`}>
+      {rest.map(({ fach, spiele }) => (
+        <section key={fach} className="min-w-0" aria-labelledby={`spiele-${fach}`}>
           <h2 id={`spiele-${fach}`} className="mb-3 flex items-baseline gap-2 text-[18px] font-semibold">
             {fach}
             <span className="text-[14px] font-normal text-ink-3">{spiele.length === 1 ? "1 Spiel" : `${spiele.length} Spiele`}</span>
           </h2>
-          <ul className="staffel grid grid-cols-2 gap-3 md:grid-cols-3" data-testid={`spiele-${fach.toLowerCase()}`}>
-            {spiele.slice(0, PRO_FACH).map((art) => kachel(art, fach))}
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3" data-testid={`spiele-${fach.toLowerCase()}`}>
+            {spiele.map((art) => kachel(art, fach))}
           </ul>
-          {spiele.length > PRO_FACH && (
-            <Aufklappen label={`Alle ${spiele.length} zeigen`} className="mt-3" testid={`spiele-${fach.toLowerCase()}-mehr`}>
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">{spiele.slice(PRO_FACH).map((art) => kachel(art, fach))}</ul>
-            </Aufklappen>
-          )}
         </section>
       ))}
 
       {weitere > 0 && (
-        <section className="mt-9" data-testid="spiele-weitere">
-          <Aufklappen label={`Weitere Spiele (${weitere})`}>
+        <section className="min-w-0" aria-labelledby="spiele-weitere" data-testid="spiele-weitere">
+          <h2 id="spiele-weitere" className="mb-3 text-[18px] font-semibold">
+            Zu einem Thema
+          </h2>
             <div className="space-y-3">
               {biotest && !biotest.grund && <BioTestKachel {...biotest} />}
               {bio && !bio.grund && <BioKachel {...bio} />}
@@ -407,6 +424,9 @@ export function SpieleListe({
               {reported && !reported.grund && <ReportedKachel {...reported} />}
               {physik && !physik.grund && <PhysikKachel {...physik} />}
               {europa && !europa.grund && europaKachel}
+            </div>
+        </section>
+      )}
             </div>
           </Aufklappen>
         </section>

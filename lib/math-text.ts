@@ -41,11 +41,18 @@ export function splitFractions(text: string): MathPart[] {
   return out;
 }
 
+/**
+ * Einheiten aus zwei einzelnen Buchstaben sind kein Bruch aus zwei Variablen: „Rechne 36 km/h in m/s um“ zeigte „km/h“ in der
+ * Zeile und „m/s“ mit Bruchstrich (Physik-Test mit echter KI, 10.12.2026). Längere Einheiten („km/h“, „g/cm³“) waren nie betroffen.
+ */
+const EINHEITEN = new Set(["m/s", "m/s^2", "m/h", "g/l", "l/s", "l/h", "J/s", "J/K", "N/m", "V/A"]);
+
 /** Fractions written without spaces: "3/4", "x^2/x^9", "(a+b)/2". */
 function splitTight(text: string): MathPart[] {
   const out: MathPart[] = [];
   let last = 0;
   for (const m of text.matchAll(FRACTION)) {
+    if (EINHEITEN.has(`${m[2]}/${m[3]}`)) continue;
     const at = m.index ?? 0;
     if (at > last) out.push(text.slice(last, at));
     out.push({ minus: m[1] === "-", num: unwrap(m[2]), den: unwrap(m[3]) });

@@ -15,6 +15,7 @@ import { regenerateReadingQuestion } from "./lesen-draft";
 import { referenzVorbilder } from "./referenz";
 import * as repo from "./repo";
 import { klassenLabel, schulstufe } from "./school";
+import { fachHatFaehigkeiten } from "./lehrplan";
 import { activeMaterial, materialLabel, materialSkills, MATERIAL_SOURCES } from "./current-material";
 import { tagMonat } from "./datum";
 import { daysUntil, dayOf } from "./exams";
@@ -697,10 +698,11 @@ export function blankTask(format: TaskType, skillId: string | null, category: st
 const FREI_OHNE_LOESUNG = "Musterlösung, Erwartung oder Lösungsweg fehlt.";
 const OHNE_FAEHIGKEIT = "Bitte eine Fähigkeit zuordnen.";
 
-export function checkTask(t: TaskDraft): string | null {
+export function checkTask(t: TaskDraft, o: { ohneFaehigkeit?: boolean } = {}): string | null {
   // leer ist auch ein Lückentext, der nur aus Lücken und „…“ besteht
   if (!t.prompt.trim() || t.prompt.split(GAP).every((p) => !p.replace(/…/g, "").trim())) return "Die Aufgabenstellung fehlt.";
-  if (!t.skillId) return OHNE_FAEHIGKEIT;
+  // in einem Fach ohne Fähigkeiten (lib/lehrplan.ts fachHatFaehigkeiten) gibt es nichts zuzuordnen
+  if (!t.skillId && !o.ohneFaehigkeit) return OHNE_FAEHIGKEIT;
   // Matura-Formate: fünf Antworten, zwei richtige bei 2 aus 5, je drei Satzteile, vier Antworten zu zwei Aussagen
   const matura = pruefeMatura(t) ?? pruefeEnglisch(t);
   if (matura) return matura;
@@ -762,7 +764,7 @@ export function normalizeTask(t: TaskDraft): TaskDraft {
     out.answer = { ...out.answer, accepted, fixes };
   }
   if (out.type === "rechenweg") {
-    out.data = { ...(out.data.start?.trim() ? { start: out.data.start.trim() } : {}), ...(out.data.variable?.trim() ? { variable: out.data.variable.trim().slice(0, 1) } : {}), ...(out.data.figure ? { figure: out.data.figure } : {}) };
+    out.data = { ...(out.data.start?.trim() ? { start: out.data.start.trim() } : {}), ...(out.data.variable?.trim() ? { variable: out.data.variable.trim().slice(0, 1) } : {}), ...(out.data.figure ? { figure: out.data.figure } : {}), ...(out.data.thema ? { thema: out.data.thema } : {}) };
     out.answer = { ...out.answer, accepted: (out.answer.accepted ?? []).map((a) => a.trim()).filter(Boolean), unit: out.answer.unit?.trim() || null };
     out.solutionSteps = (out.solutionSteps ?? []).map((l) => l.trim()).filter(Boolean);
   }
@@ -835,7 +837,7 @@ export function releaseWorksheet(worksheetId: number, studentId: number | null, 
   // für die Note) haben, wie „Übernehmen“ sie anlegt: die Lehrkraft bewertet sie selbst
   const eigeneProbe = Boolean(w?.probe_test_id && externDaten(w));
   const bad = tasks
-    .map((t, i) => [i + 1, checkTask(t)] as const)
+    .map((t, i) => [i + 1, checkTask(t, { ohneFaehigkeit: w ? !fachHatFaehigkeiten(w.subject) : false })] as const)
     .filter(([, e]) => e && !(eigeneProbe && (e === FREI_OHNE_LOESUNG || e === OHNE_FAEHIGKEIT)));
   if (bad.length) return { error: `Aufgabe ${bad[0][0]}: ${bad[0][1]}` };
   const wish = o.quickRound ?? (w ? settingsOf(w).quickRound === true : false);
@@ -852,7 +854,7 @@ export function sendSingleTask(taskId: number, studentId: number, teacherId: num
   const task = repo.getTask(taskId);
   const w = task ? repo.getWorksheet(task.worksheet_id) : null;
   if (!task || !w) return { error: "Aufgabe nicht gefunden." };
-  const problem = checkTask(task);
+  const problem = checkTask(task, { ohneFaehigkeit: !fachHatFaehigkeiten(w.subject) });
   if (problem) return { error: problem };
   const id = repo.duplicateWorksheet(w.id, { taskIds: [taskId], studentId, teacherId, status: "freigegeben", title: `${w.title} · Aufgabe ${task.position}` });
   if (!id) return { error: "Aufgabe nicht gefunden." };

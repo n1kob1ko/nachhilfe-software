@@ -28,6 +28,13 @@ export function mitBlatt(settings: string | null | undefined, an: boolean): stri
   return JSON.stringify({ ...s, blatt: an });
 }
 
+/**
+ * „Weiß ich nicht“ im Test am ganzen Blatt (niko 10.12.2026, Kurzcheck eines Test-Pakets): der Schüler sagt es, statt zu raten.
+ * Die Aufgabe ist damit abgeschlossen und zählt als nicht gekonnt; so steht sie als Antwort und als Fehlerbezeichnung da.
+ */
+export const WEISS_NICHT = "weiß ich nicht";
+export const WEISS_NICHT_ANTWORT = "(weiß ich nicht)";
+
 /** Ab so vielen Minuten an derselben Aufgabe ohne Abschluss sieht die Lehrkraft „hängt fest“. */
 export const HAENGT_MINUTEN = { uebung: 5, test: 8 } as const;
 /** Ab so vielen falschen Versuchen an derselben Aufgabe (nur Übung; im Test gibt es einen Versuch). */

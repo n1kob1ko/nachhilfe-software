@@ -235,3 +235,106 @@ test("niko 29.11.: eine Mathe-Übung wird beim Senden aufs Tablet ein Heft, egal
     ki.aus();
   }
 });
+
+test("Test-Fahrplan: ein Blatt zum Rechnen aus einem Test-Paket geht in jedem Fach als Heft mit Kästchen, auch der Probetest; Kurzcheck und Wissensfragen bleiben zum Antippen", async () => {
+  const s = await setup();
+  const { zeigeUebung } = await import("./tafel-senden");
+  const physik = s.units.startUnit(s.teacher.id, s.repo.createStudent({ name: "Timo Rechtl", grade: 7, klasse: 3, teacher_id: s.teacher.id, school: "", school_type: "Mittelschule", subjects: ["Physik"], current_topics: "", strengths_note: "", weaknesses_note: "", goals: "", notes: "" }), { subject: "Physik", at: Date.now() - 10 * 60_000 }).unit;
+  const rechnung = (prompt: string) => draft({ type: "calc", prompt, answer: { accepted: ["20"], mode: "value" } });
+  const wissen = (prompt: string) => draft({ type: "mc", prompt, data: { options: ["Meter", "Sekunde", "Newton"] }, answer: { correct: 2 } });
+  const blatt = (rolle: string | null, aufgaben: TaskDraft[]) => {
+    const ws = s.repo.createWorksheet(
+      { title: "Geschwindigkeit", subject: "Physik", grade: 7, school_type: "Mittelschule", klasse: 3, topic: "Geschwindigkeit", difficulty: "mittel", task_type: "calc", kind: "uebung", source: "ki", skill_ids: [BR], status: "freigegeben", student_id: physik.student_id, settings: rolle ? JSON.stringify({ stoffpaket: { id: 1, rolle, thema: "Geschwindigkeit" } }) : null },
+      aufgaben,
+    );
+    return s.repo.assignWorksheet(ws, physik.student_id, "", physik.id);
+  };
+  const ki = await mitKi({ ...LESUNG, aufgaben: LESUNG.aufgaben.map((a) => (a.nr === 1 ? { ...a, antwort: "20", rechenweg: ["100 : 5 = 20"] } : a)) });
+  try {
+    const unit = s.units.getUnit(physik.id)!;
+    const rechnen = [rechnung("v = 100 m : 5 s = ? m/s"), rechnung("s = 4 m/s · 5 s = ? m"), wissen("Was ist die Einheit der Kraft?")];
+    // Übungen: zwei von drei Aufgaben sind Rechnungen → Heft, kariert (in Physik gab es bisher nie ein Heft)
+    const ueben = blatt("uebung", rechnen);
+    zeigeUebung(unit, ueben);
+    assert.equal(s.heft.istHeft(ueben), true, "ein Blatt zum Rechnen kommt als Heft");
+    assert.equal(s.heft.getHeft(ueben)!.linien, false, "Kästchen zum Rechnen, keine Linien");
+    // Wissensfragen: Antippen wie bisher
+    const fragen = blatt("uebung", [wissen("Einheit der Kraft?"), wissen("Einheit der Arbeit?"), rechnung("3 · 4 = ?")]);
+    zeigeUebung(unit, fragen);
+    assert.equal(s.heft.istHeft(fragen), false);
+    // der Kurzcheck bleibt zum Antippen, auch mit Rechnungen
+    const kurz = blatt("vorbereitung", rechnen);
+    assert.equal(s.repo.getAssignment(kurz)!.mode, "test");
+    zeigeUebung(unit, kurz);
+    assert.equal(s.heft.istHeft(kurz), false);
+    // dasselbe Blatt ohne Test-Paket: in Physik kein Heft
+    const ohne = blatt(null, rechnen);
+    zeigeUebung(unit, ohne);
+    assert.equal(s.heft.istHeft(ohne), false);
+    // der Probetest (läuft als Test) geht als Heft; was leer bleibt, zählt dort wie in jedem Test als falsch
+    const probe = blatt("test", rechnen);
+    assert.equal(s.repo.getAssignment(probe)!.mode, "test");
+    zeigeUebung(unit, probe);
+    assert.equal(s.heft.istHeft(probe), true, "auch der Probetest wird mit dem Stift geschrieben");
+    const h = s.heft.getHeft(probe)!;
+    // nur die erste Aufgabe ist bearbeitet
+    assert.deepEqual(s.heft.gibAb(h, h.felder.map((f, i) => (i === 0 ? { ...f, striche: [[10, 20, 60, 80]] } : f)), [PNG]), { ok: true });
+    await s.heft.warteAufHeft(probe);
+    const g = s.heft.getHeft(probe)!;
+    assert.equal(g.status, "geprueft", g.grund);
+    assert.deepEqual(g.aufgaben.map((a) => a.urteil), ["richtig", "falsch", "falsch"]);
+    assert.deepEqual(s.repo.listAttemptsForAssignment(probe).map((v) => v.answer), ["20", "(nicht bearbeitet)", "(nicht bearbeitet)"]);
+    assert.ok(s.repo.getAssignment(probe)!.completed_at, "abgegeben ist abgegeben");
+  } finally {
+    ki.aus();
+  }
+});
+
+test("die erste falsche Zeile: die Lesung nennt sie, die App rechnet einen Rechenweg selbst nach; Zeit und Radieren je Aufgabe bleiben", async () => {
+  const s = await setup();
+  const ws = s.repo.createWorksheet(
+    { title: "Lena – Gleichungen", subject: "Mathematik", grade: 6, school_type: "Mittelschule", klasse: 2, topic: "Gleichungen", difficulty: "mittel", task_type: "calc", kind: "uebung", source: "manuell", skill_ids: [BR], status: "freigegeben", student_id: s.sid },
+    [
+      draft({ type: "calc", prompt: "1/2 + 1/3 = ?", answer: { accepted: ["5/6"], mode: "value" } }),
+      draft({ type: "rechenweg", prompt: "Löse die Gleichung.", data: { start: "3x + 7 = 22", variable: "x" }, answer: { accepted: ["5"] } }),
+      draft({ type: "calc", prompt: "2/3 · 3/4 = ?", answer: { accepted: ["1/2"], mode: "value" } }),
+      draft({ type: "calc", prompt: "1/4 + 1/4 = ?", answer: { accepted: ["1/2"], mode: "value" } }),
+    ],
+  );
+  const aid = s.repo.assignWorksheet(ws, s.sid, "", s.unit.id);
+  s.heft.alsHeft(aid);
+  const ki = await mitKi({
+    aufgaben: [
+      // die Lesung nennt Zeile 2
+      { nr: 1, antwort: "2/5", rechenweg: ["1/2 + 1/3", "= 2/5"], bewertung: "falsch", unsicher: false, grund: "Zähler und Nenner einzeln addiert.", fehlerzeile: 2, punkte: null },
+      // die Lesung meint Zeile 3, die App rechnet nach: schon Zeile 2 stimmt nicht (22 − 7 ist 15)
+      { nr: 2, antwort: "16/3", rechenweg: ["3x = 22 - 7", "3x = 16", "x = 16/3"], bewertung: "falsch", unsicher: false, grund: "Verrechnet.", fehlerzeile: 3, punkte: null },
+      // eine Zeile, die es nicht gibt: keine
+      { nr: 3, antwort: "6/7", rechenweg: ["2/3 · 3/4 = 6/7"], bewertung: "falsch", unsicher: false, grund: "Addiert statt multipliziert.", fehlerzeile: 4, punkte: null },
+      // richtig: nie eine falsche Zeile, was immer die Lesung dazu sagt
+      { nr: 4, antwort: "1/2", rechenweg: ["2/4", "= 1/2"], bewertung: "richtig", unsicher: false, grund: "", fehlerzeile: 1, punkte: null },
+    ],
+    anderes_blatt: false,
+  });
+  try {
+    const h = s.heft.getHeft(aid)!;
+    assert.equal(h.aufgaben[0].weg, undefined, "vor dem Prüfen gibt es keinen gelesenen Weg");
+    // das Tablet zählt mit: Zeit und Radieren je Aufgabe; Unsinn wird auf die Seite gebracht
+    const felder = h.felder.map((f, i) => ({ ...f, striche: [[10, 20, 60, 80]], ms: [95_000, 240_000, -5, 9e12][i], radiert: [0, 3, 1.4, 5000][i] }));
+    assert.ok("version" in s.heft.speichereHeft(h, felder));
+    assert.deepEqual(s.heft.getHeft(aid)!.felder.map((f) => [f.ms ?? 0, f.radiert ?? 0]), [[95_000, 0], [240_000, 3], [0, 1], [4 * 3_600_000, 999]]);
+    assert.deepEqual(s.heft.gibAb(s.heft.getHeft(aid)!, felder, [PNG]), { ok: true });
+    await s.heft.warteAufHeft(aid);
+    const g = s.heft.getHeft(aid)!;
+    assert.equal(g.status, "geprueft", g.grund);
+    assert.deepEqual(g.aufgaben.map((a) => a.weg?.falsch ?? null), [2, 2, null, null]);
+    assert.deepEqual(g.aufgaben[0].weg, { zeilen: ["1/2 + 1/3", "= 2/5"], falsch: 2, grund: "Zähler und Nenner einzeln addiert." });
+    assert.equal(g.aufgaben[1].weg!.zeilen[1], "3x = 16");
+    // die Zeit steht an der Antwort (für alle Auswertungen), das Radieren am Heft
+    const zeit = new Map(s.repo.listAttemptsForAssignment(aid).map((v) => [v.task_id, v.time_ms]));
+    assert.deepEqual(g.aufgaben.slice(0, 2).map((a) => zeit.get(a.taskId)), [95_000, 240_000]);
+    assert.equal(g.felder[1].radiert, 3);
+  } finally {
+    ki.aus();
+  }
+});

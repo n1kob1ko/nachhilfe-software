@@ -224,7 +224,7 @@ export async function alsHeftAction(unitId: number): Promise<{ fehler?: string }
   const a = currentAssignment(unit.id, unit.device_view);
   if (!a) return { fehler: "Gerade läuft keine Übung." };
   if (!istHeft(a.id)) {
-    if (!heftGeht(unit, a.id)) return { fehler: "Diese Übung geht nicht als Heft: nur Mathe-Übungen am Tablet, und nur, wenn die KI Bilder lesen kann." };
+    if (!heftGeht(unit, a.id)) return { fehler: "Diese Übung geht nicht als Heft: nur Mathe-Übungen und Blätter zum Rechnen aus einem Test-Paket, und nur, wenn die KI Bilder lesen kann." };
     alsHeft(a.id);
   }
   showOnTablet(unit, { kind: "aufgabe", assignmentId: a.id });

@@ -19,7 +19,7 @@ import { maskText, namePattern } from "../text-correction-core";
 import type { TaskDraft } from "../tasks";
 import { wortartenPromptRules, type WortartSetting } from "../wortarten";
 import { vorbilderPrompt, type Vorbild } from "../referenz-regeln";
-import { aiTaskToDraft, FORMAT_RULES, TaskSchema } from "./features";
+import { aiTaskToDraft, FORMAT_RULES, formatGrenzen, TaskSchema } from "./features";
 
 const ARTEN = Object.keys(SCHRITT_ARTEN) as [SchrittArt, ...SchrittArt[]];
 
@@ -151,6 +151,8 @@ export function lernpaketAnfrage(a: KiAuftrag, bestand: BestandAufgabe[], namen:
     z.push("", `Eigene Aufgaben (neue_aufgaben): skill_ids = ["${a.skill.id}"], difficulty = ${a.schwierigkeit}, category aus dieser Liste:`);
     for (const c of kats) z.push(`- ${c.key}: ${c.label} – ${c.hint} (Format: ${c.formats.join(" oder ")})`);
     z.push("", FORMAT_RULES);
+    const grenzen = formatGrenzen(kats);
+    if (grenzen) z.push(grenzen);
     if (a.wortarten) z.push("", wortartenPromptRules(a.wortarten));
     if (a.referenzen?.length) z.push("", vorbilderPrompt(a.referenzen, (s) => maskText(s, pattern).masked));
   } else {

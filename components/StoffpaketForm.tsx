@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, FileText, Sparkles, X } from "lucide-react";
+import { CalendarCheck, Camera, Check, FileText, Sparkles, X } from "lucide-react";
 import { KeinNameZeile } from "@/components/KeinNameZeile";
 import { shrinkImage } from "@/components/shrink-image";
 
@@ -19,6 +19,29 @@ export const STOFF_TEILE: { key: string; label: string; hilfe: string }[] = [
   { key: "praesentation", label: "Präsentation", hilfe: "mit Sprechtext für dich" },
   { key: "spielkarten", label: "Spielkarten", hilfe: "etwa 40 Fragen für „Dein Stoff“ und Blockwerk in der Schüler-App" },
 ];
+
+/** „Test steht an“ (lib/testpaket.ts): die schon eingetragenen Prüfungen des Schülers und der heutige Tag (Wien). */
+export type TestVorgabe = {
+  heute: string;
+  eingetragen: { id: number; fach: string; datum: string; art: string; titel: string; hatPaket: boolean }[];
+  /** die Arten zur Wahl für einen neuen Test, die erste ist vorgewählt */
+  arten: string[];
+  /** diese Prüfung ist vorgewählt (der Weg kam von ihrer Seite) */
+  pruefungId?: number | null;
+};
+
+const TAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const MONATE = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const istDatum = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`));
+/** „Freitag, 18. Dezember, in 8 Tagen“ */
+function datumInWorten(datum: string, heute: string): string {
+  if (!istDatum(datum)) return "";
+  const d = new Date(`${datum}T12:00:00Z`);
+  const tage = Math.round((d.getTime() - Date.parse(`${heute}T12:00:00Z`)) / 86_400_000);
+  const wann = tage < 0 ? "schon vorbei" : tage === 0 ? "heute" : tage === 1 ? "morgen" : `in ${tage} Tagen`;
+  return `${TAGE[d.getUTCDay()]}, ${d.getUTCDate()}. ${MONATE[d.getUTCMonth()]}${d.getUTCFullYear() !== Number(heute.slice(0, 4)) ? ` ${d.getUTCFullYear()}` : ""}, ${wann}`;
+}
+const kurzDatum = (s: string) => `${Number(s.slice(8, 10))}.${Number(s.slice(5, 7))}.`;
 
 type Datei = { key: string; file: File; url: string | null };
 export type StoffMaterial = { id: number; titel: string; art: "Foto" | "PDF"; datum: string };
@@ -38,6 +61,7 @@ export function StoffpaketForm({
   kosten,
   gesperrt,
   einfach,
+  test,
 }: {
   studentId: number;
   unitId: number | null;
@@ -54,11 +78,38 @@ export function StoffpaketForm({
    * der Knopf heißt anders, und danach bleibt die Seite die der Einheit (sie zeigt „wird erstellt“).
    */
   einfach?: { teile: string[]; knopf: string; textTitel: string; platzhalter: string };
+  /**
+   * „Test steht an“: Fach, Datum des Tests und Fotos, sonst nichts. Das Datum ist frei wählbar; ist im Fach schon ein Test
+   * eingetragen, steht sein Datum schon da (niko 10.12.2026). Die Teile stehen fest (lib/stoffpaket.ts TEST_TEILE).
+   */
+  test?: TestVorgabe;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
-  const [fach, setFach] = useState(fachAnfang);
+  const vorgewaehlt = test?.eingetragen.find((t) => t.id === test.pruefungId) ?? null;
+  const [fach, setFach] = useState(vorgewaehlt?.fach ?? fachAnfang);
+  // die eingetragenen Tests im Fach, der nächste zuerst; der erste ist vorgewählt, sein Datum steht schon im Feld
+  const imFach = useMemo(() => (test ? test.eingetragen.filter((t) => t.fach === fach) : []), [test, fach]);
+  const ersterImFach = (f: string) => test?.eingetragen.find((t) => t.fach === f) ?? null;
+  const [pruefung, setPruefung] = useState<number | null>(vorgewaehlt?.id ?? ersterImFach(fachAnfang)?.id ?? null);
+  const [datum, setDatum] = useState(vorgewaehlt?.datum ?? ersterImFach(fachAnfang)?.datum ?? "");
+  const [art, setArt] = useState(test?.arten[0] ?? "Test");
+  const gewaehlteP = imFach.find((t) => t.id === pruefung) ?? null;
+  function wechsleFach(f: string) {
+    setFach(f);
+    if (!test) return;
+    // das Datum folgt dem Fach: gibt es dort einen eingetragenen Test, wird er übernommen, sonst bleibt das Feld leer
+    const t = ersterImFach(f);
+    setPruefung(t?.id ?? null);
+    setDatum(t?.datum ?? "");
+  }
+  function waehlePruefung(id: number | null) {
+    setPruefung(id);
+    const t = imFach.find((x) => x.id === id);
+    setDatum(t?.datum ?? "");
+  }
   const [teile, setTeile] = useState<string[]>(einfach?.teile ?? STOFF_TEILE.map((t) => t.key));
+  const fest = Boolean(einfach || test);
   const [dateien, setDateien] = useState<Datei[]>([]);
   const [gewaehlt, setGewaehlt] = useState<number[]>([]);
   const [alle, setAlle] = useState(false);
@@ -104,6 +155,8 @@ export function StoffpaketForm({
     if (!anzahl && !text.trim()) return setFehler("Bitte Fotos oder PDFs wählen oder kurz schreiben, um welchen Stoff es geht.");
     if (!fach) return setFehler("Bitte ein Fach wählen.");
     if (!teile.length) return setFehler("Bitte mindestens einen Teil wählen.");
+    if (test && !istDatum(datum)) return setFehler("Bitte das Datum des Tests wählen.");
+    if (test && datum < test.heute) return setFehler("Das Datum liegt in der Vergangenheit. Bitte den Tag wählen, an dem der Test ist.");
     if (anzahl && !keinNameBestaetigt && !keinName) return setFehler("Bitte bestätigen, dass auf den Blättern kein Name steht.");
     setFehler(null);
     setBusy(true);
@@ -114,6 +167,12 @@ export function StoffpaketForm({
     fd.set("text", text);
     fd.set("keine_namen", keinName ? "1" : "0");
     for (const t of teile) fd.append("teil", t);
+    if (test) {
+      fd.set("test", "1");
+      fd.set("datum", datum);
+      fd.set("art", gewaehlteP?.art ?? art);
+      if (gewaehlteP) fd.set("pruefung", String(gewaehlteP.id));
+    }
     for (const d of dateien) fd.append("datei", d.file, d.file.name);
     for (const id of gewaehlt) fd.append("material", String(id));
     try {
@@ -142,8 +201,78 @@ export function StoffpaketForm({
     }
   }
 
+  const fachFeld = (
+    <label className="grid max-w-[320px] gap-1.5">
+      <span className="text-[14px] font-medium">Fach</span>
+      <select value={fach} onChange={(e) => wechsleFach(e.target.value)} className="input" data-testid="stoffpaket-fach">
+        {!fach && <option value="">Bitte wählen</option>}
+        {faecher.map((f) => (
+          <option key={f} value={f}>
+            {f}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="grid grid-cols-1 gap-4" data-testid="stoffpaket-form">
+      {test && fachFeld}
+      {test && (
+        <div className="grid gap-2" data-testid="test-datum-block">
+          {imFach.length > 0 && (
+            <fieldset className="grid gap-1.5">
+              <legend className="mb-1 text-[14px] font-medium">Welcher Test?</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {imFach.map((t) => (
+                  <label key={t.id} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1 text-[14px] has-checked:border-accent has-checked:bg-accent-wash has-focus-visible:outline-2 has-focus-visible:outline-accent">
+                    <input type="radio" name="welcher-test" className="sr-only" checked={pruefung === t.id} onChange={() => waehlePruefung(t.id)} data-testid={`test-eingetragen-${t.id}`} />
+                    <CalendarCheck size={15} className="shrink-0 text-ink-3" aria-hidden />
+                    <span>
+                      {t.art} am {kurzDatum(t.datum)}
+                      {t.titel ? <span className="text-ink-3"> · {t.titel.length > 28 ? `${t.titel.slice(0, 27)}…` : t.titel}</span> : null}
+                    </span>
+                  </label>
+                ))}
+                <label className="flex min-h-[44px] cursor-pointer items-center rounded-full border border-line bg-surface px-3.5 py-1 text-[14px] has-checked:border-accent has-checked:bg-accent-wash has-focus-visible:outline-2 has-focus-visible:outline-accent">
+                  <input type="radio" name="welcher-test" className="sr-only" checked={pruefung === null} onChange={() => waehlePruefung(null)} data-testid="test-eingetragen-neu" />
+                  Ein anderer Test
+                </label>
+              </div>
+            </fieldset>
+          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1.5">
+              <span className="text-[14px] font-medium">Wann ist der Test?</span>
+              <input type="date" value={datum} min={test.heute} onChange={(e) => setDatum(e.target.value)} className="input num" style={{ width: "12rem", minHeight: 44 }} required data-testid="test-datum" />
+            </label>
+            {!gewaehlteP && (
+              <label className="grid gap-1.5">
+                <span className="text-[14px] font-medium">Art</span>
+                <select value={art} onChange={(e) => setArt(e.target.value)} className="input" style={{ minHeight: 44 }} data-testid="test-art">
+                  {test.arten.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <p className="text-[13.5px] text-ink-2" aria-live="polite" data-testid="test-datum-text">
+            {gewaehlteP
+              ? datum === gewaehlteP.datum
+                ? `${datumInWorten(datum, test.heute)}. Das Datum kommt vom eingetragenen Test.`
+                : istDatum(datum)
+                  ? `${datumInWorten(datum, test.heute)}. Der eingetragene Test wird auf dieses Datum geändert.`
+                  : "Bitte das Datum wählen."
+              : istDatum(datum)
+                ? `${datumInWorten(datum, test.heute)}. Der Test wird bei den Prüfungen eingetragen.`
+                : "Jedes Datum geht. Ist im Fach schon ein Test eingetragen, steht sein Datum hier von selbst."}
+          </p>
+          {gewaehlteP?.hatPaket && <p className="text-[13.5px] text-amber">Für diesen Test gibt es schon ein Test-Paket. Ist nur das Datum anders, geht das dort unter „Test verschoben?“. Ein neues Paket fängt bei der Ampel von vorn an; das alte bleibt beim Schüler zum Nachsehen.</p>}
+        </div>
+      )}
       <div className="grid min-w-0 gap-2">
         <span className="text-[14px] font-medium">Fotos vom Buch, von Arbeitsblättern oder vom Stoffzettel</span>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,34 +365,22 @@ export function StoffpaketForm({
 
       <label className="grid gap-1.5">
         <span className="text-[14px] font-medium">
-          {einfach?.textTitel ?? "Was brauchst du?"} <span className="font-normal text-ink-3">(optional)</span>
+          {einfach?.textTitel ?? (test ? "Was kommt dran?" : "Was brauchst du?")} <span className="font-normal text-ink-3">(optional)</span>
         </span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={TEXT_MAX}
           rows={3}
-          placeholder={einfach?.platzhalter ?? "z. B. Test für die Schularbeit am 3.12., nur Seite 45–48. Er verwechselt kürzen und erweitern."}
+          placeholder={einfach?.platzhalter ?? (test ? "z. B. nur Seite 45–48, ohne Kapitel 3. Die Lehrerin fragt gern nach Hauptstädten." : "z. B. Test für die Schularbeit am 3.12., nur Seite 45–48. Er verwechselt kürzen und erweitern.")}
           className="input min-h-[88px] resize-y"
           data-testid="stoffpaket-text"
         />
       </label>
 
-      {!einfach && (
-        <label className="grid max-w-[320px] gap-1.5">
-          <span className="text-[14px] font-medium">Fach</span>
-          <select value={fach} onChange={(e) => setFach(e.target.value)} className="input" data-testid="stoffpaket-fach">
-            {!fach && <option value="">Bitte wählen</option>}
-            {faecher.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {!fest && fachFeld}
 
-      {!einfach && (
+      {!fest && (
         <fieldset className="grid gap-1.5">
           <legend className="mb-1 text-[14px] font-medium">Was soll entstehen?</legend>
           {STOFF_TEILE.map((t) => (
@@ -302,9 +419,9 @@ export function StoffpaketForm({
             disabled={busy}
             data-testid="stoffpaket-start"
           >
-            <Sparkles size={einfach ? 19 : 16} aria-hidden /> {busy ? "Wird hochgeladen …" : (einfach?.knopf ?? "Alles erstellen")}
+            <Sparkles size={einfach ? 19 : 16} aria-hidden /> {busy ? "Wird hochgeladen …" : (einfach?.knopf ?? (test ? "Test-Paket bauen" : "Alles erstellen"))}
           </button>
-          <span className={`text-[12.5px] text-ink-3 ${einfach ? "text-center" : ""}`}>{kosten} · dauert 2 bis 5 Minuten</span>
+          <span className={`text-[12.5px] text-ink-3 ${einfach ? "text-center" : ""}`}>{kosten} · dauert {test ? "3 bis 6" : "2 bis 5"} Minuten</span>
         </div>
       )}
     </div>

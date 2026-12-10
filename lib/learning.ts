@@ -141,6 +141,8 @@ export function buildUnitReport(unit: UnitView, now = Date.now()): UnitReport {
     byTask.set(key, [...(byTask.get(key) ?? []), a]);
   }
   const worksheets = new Map<number, repo.Worksheet>();
+  const ohneFaehigkeit = new Map<string, number>();
+  const themenOhne = new Set<string>();
   const tasks: TaskLine[] = [];
   // the Minitest of the unit (assignment mode 'test'): assignment id → its worksheet
   const tests = new Map<number, number>();
@@ -155,6 +157,10 @@ export function buildUnitReport(unit: UnitView, now = Date.now()): UnitReport {
     if (isMinitest(assignment.mode) && assignment.note !== LERNKONTROLLE && !worksheets.get(assignment.worksheet_id)?.probe_test_id) tests.set(assignment.id, assignment.worksheet_id);
     const ws = worksheets.get(assignment.worksheet_id)!;
     const final = list.find((a) => a.final) ?? null;
+    // Aufgaben ohne Fähigkeit (ein Fach ohne Lehrplan in der App, etwa ein Geografie-Test): ihr Fach steht am Blatt
+    if (final && !task.skillId && ws.subject) ohneFaehigkeit.set(ws.subject, (ohneFaehigkeit.get(ws.subject) ?? 0) + 1);
+    // … und ihr Thema an der Aufgabe selbst, wenn sie aus einem Test-Paket kommt (lib/testpaket.ts)
+    if (final && !task.skillId && task.data.thema) themenOhne.add(task.data.thema);
     const hints = Math.max(...list.map((a) => a.hints_used));
     const solution = list.some((a) => a.solution_viewed);
     const help: HelpLevel = solution ? "loesung" : hints >= 2 ? "erklaerung" : hints === 1 ? "hinweis" : "keine";
@@ -262,8 +268,10 @@ export function buildUnitReport(unit: UnitView, now = Date.now()): UnitReport {
     endedAt: unit.ended_at,
     durationMs: unitDurationMs(unit, now),
     activeMs: tasks.reduce((s, t) => s + t.activeMs, 0),
-    subjects: [...new Set(skillLines.map((s) => s.subject).filter(Boolean))],
-    topics: [...new Set(skillLines.map((s) => s.area).filter(Boolean))],
+    // erst die Fächer der geübten Fähigkeiten, dann die der Blätter ohne Fähigkeit (das meistgeübte zuerst): sonst stand eine
+    // Einheit, in der nur für einen Geografie-Test geübt wurde, als das Fach aus dem Stundenplan in der Dokumentation
+    subjects: [...new Set([...skillLines.map((s) => s.subject), ...[...ohneFaehigkeit].sort((a, b) => b[1] - a[1]).map(([f]) => f)].filter(Boolean))],
+    topics: [...new Set([...skillLines.map((s) => s.area), ...themenOhne].filter(Boolean))],
     subtopics: skillLines.map((s) => s.name),
     worksheets: [...worksheets.values()].map((w) => ({ id: w.id, title: w.title, difficulty: w.difficulty, kind: w.kind })),
     tasksDone: done.length,
@@ -348,8 +356,9 @@ export function summarize(r: UnitReport, studentName: string): string {
     return `Einheit mit ${first} (${minutes} min). Am Gerät wurden keine Übungsaufgaben bearbeitet, die Inhalte stehen in den Beobachtungen des Lehrers.`;
   }
   const out: string[] = [];
-  const topic = r.topics.length ? `${list(r.topics)} (${list(r.subtopics)})` : list(r.subtopics);
-  out.push(`${first} arbeitete in dieser Einheit an ${topic}.`);
+  // ein Fach ohne Fähigkeiten in der App hat nur Themen (aus dem Test-Paket) oder gar nichts davon: dann die Blätter
+  const topic = r.topics.length && r.subtopics.length ? `${list(r.topics)} (${list(r.subtopics)})` : list(r.topics.length ? r.topics : r.subtopics);
+  out.push(topic ? `${first} arbeitete in dieser Einheit an ${topic}.` : `${first} arbeitete in dieser Einheit an ${r.worksheets.length === 1 ? `dem Blatt „${r.worksheets[0].title}“` : `${r.worksheets.length} Blättern`}.`);
   const sure = r.skills.filter((s) => s.state === "sicher").map((s) => s.name);
   const problems = r.skills.filter((s) => s.state === "problem");
   const unsure = r.skills.filter((s) => s.state === "unsicher").map((s) => s.name);

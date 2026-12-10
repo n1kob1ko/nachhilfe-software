@@ -1522,6 +1522,18 @@ CREATE TABLE IF NOT EXISTS stoffpakete (
   uebernommen_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_stoffpakete_student ON stoffpakete(student_id, id);
+-- Test-Paket (lib/testpaket.ts): was die Lehrkraft am Ende einer Einheit zu einem Thema antippt, das mündlich geübt wurde
+-- (farbe: sicher | wackelt | fehlt). Gilt in der Ampel, bis der Schüler zu dem Thema wieder Aufgaben beantwortet.
+CREATE TABLE IF NOT EXISTS testpaket_einschaetzungen (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  paket_id INTEGER NOT NULL REFERENCES stoffpakete(id) ON DELETE CASCADE,
+  thema TEXT NOT NULL,
+  farbe TEXT NOT NULL,
+  unit_id INTEGER REFERENCES units(id) ON DELETE SET NULL,
+  teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_testpaket_einschaetzungen ON testpaket_einschaetzungen(paket_id, id);
 -- Spielkarten (lib/spielkarten.ts): eigener Stoff eines Schülers für die Lernspiele („Dein Stoff“ und Blockwerk), in
 -- jedem Fach. Gespeichert wie die Vokabellisten als der Text, den die Lehrkraft schreibt oder die KI vorschlägt
 -- (lib/spielkarten-text.ts liest ihn). aktiv = 0: bleibt gespeichert, kommt aber nicht ins Spiel.
@@ -2014,6 +2026,13 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   // Spielkarten (lib/spielkarten.ts, niko 2026-11-30): welchen Satz der Schüler in „Dein Stoff“ und im Blockwerk spielt,
   // die id eines Satzes oder '' = alle Sätze im Spiel gemischt
   ["students", "stoff_wahl", "TEXT NOT NULL DEFAULT ''"],
+  // Test-Paket (lib/testpaket.ts, niko 2026-12-10): art 'test' = ein Stoffpaket zu einer Prüfung („Test steht an“), mit den
+  // Themen des Prüfungsstoffs (JSON-Liste), nach denen die Ampel rechnet; '' = „Stoff vorbereiten“ wie bisher
+  ["stoffpakete", "art", "TEXT NOT NULL DEFAULT ''"],
+  ["stoffpakete", "themen", "TEXT NOT NULL DEFAULT '[]'"],
+  // neue Aufgaben zu einem Thema oder die Übungsblätter für zu Hause, die gerade entstehen (lib/testpaket-nachschub.ts):
+  // JSON { status: laeuft | fertig | fehler, was, seit, fehler }, leer = nie gestartet
+  ["stoffpakete", "nachschub", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** Teachers to start with; more can be added later. */

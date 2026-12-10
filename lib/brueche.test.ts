@@ -16,6 +16,9 @@ test("Brüche werden erkannt", () => {
 
 test("Schrägstriche ohne Bruch bleiben stehen", () => {
   for (const s of ["und/oder", "km/h", "0,5/2", "1/2/3", "Seite 12/a3", "er/sie"]) assert.deepEqual(splitFractions(s), [s], s);
+  // Einheiten aus zwei Buchstaben stehen wie „km/h“ in der Zeile; „a/b“ bleibt ein Bruch
+  for (const s of ["Rechne 36 km/h in m/s um.", "5 m/s sind 18 km/h", "9,81 m/s^2", "2 g/l"]) assert.deepEqual(splitFractions(s), [s], s);
+  assert.deepEqual(splitFractions("a/b"), [{ minus: false, num: "a", den: "b" }]);
   assert.deepEqual(splitFractions(""), []);
 });
 

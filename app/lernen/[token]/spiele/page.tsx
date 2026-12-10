@@ -22,6 +22,11 @@ import { BILDER, erlaubnis, profilVon } from "@/lib/spielprofil";
  *
  * niko 2026-11-26 (aufräumen): Spiele mit Punkten als Wischreihe „Spielhalle“, pro Fach nur die 4 passendsten offen,
  * Test- und Themenspiele ohne Anlass unter „Weitere Spiele“, Bestenlisten zugeklappt, „Neu“ nur 14 Tage.
+ *
+ * niko 2026-12-09 („zu viele Spiele“, „sehr unübersichtlich“): offen stehen höchstens fünf Spiele (components/lernen/SpieleListe.tsx
+ * `OFFEN`): „Für dich“, die mit Anlass und die passendsten. Spielhalle (Blockwerk, Torlauf, Funkelfeld …), alle anderen Spiele und
+ * die Themenspiele liegen hinter „Mehr Spiele“; Duelle, Wochenliga und Bestenlisten hinter einem zweiten Knopf, außer ein Duell
+ * wartet. Nichts ist gelöscht, jeder Link geht weiter.
  */
 export default async function SpieleSeite({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -133,20 +138,10 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
   // Europa: für alle (lib/europa.ts)
   const eu = europaWahl(student, heute);
   const euSitzt = europaSitzt(student.id);
-  // die Bestenlisten zugeklappt unten; der eigene Platz steht ohnehin auf jeder Kachel der Spielhalle
-  const tafelZahl = [bestenliste && blockArt, torListe && torArt, funkelListe && blockArt, glasListe, wortListe, phantomListe].filter(Boolean).length;
 
-  return (
+  const tafeln = Boolean((bestenliste && blockArt) || (torListe && torArt) || (funkelListe && blockArt) || glasListe || wortListe || phantomListe);
+  const duelleZeile = (
     <>
-      <Frisch />
-      <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
-
-      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} torHeute={torArt ? torHeuteRichtig(student.id) : 0} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} geometrie={gv ? { href: `${base}/spiel?modus=geometrie`, grund: gv.grund, verstanden: geometrieStand(student.id).verstanden.length, von: GV_KAPITEL } : undefined} reported={rs ? { href: `${base}/spiel?modus=reported`, grund: rs.grund, verstanden: reportedStand(student.id).verstanden.length, von: RS_KAPITEL } : undefined} funktionen={fv ? { href: `${base}/spiel?modus=funktionen`, grund: fv.grund, verstanden: funktionenStand(student.id).verstanden.length, von: FV_KAPITEL } : undefined} physik={ph ? { href: `${base}/spiel?modus=physik`, grund: ph.grund, stationen: Object.keys(physikStand(student.id).sterne).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} />
-
-      <section className="mt-9" aria-labelledby="spiele-gegeneinander" data-testid="spiele-gegeneinander">
-        <h2 id="spiele-gegeneinander" className="mb-3 text-[18px] font-semibold">
-          Gegeneinander
-        </h2>
         {!darf.darf ? (
           <p className="panel px-5 py-4 text-[15px] text-ink-2">
             <b className="text-ink">Duelle</b> gibt es für dich noch nicht. {darf.grund}
@@ -173,8 +168,34 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
               </span>
               {dran > 0 ? <span className="btn btn-primary">Spielen</span> : <ChevronRight size={18} className="shrink-0 text-ink-3" aria-hidden />}
             </Link>
+          </div>
+        )}
+    </>
+  );
+
+  return (
+    <>
+      <Frisch />
+      <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
+
+      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} torHeute={torArt ? torHeuteRichtig(student.id) : 0} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} geometrie={gv ? { href: `${base}/spiel?modus=geometrie`, grund: gv.grund, verstanden: geometrieStand(student.id).verstanden.length, von: GV_KAPITEL } : undefined} reported={rs ? { href: `${base}/spiel?modus=reported`, grund: rs.grund, verstanden: reportedStand(student.id).verstanden.length, von: RS_KAPITEL } : undefined} funktionen={fv ? { href: `${base}/spiel?modus=funktionen`, grund: fv.grund, verstanden: funktionenStand(student.id).verstanden.length, von: FV_KAPITEL } : undefined} physik={ph ? { href: `${base}/spiel?modus=physik`, grund: ph.grund, stationen: Object.keys(physikStand(student.id).sterne).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} />
+
+      {/* Gegeneinander: offen nur, wenn ein Duell wartet; sonst mit Wochenliga und Bestenlisten zugeklappt (niko, 9.12.2026: zu viel) */}
+      {dran > 0 && (
+        <section className="mt-9" aria-labelledby="spiele-gegeneinander" data-testid="spiele-gegeneinander">
+          <h2 id="spiele-gegeneinander" className="mb-3 text-[18px] font-semibold">
+            Gegeneinander
+          </h2>
+          {duelleZeile}
+        </section>
+      )}
+      {(dran === 0 || tafeln || (liga && ich)) && (
+      <section className="mt-4" data-testid="spiele-bestenlisten">
+        <Aufklappen label={dran > 0 ? "Wochenliga und Bestenlisten" : tafeln ? "Duelle und Bestenlisten" : "Duelle"} icon={<Trophy size={16} aria-hidden />}>
+          <div className="grid gap-4 [&>section]:mt-0">
+            {dran === 0 && <div data-testid="spiele-gegeneinander">{duelleZeile}</div>}
             {liga && ich && (
-              <Link href={`${base}/arena`} className="flex items-center gap-3 px-5 py-3 text-[14px] text-ink-2 transition-colors hover:bg-panel">
+              <Link href={`${base}/arena`} className="panel flex items-center gap-3 px-5 py-3 text-[14px] text-ink-2 transition-colors hover:bg-panel" data-testid="spiele-wochenliga">
                 <Trophy size={16} className="shrink-0 text-ink-3" aria-hidden />
                 <span className="min-w-0 flex-1">
                   Wochenliga: Platz {ich.platz} in der {liga.stufenName}-Liga · {ich.punkte} Punkte
@@ -182,23 +203,15 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
                 <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
               </Link>
             )}
-          </div>
-        )}
-      </section>
-
-      {tafelZahl > 0 && (
-        <section className="mt-9" data-testid="spiele-bestenlisten">
-          <Aufklappen label={tafelZahl === 1 ? "Bestenliste" : `Bestenlisten (${tafelZahl})`} icon={<Trophy size={16} aria-hidden />}>
-            <div className="[&>section:first-child]:mt-0">
             {bestenliste && blockArt && <BestenlisteTafel liste={bestenliste} spielen={blockLink(blockArt)} arena={`${base}/arena`} />}
             {torListe && torArt && <BestenlisteTafel liste={torListe} spielen={torLink(torArt)} arena={`${base}/arena`} spiel="Torlauf" />}
             {funkelListe && blockArt && <BestenlisteTafel liste={funkelListe} spielen={funkelLink(blockArt)} arena={`${base}/arena`} spiel="Funkelfeld" />}
             {glasListe && <BestenlisteTafel liste={glasListe} spielen={glasLink} arena={`${base}/arena`} spiel="Glasklar" />}
             {wortListe && <BestenlisteTafel liste={wortListe} spielen={wortLink} arena={`${base}/arena`} spiel="Wortschloss" />}
             {phantomListe && <BestenlisteTafel liste={phantomListe} spielen={phantomLink} arena={`${base}/arena`} spiel="Phantombild" />}
-            </div>
-          </Aufklappen>
-        </section>
+          </div>
+        </Aufklappen>
+      </section>
       )}
     </>
   );

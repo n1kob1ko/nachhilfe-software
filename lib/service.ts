@@ -18,6 +18,7 @@ import { closestVersion } from "./fix-text";
 import { gradeMathTask, type MathView } from "./math-task";
 import { carelessCredit } from "./lehrplan";
 import { isMinitest } from "./quick-round";
+import { WEISS_NICHT, WEISS_NICHT_ANTWORT } from "./blatt";
 import { onAnswer } from "./ai/realtime";
 import { maxTeiluebungen, sorteOfSkill, teiluebungenFor } from "./schreibauftrag";
 import { quelleForStudent } from "./schreibauftrag-store";
@@ -176,6 +177,8 @@ export type SubmitInput = {
    * bearbeitet (falsch, abgeschlossen), nicht als Antwort für die Lehrkraft. Nur im Minitest/Test, sonst ignoriert.
    */
   leer?: boolean;
+  /** Ganzes Blatt im Test: der Schüler hat bei dieser Aufgabe „Weiß ich nicht“ gewählt (lib/blatt.ts). Nur im Test, sonst ignoriert. */
+  weissNicht?: boolean;
   /** Older devices: the student's own rating of a free answer. Free answers are graded by the teacher now; it is ignored. */
   selfAssessed?: boolean | null;
   /**
@@ -374,6 +377,13 @@ async function evaluate(input: SubmitInput, student: repo.Student, assignment: r
   // nothing stored: the same submission got there first (its result), or another answer finished the task
   const settled = (a: Parameters<typeof resultOf>[1] & { submission_id?: string | null }) =>
     sid !== null && a.submission_id === sid ? resultOf(triesForTask(assignment.mode, task), a, task.solution, task.answer.sample) : { ...resultOf(triesForTask(assignment.mode, task), a, task.solution, task.answer.sample), feedback: "Diese Aufgabe ist schon abgeschlossen." };
+
+  if (input.weissNicht && isMinitest(assignment.mode)) {
+    const out = store({ answer: WEISS_NICHT_ANTWORT, correct: false, solutionViewed: false, errorLabel: WEISS_NICHT, feedback: "Weiß ich nicht.", errorType: null });
+    if (!out.fresh) return settled(out.attempt);
+    after(out.attempt, null);
+    return resultOf(triesForTask(assignment.mode, task), out.attempt, task.solution);
+  }
 
   if (input.leer && isMinitest(assignment.mode)) {
     const out = store({ answer: "", correct: false, solutionViewed: false, errorLabel: "nicht bearbeitet", feedback: NICHT_BEARBEITET, errorType: null });

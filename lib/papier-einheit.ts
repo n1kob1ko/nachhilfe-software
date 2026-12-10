@@ -32,7 +32,7 @@ import { breakerState, budgetUsedUp, schuelerGestoppt } from "./ai/router";
 import { grenzeErreichtText } from "./ai/schueler-kosten";
 import { documentAssignment } from "./autodoc";
 import { BLATT_TITEL, blattLesbar, PAPIER_ANTWORT, seitenFuerKi, speichereBlatt } from "./blatt-einlesen";
-import { istBewertung, MAX_SEITEN, papierErgebnis, unsichereZuerst, zusammenfuehren, type AppUrteil, type Bewertung, type BlattVorschlag, type BlattZeile, type LesungUrteil, type PapierAufgabe, type PapierErgebnis } from "./blatt-regeln";
+import { istBewertung, MAX_SEITEN, papierErgebnis, unsichereZuerst, zusammenfuehren, type AppUrteil, type Bewertung, type BlattVorschlag, type BlattZeile, type GelesenerWeg, type LesungUrteil, type PapierAufgabe, type PapierErgebnis } from "./blatt-regeln";
 import { frageText, loesungText } from "./cockpit";
 import { levelOf } from "./curriculum";
 import { db, json } from "./db";
@@ -170,6 +170,12 @@ function probenDes(student: repo.Student, gesehen = new Set<number>()): PapierBl
 const HAUSUEBUNGEN = 3;
 
 /**
+ * Ein Übungsblatt für zu Hause aus einem Test-Paket (`settings.stoffpaket.rolle = "tag"`, lib/testpaket-nachschub.ts): bis zu sechs
+ * davon gehen auf einmal mit, eines je Tag bis zum Test. Jedes muss fotografiert werden können, also zählen sie nicht zur Grenze.
+ */
+const istTagblatt = (w: repo.Worksheet) => json<{ stoffpaket?: { rolle?: string } }>(w.settings ?? "", {}).stoffpaket?.rolle === "tag";
+
+/**
  * Hausübung zurück (E2, lib/hausuebung-zurueck.ts): die Hausübungen dieses Schülers mit Übung und noch offenen Aufgaben, die neuesten
  * zuerst. Auf Papier gemacht, wird das Blatt fotografiert und gegen seine Aufgaben gelesen wie jedes andere.
  */
@@ -177,16 +183,20 @@ function hausuebungenDes(student: repo.Student, gesehen = new Set<number>()): Pa
   const rows = db()
     .prepare(
       `SELECT h.id AS homework_id, a.id AS assignment_id, a.worksheet_id, a.assigned_at FROM homework h JOIN assignments a ON a.id = h.assignment_id
-       WHERE h.student_id = ? AND a.student_id = h.student_id AND a.archived_at IS NULL AND a.completed_at IS NULL ORDER BY a.assigned_at DESC, h.id DESC LIMIT 10`,
+       WHERE h.student_id = ? AND a.student_id = h.student_id AND a.archived_at IS NULL AND a.completed_at IS NULL ORDER BY a.assigned_at DESC, h.id DESC LIMIT 30`,
     )
     .all(student.id) as { homework_id: number; assignment_id: number; worksheet_id: number; assigned_at: string }[];
   const out: PapierBlatt[] = [];
+  let andere = 0;
   for (const r of rows) {
-    if (out.length >= HAUSUEBUNGEN || gesehen.has(r.worksheet_id)) continue;
+    if (gesehen.has(r.worksheet_id)) continue;
     const w = repo.getWorksheet(r.worksheet_id);
+    const tag = !!w && istTagblatt(w);
+    if (!tag && andere >= HAUSUEBUNGEN) continue;
     const b = w ? blattAus(w, student, "hausuebung", r.assigned_at, r.assignment_id) : null;
     if (!b) continue;
     gesehen.add(r.worksheet_id);
+    if (!tag) andere++;
     out.push({ ...b, homeworkId: r.homework_id });
   }
   return out;
@@ -325,8 +335,10 @@ function vorschlagAusLesung(gelesen: LesungZeile[], anderesBlatt: boolean, blatt
   const hinweise: string[] = [];
   const zeilen: BlattZeile[] = blatt.aufgaben.map((a) => {
     const basis = { nr: a.nr, aufgabe: a.aufgabe, punkte: null, max: a.max, skillId: a.skillId, taskId: a.taskId, loesung: a.loesung };
-    const z = urteilAusLesung(gelesen.find((l) => l.taskId === a.taskId), tasks.get(a.taskId), anderesBlatt);
-    return { ...basis, antwort: z.antwort, bewertung: z.bewertung, pruefen: z.pruefen, offen: z.offen, warUnsicher: z.warUnsicher, grund: z.pruefen ? z.grund : "", fehler: !z.pruefen && z.bewertung !== "richtig" ? (z.grund ?? "") : "" };
+    const l = gelesen.find((x) => x.taskId === a.taskId);
+    const z = urteilAusLesung(l, tasks.get(a.taskId), anderesBlatt);
+    const weg = gelesenerWeg(l, tasks.get(a.taskId));
+    return { ...basis, antwort: z.antwort, bewertung: z.bewertung, pruefen: z.pruefen, offen: z.offen, warUnsicher: z.warUnsicher, grund: z.pruefen ? z.grund : "", fehler: !z.pruefen && z.bewertung !== "richtig" ? (z.grund ?? "") : "", ...(weg ? { weg } : {}) };
   });
   if (anderesBlatt) hinweise.push("Die Fotos zeigen vielleicht ein anderes Blatt. Bitte jede Zeile prüfen.");
   if (fremd) hinweise.push("Die Lesung nannte Aufgaben, die nicht auf diesem Blatt stehen. Sie sind weggelassen.");
@@ -336,7 +348,17 @@ function vorschlagAusLesung(gelesen: LesungZeile[], anderesBlatt: boolean, blatt
 }
 
 /** Was die Lesung zu einer Aufgabe des Blatts sagt, so wie es auf dem Server gespeichert wird; `fehlt`: nicht gelesen. */
-export type LesungZeile = { taskId: number; fehlt?: boolean; antwort: string; weg: string[]; bewertung: LesungUrteil; unsicher: boolean; grund: string };
+export type LesungZeile = {
+  taskId: number;
+  fehlt?: boolean;
+  antwort: string;
+  weg: string[];
+  bewertung: LesungUrteil;
+  unsicher: boolean;
+  grund: string;
+  /** die erste Zeile von `weg` (ab 1), in der laut Lesung ein Fehler passiert; fehlt bei älteren Lesungen */
+  fehlerZeile?: number | null;
+};
 
 /** Die Lesung je Aufgabe des Blatts, in seiner Reihenfolge (Nummer i + 1 der Anfrage); eine Nummer, die nicht auf dem Blatt steht, fällt weg. */
 function lesungZeilen(g: BlattMitAufgabenGelesen, blatt: Pick<PapierBlatt, "aufgaben">): LesungZeile[] {
@@ -344,8 +366,37 @@ function lesungZeilen(g: BlattMitAufgabenGelesen, blatt: Pick<PapierBlatt, "aufg
     const k = g.aufgaben.find((x) => Math.round(x.nr) === i + 1);
     if (!k) return { taskId: a.taskId, fehlt: true, antwort: "", weg: [], bewertung: "nicht_lesbar", unsicher: true, grund: "" };
     const weg = (k.rechenweg ?? []).map((z) => eineZeile(z, 200)).filter(Boolean).slice(0, 20);
-    return { taskId: a.taskId, antwort: eineZeile(k.antwort, 200), weg, bewertung: k.bewertung, unsicher: k.unsicher, grund: eineZeile(k.grund, 200) };
+    const fz = Math.round(Number(k.fehlerzeile));
+    const fehlerZeile = (k.bewertung === "teilweise" || k.bewertung === "falsch") && fz >= 1 && fz <= weg.length ? fz : null;
+    return { taskId: a.taskId, antwort: eineZeile(k.antwort, 200), weg, bewertung: k.bewertung, unsicher: k.unsicher, grund: eineZeile(k.grund, 200), fehlerZeile };
   });
+}
+
+export type { GelesenerWeg };
+
+/**
+ * Die erste falsche Zeile im gelesenen Rechenweg (ab 1). Wo die App den Weg selbst nachrechnen kann (Rechenweg mit Angabe,
+ * lib/math-task.ts), gilt ihre Zeile; sonst die der Lesung. Ohne gelesenen Weg null. Eine als richtig gelesene Aufgabe hat keine.
+ */
+export function gelesenerWeg(l: LesungZeile | undefined, task: Pick<TaskDraft, "type" | "data" | "answer" | "errorMap"> | undefined): GelesenerWeg | null {
+  if (!l || l.fehlt || !l.weg.length) return null;
+  let falsch: number | null = l.bewertung === "teilweise" || l.bewertung === "falsch" ? (l.fehlerZeile ?? null) : null;
+  if (task?.type === "rechenweg" && l.bewertung !== "nicht_lesbar" && l.bewertung !== "leer") {
+    try {
+      const i = (gradeMathTask(task, JSON.stringify({ steps: l.weg, result: l.antwort })).view.steps ?? []).findIndex((s) => s.status === "fehler");
+      if (i >= 0) falsch = i + 1;
+    } catch {
+      // die Zeile der Lesung bleibt
+    }
+  }
+  if (falsch !== null && (falsch < 1 || falsch > l.weg.length)) falsch = null;
+  return { zeilen: l.weg, falsch, grund: l.bewertung === "teilweise" || l.bewertung === "falsch" ? l.grund : "", ...(l.unsicher ? { unsicher: true } : {}) };
+}
+
+/** Die Lesung, aus der eine Papierarbeit (auch ein Heft) übernommen wurde, je Aufgabe. */
+export function lesungDerArbeit(papierId: number): LesungZeile[] {
+  const r = db().prepare("SELECT l.zeilen FROM papier_arbeiten p JOIN papier_lesungen l ON l.id = p.lesung_id WHERE p.id = ?").get(papierId) as { zeilen: string } | undefined;
+  return r ? json<LesungZeile[]>(r.zeilen, []) : [];
 }
 
 /** Warum eine Zeile unsicher ist: die Lesung (unsicher, nicht lesbar, nicht gelesen) oder die App prüft anders. */

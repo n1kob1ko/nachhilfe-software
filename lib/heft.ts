@@ -18,7 +18,7 @@ import { db, json } from "./db";
 import { notifyUnitTablets, pushLive } from "./live";
 import { saveUpload } from "./materials";
 import { activeLaptop } from "./laptop";
-import { liesPapier, papierTor, speicherePapier } from "./papier-einheit";
+import { gelesenerWeg, lesungDerArbeit, liesPapier, papierTor, speicherePapier, type GelesenerWeg } from "./papier-einheit";
 import * as repo from "./repo";
 import { getUnit } from "./units";
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag, type Abschnitt } from "./uebungsheft-ansicht";
@@ -34,17 +34,21 @@ export const HEFT_MIN_HOEHE = 160;
 /** Zahlen (x und y) höchstens je Strich und je Heft: ein voll geschriebenes Heft bleibt weit darunter. */
 const MAX_JE_STRICH = 6000;
 const MAX_ZAHLEN = 400_000;
+/** Mehr Zeit zählt eine Aufgabe nicht (vier Stunden): was darüber liegt, ist ein liegen gelassenes Tablet. */
+const MAX_MS = 4 * 3_600_000;
 /** Seiten höchstens, und Bytes höchstens je Seite (PNG). */
 export const HEFT_MAX_SEITEN = 8;
 const MAX_SEITE_BYTES = 4 * 1024 * 1024;
 
 /** Ein Strich: x und y abwechselnd, in Heft-Einheiten. */
 export type Strich = number[];
-export type HeftFeld = { taskId: number; hoehe: number; striche: Strich[] };
+/** `ms`: wie lange an dieser Aufgabe geschrieben und überlegt wurde (das Tablet zählt mit); `radiert`: wie oft etwas wegradiert wurde. */
+export type HeftFeld = { taskId: number; hoehe: number; striche: Strich[]; ms?: number; radiert?: number };
 export type HeftStatus = "schreibt" | "pruefen" | "geprueft" | "fehler";
 export type HeftUrteil = "richtig" | "teilweise" | "falsch" | "offen";
 /** `abschnitt`: beim Übungsheft zu den Fehlern (lib/uebungsheft.ts) der Teil (Merke) und die Übung vor ihrer ersten Aufgabe. */
-export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null };
+/** `weg`: nach dem Prüfen der gelesene Rechenweg mit der ersten falschen Zeile (lib/papier-einheit.ts `gelesenerWeg`). */
+export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null; weg?: GelesenerWeg | null };
 export type Heft = {
   assignmentId: number;
   unitId: number | null;
@@ -63,7 +67,7 @@ export type Heft = {
   kontrolle: string[];
 };
 
-type Row = { assignment_id: number; unit_id: number | null; student_id: number; felder: string; version: number; status: HeftStatus; grund: string; material_ids: string };
+type Row = { assignment_id: number; unit_id: number | null; student_id: number; felder: string; version: number; status: HeftStatus; grund: string; material_ids: string; papier_id: number | null };
 
 /** Ob gerade eine Übung als Heft gehen kann: nur mit KI, die Bilder liest (sonst prüft niemand die Seiten). */
 export function heftMoeglich(studentId: number): boolean {
@@ -110,19 +114,48 @@ export function alsHeft(assignmentId: number) {
 
 export const istHeft = (assignmentId: number) => Boolean(db().prepare("SELECT 1 FROM hefte WHERE assignment_id = ?").get(assignmentId));
 
+/** Aufgaben, die man rechnet: Kurzantwort als Zahl, Rechenweg, Sachaufgabe. */
+const RECHNEN = new Set(["calc", "rechenweg", "sachaufgabe"]);
+
+/** Die Rolle eines Blatts aus einem Test-Paket (lib/stoffpaket.ts, `settings.stoffpaket.rolle`), sonst null. */
+const paketRolle = (settings: string | null) => json<{ stoffpaket?: { rolle?: string } }>(settings ?? "", {}).stoffpaket?.rolle ?? null;
+
+/**
+ * Ein Blatt zum Rechnen: mindestens die Hälfte seiner Aufgaben sind Rechnungen. Im Test-Fahrplan (niko, 9.12.2026: „es sollen auch
+ * die Rechnungen am Tablet gemacht werden … wie ein whiteboard sein wo der schüler angenehm schreiben kann wie so eine notiz app“)
+ * geht so ein Blatt in jedem Fach als Heft mit Kästchen, auch in Physik oder Chemie.
+ */
+export function rechenBlatt(worksheetId: number): boolean {
+  const typen = (db().prepare("SELECT type FROM tasks WHERE worksheet_id = ?").all(worksheetId) as { type: string }[]).map((t) => t.type);
+  return typen.length > 0 && typen.filter((t) => RECHNEN.has(t)).length * 2 >= typen.length;
+}
+
 /**
  * Ob eine Übung in einer Einheit als Heft gehen kann (niko, 29.11.2026, Bruchterme mit Victoria: die Übung aus seinem PDF kam über
  * den Lernpaket-Schritt mit Antwortfeldern zum Tippen, und „Ich rechne am Whiteboard“ öffnete eine leere Tafel ohne Angabe; gewollt
  * war das Heft zum Schreiben). Mathe, Stift möglich (`gehtAlsHeft`), eine normale Übung: kein Kurztest, keine Lernkontrolle, keine
  * Probeschularbeit, keine Schnellrunde, keine Einzelaufgabe.
+ *
+ * Dazu die Blätter eines Test-Pakets („Test steht an“), wenn sie zum Rechnen sind (`rechenBlatt`): die Übungen in jedem Fach, und
+ * der Probetest (läuft sonst als Test mit einem Versuch; im Heft schreibt der Schüler ihn ganz und gibt einmal ab, also dasselbe).
+ * Der Kurzcheck bleibt zum Antippen: er soll in ein paar Minuten zeigen, was sitzt.
  */
 export function heftGeht(unit: { id: number; student_id: number; subject: string | null }, assignmentId: number): boolean {
   const a = repo.getAssignment(assignmentId);
-  if (!a || a.mode !== "normal" || a.student_id !== unit.student_id) return false;
-  const w = db().prepare("SELECT subject, source_task_id, probe_test_id FROM worksheets WHERE id = ?").get(a.worksheet_id) as
-    | { subject: string; source_task_id: number | null; probe_test_id: number | null }
+  if (!a || a.student_id !== unit.student_id) return false;
+  const w = db().prepare("SELECT subject, source_task_id, probe_test_id, settings FROM worksheets WHERE id = ?").get(a.worksheet_id) as
+    | { subject: string; source_task_id: number | null; probe_test_id: number | null; settings: string | null }
     | undefined;
-  if (!w || w.source_task_id !== null || w.probe_test_id) return false;
+  if (!w || w.source_task_id !== null) return false;
+  const rolle = paketRolle(w.settings);
+  if (rolle === "uebung" || rolle === "tag" || rolle === "test") {
+    const mathe = !w.subject || w.subject === "Mathematik";
+    if (rolle === "test" ? a.mode !== "test" && a.mode !== "normal" : a.mode !== "normal") return false;
+    // Mathe-Übungen wie bisher immer; sonst (anderes Fach, oder der Probetest) nur ein Blatt zum Rechnen
+    if (rolle !== "test" && mathe) return gehtAlsHeft(unit);
+    return rechenBlatt(a.worksheet_id) && stiftGeht(unit);
+  }
+  if (a.mode !== "normal" || w.probe_test_id) return false;
   if (w.subject && w.subject !== "Mathematik") return false;
   return gehtAlsHeft(unit);
 }
@@ -167,13 +200,16 @@ export function getHeft(assignmentId: number): Heft | null {
   const tasks = repo.listTasks(w.id);
   const info = heftInfo(w.settings);
   const kopf = abschnitte(info, tasks.map((t) => t.data.heft));
-  const linien = w.subject !== "Mathematik";
+  // Kästchen für Mathe und für jedes Blatt zum Rechnen (Test-Paket in Physik, Chemie …), sonst Linien zum Schreiben
+  const linien = w.subject !== "Mathematik" && !(paketRolle(w.settings) && tasks.filter((t) => RECHNEN.has(t.type)).length * 2 >= tasks.length && tasks.length > 0);
+  const lesung = r.status === "geprueft" && r.papier_id ? lesungDerArbeit(r.papier_id) : [];
   const aufgaben: HeftAufgabe[] = tasks.map((t, i) => ({
     taskId: t.id,
     nr: t.data.nummer?.trim() || String(i + 1),
     // im Übungsheft steht die Anweisung einmal über der Übung, nicht über jeder Aufgabe
     text: info ? heftText(t, auftragVon(info, t.data.heft)) : frageText(t),
     urteil: urteilVon(versuche, t.id),
+    ...(lesung.length ? { weg: gelesenerWeg(lesung.find((l) => l.taskId === t.id), t) } : {}),
     ...(info ? { abschnitt: kopf[i] } : {}),
   }));
   const felder = json<HeftFeld[]>(r.felder, []);
@@ -219,7 +255,9 @@ export function bereinige(roh: unknown, taskIds: number[]): HeftFeld[] | null {
       if (zahlen > MAX_ZAHLEN) return null;
       if (p.length) striche.push(p);
     }
-    out.push({ taskId: id, hoehe, striche });
+    const ms = Math.min(MAX_MS, Math.max(0, Math.round(Number(f?.ms) || 0)));
+    const radiert = Math.min(999, Math.max(0, Math.round(Number(f?.radiert) || 0)));
+    out.push({ taskId: id, hoehe, striche, ...(ms ? { ms } : {}), ...(radiert ? { radiert } : {}) });
   }
   return out;
 }
@@ -291,8 +329,13 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
     // sieht. Solche Aufgaben zählen weder als richtig noch als falsch (Test mit echter KI, 27.11.2026: die leere Aufgabe galt als Fehler).
     const ohneStrich = new Set(h.felder.filter((f) => !f.striche.length).map((f) => f.taskId));
     const zeilen = v.zeilen.map((z) => (z.taskId != null && (ohneStrich.has(z.taskId) || (z.bewertung === "leer" && !z.pruefen && !z.offen)) ? { ...z, antwort: "", bewertung: "leer" as const, pruefen: false, offen: false, grund: "", fehler: "" } : z));
-    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: true });
+    // im Probetest zählt eine nicht bearbeitete Aufgabe wie bei jedem Test als falsch; in einer Übung zählt sie nirgends
+    const test = repo.getAssignment(assignmentId)?.mode === "test";
+    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: !test });
     if ("error" in out) return fehler(out.error);
+    // wie lange an jeder Aufgabe geschrieben wurde (vom Tablet mitgezählt), an ihre eben gespeicherte Antwort
+    const zeit = db().prepare("UPDATE attempts SET time_ms = ?, active_ms = ? WHERE id = (SELECT MAX(id) FROM attempts WHERE assignment_id = ? AND task_id = ?)");
+    for (const f of h.felder) if (f.ms && f.striche.length) zeit.run(f.ms, f.ms, assignmentId, f.taskId);
     db().prepare("UPDATE hefte SET status = 'geprueft', papier_id = ?, updated_at = datetime('now') WHERE assignment_id = ?").run(out.papierId, assignmentId);
     pushLive(unit.id);
     // das Tablet zeigt jetzt je Aufgabe, wie sie ausgegangen ist

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, Camera, Check, CheckCircle2, FileText, FileUp, Plus, Printer } from "lucide-react";
+import { CalendarClock, Camera, Check, CheckCircle2, ChevronRight, FileText, FileUp, Loader2, Plus, Printer } from "lucide-react";
 import { setExamSkillsAction } from "@/app/curriculum-actions";
 import { probeschularbeitAction } from "@/app/probeschularbeit-actions";
 import { Info } from "@/components/Info";
@@ -21,6 +21,8 @@ import { PAPIER_ANTWORT } from "@/lib/blatt-einlesen";
 import { papierZeile } from "@/lib/blatt-regeln";
 import { papierArbeitOhneEinheit } from "@/lib/papier-einheit";
 import { zuBewertenHref } from "@/lib/zu-erledigen";
+import { TestAmpel } from "@/components/TestAmpel";
+import { ampelVon, testpaketZu } from "@/lib/testpaket";
 
 export const metadata = { title: "Vorbereitung" };
 
@@ -66,6 +68,8 @@ export default async function ExamPrepPage({
   // Probeschularbeit vom Stoffzettel: so viele Zeilen hat der Stoff (geht auch, bevor er Fähigkeiten zugeordnet ist)
   const ki = aiEnabled();
   const stoffZeilen = ki ? stoffZeilenAnzahl(stoffFuerProbe(test.id)) : 0;
+  // „Test steht an“ (lib/testpaket.ts): das Test-Paket dieser Prüfung mit der Ampel je Thema, oder der Weg dorthin
+  const testpaket = testpaketZu(test.id);
   const builder = `/uebungen/neu?schueler=${student.id}&skills=${plan.map((p) => encodeURIComponent(p.skill.id)).join(",")}&anzahl=${Math.min(30, totalTasks)}`;
 
   return (
@@ -82,6 +86,35 @@ export default async function ExamPrepPage({
         }
       />
       <div className="grid max-w-[920px] grid-cols-[minmax(0,1fr)] gap-10">
+        {testpaket ? (
+          <section className="panel grid gap-3 px-5 py-5" aria-label="Test-Paket" data-testid="pruefung-testpaket">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="min-w-0 flex-1 text-[17px] font-semibold">Test-Paket{testpaket.thema ? `: ${testpaket.thema}` : ""}</h2>
+              <Link href={`/schueler/${student.id}/stoff/${testpaket.id}`} className="btn btn-secondary btn-sm">
+                Öffnen <ChevronRight size={15} aria-hidden />
+              </Link>
+            </div>
+            {testpaket.status === "laeuft" ? (
+              <p className="flex items-center gap-2 text-[14.5px] text-ink-2">
+                <Loader2 size={16} className="animate-spin text-accent" aria-hidden /> Wird gerade gebaut.
+              </p>
+            ) : (
+              <TestAmpel ampel={ampelVon(testpaket)} />
+            )}
+          </section>
+        ) : (
+          test.status === "geplant" &&
+          days >= 0 && (
+            <Link href={`/schueler/${student.id}/test-steht-an?pruefung=${test.id}`} className="panel flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3" data-testid="pruefung-test-steht-an">
+              <Camera size={18} className="shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">Test-Paket bauen</span>
+                <span className="block text-[13.5px] text-ink-2">Stoff fotografieren: Lernzettel, Kurzcheck, Übungen und Probetest in einem Schritt, danach die Ampel je Thema.</span>
+              </span>
+              <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+            </Link>
+          )
+        )}
         {erkannt.length > 0 && (
           <Link href={`/schueler/${student.id}/pruefung/${test.id}/stoff`} className="panel flex min-h-[52px] flex-wrap items-center gap-x-2 px-4 py-2" data-testid="zu-erkannt">
             <FileText size={18} className="text-ink-2" aria-hidden />
