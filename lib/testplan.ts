@@ -200,11 +200,18 @@ export function schrittVon(p: Stoffpaket, o: { ampel?: Ampel; blaetter?: BlattSt
     const frei = blaetter.find((b) => b.rolle === "uebung" && b.thema === t.thema && !b.assignmentId && b.aufgaben > 0);
     if (frei) {
       const vorher = t.farbe === "fehlt" ? " Erst kurz am Lernzettel erklären, dann die Übungen." : "";
-      return { art: "thema", thema: t.thema, farbe: t.farbe, blattId: frei.id, text: `Als Nächstes „${t.thema}“ (${standSatz(t)}).${vorher}`, knopf: `Übungen zu „${t.thema}“ senden` };
+      return { art: "thema", thema: t.thema, farbe: t.farbe, blattId: frei.id, text: `Als Nächstes „${t.thema}“ (${standSatz(t)}).${vorher}`, knopf: "Übungen dazu senden" };
     }
-    // alle Übungen zu diesem Thema sind gemacht und es sitzt noch nicht: neue Aufgaben
-    return { art: "nachschub", thema: t.thema, farbe: t.farbe, text: `„${t.thema}“ sitzt noch nicht (${standSatz(t)}), und alle Übungen dazu sind gemacht. Gemeinsam am Lernzettel ansehen, was schiefging, dann neue Aufgaben dazu.`, knopf: `Neue Aufgaben zu „${t.thema}“` };
+    // alle Übungen zu diesem Thema sind gemacht und es sitzt noch nicht: neue Aufgaben. Der Knopf nennt das Thema nicht noch
+    // einmal (es steht im Satz darüber): ein langer Themenname hätte am Handy keinen Platz.
+    const gab = blaetter.some((b) => b.rolle === "uebung" && b.thema === t.thema && b.aufgaben > 0);
+    const text = gab
+      ? `„${t.thema}“ sitzt noch nicht (${standSatz(t)}), und alle Übungen dazu sind gemacht. Gemeinsam am Lernzettel ansehen, was schiefging, dann neue Aufgaben dazu.`
+      : `Zu „${t.thema}“ gibt es noch keine Übungen (${standSatz(t)}). Gemeinsam am Lernzettel ansehen, dann Aufgaben dazu erstellen.`;
+    return { art: "nachschub", thema: t.thema, farbe: t.farbe, text, knopf: "Neue Aufgaben dazu" };
   }
+  // ein Paket ganz ohne Aufgaben (die KI gab keine brauchbaren zurück): nichts ist „sicher“, es gibt nur nichts zu senden
+  if (!ampel.themen.length && !blaetter.some((b) => b.aufgaben > 0)) return { art: "fertig", text: "Zu diesem Test-Paket gibt es keine Aufgaben. Den Lernzettel gemeinsam durchgehen, oder mit „Ein anderer Test steht an“ ein neues Test-Paket bauen." };
   if (probeOffen && probe) return { art: "probetest", blattId: probe.id, text: "Alle Themen sind sicher. Jetzt der Probetest: so aufgebaut wie der echte Test, ein Versuch, keine Hilfen.", knopf: "Probetest senden" };
   return { art: "fertig", text: probe?.fertig ? "Alle Themen sind sicher und der Probetest ist gemacht. Bis zum Test nur noch kurz wiederholen." : "Alle Themen sind sicher." };
 }
@@ -317,9 +324,13 @@ export function testsInSicht(teacherId: number, now: Date = new Date(), tage = S
     const ampel = paket && paket.status === "uebernommen" ? ampelVon(paket) : null;
     const einheiten = einheitenBisTest(t.student_id, t.date, now);
     const tageBisTest = tageBis(t.date, heute);
-    // ohne Ampel weiß die App nicht, was sitzt: dann zählt der ganze Stoff als offen
-    const offen = ampel ? ampel.themen.filter((x) => x.farbe !== "sicher").length : 3;
-    out.push({ pruefung: t, studentId: t.student_id, name: t.student_name, tage: tageBisTest, paket, ampel, einheiten, warnung: einheitenWarnung(einheiten, offen, tageBisTest.tage) });
+    // ohne Ampel weiß die App nicht, was sitzt: dann sagt die Warnung nur, dass keine Einheit mehr geplant ist, ohne Themen zu zählen
+    const warnung = ampel
+      ? einheitenWarnung(einheiten, ampel.themen.filter((x) => x.farbe !== "sicher").length, tageBisTest.tage)
+      : tageBisTest.tage > 0 && !einheiten.length
+        ? ({ stufe: "rot", text: "Bis zum Test ist keine Einheit mehr geplant." } as const)
+        : null;
+    out.push({ pruefung: t, studentId: t.student_id, name: t.student_name, tage: tageBisTest, paket, ampel, einheiten, warnung });
   }
   return out;
 }

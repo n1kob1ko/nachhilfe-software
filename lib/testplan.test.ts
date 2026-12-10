@@ -175,7 +175,7 @@ test("the next step: Kurzcheck first, then the weakest topic with its own sheet,
   s = schrittVon(paket());
   assert.deepEqual([s.art, "thema" in s && s.thema, "blattId" in s && s.blattId], ["thema", "Erweitern", blatt("uebung", "Erweitern").id]);
   assert.match(s.text, /Als Nächstes „Erweitern“ \(fehlt, 0 von 2 richtig\)\. Erst kurz am Lernzettel erklären/);
-  assert.equal("knopf" in s && s.knopf, "Übungen zu „Erweitern“ senden");
+  assert.equal("knopf" in s && s.knopf, "Übungen dazu senden");
 
   // its sheet is done and it still does not sit: new tasks are the step (the sheet is not offered twice)
   mache(blatt("uebung", "Erweitern").id, (i) => i === 0);
@@ -372,4 +372,20 @@ test("practice sheets for home: one per day until the test, weak topics in turn,
   const { schrittVon } = await import("./testplan");
   assert.notEqual(schrittVon(paket()).art, "laeuft");
 
+});
+
+test("Heute: tests of the next 14 days, with the Ampel when there is a Test-Paket; without one the warning counts no topics", async () => {
+  const { sid, teacher, tag, um, repo, paket } = await setup();
+  const { testsInSicht, schrittVon } = await import("./testplan");
+  const ohne = repo.createStudent({ name: "Jonas Testmann", grade: 6, klasse: 2, teacher_id: teacher.id, school: "", school_type: "Mittelschule", subjects: ["Englisch"], current_topics: "", strengths_note: "", weaknesses_note: "", goals: "", notes: "" });
+  repo.addTest({ student_id: ohne, date: tag(4), subject: "Englisch", kind: "Vokabeltest", topic: "Unit 3", grade: null, points: null, max_points: null, notes: "", skill_ids: [], status: "geplant" } as never);
+  repo.addTest({ student_id: ohne, date: tag(40), subject: "Englisch", kind: "Schularbeit", topic: "", grade: null, points: null, max_points: null, notes: "", skill_ids: [], status: "geplant" } as never);
+  const liste = testsInSicht(teacher.id, um(0));
+  assert.deepEqual(liste.map((t) => [t.studentId, t.pruefung.date, Boolean(t.ampel)]), [[ohne, tag(4), false], [sid, tag(9), true]], "nearest first, nothing beyond 14 days");
+  assert.deepEqual(liste[0].warnung, { stufe: "rot", text: "Bis zum Test ist keine Einheit mehr geplant." });
+  assert.match(liste[1].warnung!.text, /keine Einheit mehr geplant, und 3 Themen sind noch nicht sicher/);
+  // the button never carries the topic's name (a long one would not fit on a phone): it is in the sentence above
+  const s = schrittVon(paket());
+  assert.equal(s.art, "kurzcheck");
+  assert.equal("knopf" in s && s.knopf, "Kurzcheck senden");
 });

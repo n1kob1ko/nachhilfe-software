@@ -58,7 +58,7 @@ export function TestFahrplan({ f, name, unitId, zurueck, voll = false, stand = t
   const kann = nachschubMoeglich(p.student_id);
   const entsteht = nachschubLaeuft(p);
   return (
-    <section className="panel grid gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label="Test-Fahrplan" data-testid="test-fahrplan">
+    <section className="panel grid grid-cols-1 gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label="Test-Fahrplan" data-testid="test-fahrplan">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <CalendarClock size={20} className="shrink-0 text-accent" aria-hidden />
         <h2 className="min-w-0 flex-1 text-[19px] leading-tight font-semibold sm:text-[21px]">
@@ -75,7 +75,7 @@ export function TestFahrplan({ f, name, unitId, zurueck, voll = false, stand = t
         </p>
       )}
 
-      <div className="grid gap-3 rounded-2xl border border-line-strong px-4 py-4" data-testid="fahrplan-schritt" data-art={schritt.art}>
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-line-strong px-4 py-4" data-testid="fahrplan-schritt" data-art={schritt.art}>
         <p className="text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase">Nächster Schritt</p>
         <p className="text-[17px] leading-relaxed">{schritt.text}</p>
         {(schritt.art === "kurzcheck" || schritt.art === "thema" || schritt.art === "probetest") &&
@@ -184,7 +184,7 @@ export function TestAbschluss({ f, name, zurueck }: { f: Fahrplan; name: string;
   const kann = nachschubMoeglich(p.student_id);
   const entsteht = nachschubLaeuft(p);
   return (
-    <section className="panel grid gap-5 px-5 py-5 sm:px-7 sm:py-6" aria-label="Abschluss vor dem Test" data-testid="test-abschluss">
+    <section className="panel grid grid-cols-1 gap-5 px-5 py-5 sm:px-7 sm:py-6" aria-label="Abschluss vor dem Test" data-testid="test-abschluss">
       <div className="grid gap-3">
         <h2 className="text-[19px] leading-tight font-semibold">
           Nach der Stunde: wo {name} für {f.pruefung.kind ? `die ${f.pruefung.kind}` : "den Test"} am {datumLabel(f.pruefung.date)} steht
