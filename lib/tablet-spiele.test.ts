@@ -45,6 +45,14 @@ test("Tablet-Ansicht Spiele: hin und zurück gelesen, Live-Status zeigt das Spie
   assert.equal(units.getUnit(unit.id)!.device_view, "wort:mehrzahl");
   assert.equal(live.liveSnapshot(unit.id)!.spiel?.titel, "Wortschloss");
 
+  // Kapitel zum Verstehen (niko 2026-12-10: „warum hat Victoria das Spiel mit Höhensatz nicht“, sie saß am Tablet)
+  for (const [modul, titel] of [["geometrie", "Geometrie verstehen"], ["funktionen", "Funktionen verstehen"], ["reported", "Reported Speech"]] as const) {
+    assert.deepEqual(live.parseView(modul), { kind: "verstehen", modul });
+    live.showOnTablet(unit, { kind: "verstehen", modul });
+    assert.equal(units.getUnit(unit.id)!.device_view, modul);
+    assert.equal(live.liveSnapshot(unit.id)!.spiel?.titel, titel);
+  }
+
   live.showOnTablet(unit, { kind: "spiele" });
   assert.equal(units.getUnit(unit.id)!.device_view, "spiele");
   let s = live.liveSnapshot(unit.id)!;

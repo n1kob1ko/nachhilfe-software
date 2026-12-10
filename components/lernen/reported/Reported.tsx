@@ -5,7 +5,7 @@ import "./reported.css";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Hand, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { reportedStartenAction, spielBeendenAction } from "@/app/lernspiel-actions";
+import { reportedStartenAction, spielBeendenAction, tabletReportedStartenAction, tabletSpielBeendenAction } from "@/app/lernspiel-actions";
 import { baueKapitel, GLEICH, KAPITEL, rsKey, SPAETER, teile, zaehlt, type Kapitel, type RsStand, type Schritt } from "@/lib/reported";
 import { aufTon, klang, setzeTon, tonAn } from "../klang";
 import { BaueFeld, Beispiel, FindeFeld, Hinweis, SchreibFeld, WahlFeld, WerFeld, ZeitFeld, Zeile } from "./teile";
@@ -36,8 +36,10 @@ const ZETTEL: Record<string, [string, string]> = {
   alles: ["{p|I} {z|was} {w|here} {w|yesterday}.", "Noah said that {p|he} {z|had been} {w|there} {w|the day before}."],
 };
 
-export function Reported({ token, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; stand: RsStand; grund?: string; zurueck?: string }) {
+export function Reported({ token, amTablet, stand: standAnfang, grund, zurueck: zurueckZiel }: { token: string; /** am Schüler-Tablet in der Einheit: gespielt wird für den Schüler der Einheit, ohne Link */ amTablet?: boolean; stand: RsStand; grund?: string; zurueck?: string }) {
   const zurueck = zurueckZiel ?? `/lernen/${token}/spiele`;
+  // am Tablet schaltet der Weg zurück die Ansicht um (app/geraet/ansicht): ein echter Seitenwechsel, kein Link von Next
+  const ZuLink = amTablet ? "a" : Link;
   const [phase, setPhase] = useState<Phase>("thema");
   const [fehler, setFehler] = useState<string | null>(null);
   /** ein Kapitel wird gerade geholt: die Seite bleibt stehen, bis es da ist */
@@ -68,7 +70,7 @@ export function Reported({ token, stand: standAnfang, grund, zurueck: zurueckZie
     if (startet) return;
     setStartet(k.id);
     setFehler(null);
-    const r = await reportedStartenAction(token, k.id).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
+    const r = await (amTablet ? tabletReportedStartenAction(k.id) : reportedStartenAction(token, k.id)).catch(() => ({ fehler: "Keine Verbindung. Versuch es noch einmal." }));
     setStartet(null);
     if ("fehler" in r) {
       setFehler(r.fehler);
@@ -89,11 +91,8 @@ export function Reported({ token, stand: standAnfang, grund, zurueck: zurueckZie
   const speichern = async (e: Map<string, string>) => {
     if (rundeId === null || !e.size) return true;
     try {
-      const r = await spielBeendenAction(
-        token,
-        rundeId,
-        [...e.entries()].map(([key, wahl]) => ({ key, wahl })),
-      );
+      const antworten = [...e.entries()].map(([key, wahl]) => ({ key, wahl }));
+      const r = await (amTablet ? tabletSpielBeendenAction(rundeId, antworten) : spielBeendenAction(token, rundeId, antworten));
       if (!("fehler" in r) && r.reported) setFortschritt(r.reported);
       return true;
     } catch {
@@ -152,9 +151,9 @@ export function Reported({ token, stand: standAnfang, grund, zurueck: zurueckZie
     return (
       <div className="fv rs" role="dialog" aria-modal="true" aria-label="Reported Speech">
         <header className="fv-kopf">
-          <Link href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="rs-schliessen">
+          <ZuLink href={zurueck} className="fv-rund treffer" aria-label="Schließen" data-testid="rs-schliessen">
             <X size={22} aria-hidden />
-          </Link>
+          </ZuLink>
           <span className="fv-kopf-titel">Englisch</span>
           {tonKnopf}
         </header>
