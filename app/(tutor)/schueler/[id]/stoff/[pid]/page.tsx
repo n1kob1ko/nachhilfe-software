@@ -9,6 +9,7 @@ import { LernzettelInhalt } from "@/components/Lernzettel";
 import { MathText } from "@/components/MathText";
 import { FolieVorschau } from "@/components/praesentation/KiVorschlag";
 import { TestAmpel } from "@/components/TestAmpel";
+import { TestAbschluss, TestFahrplan } from "@/components/test/TestFahrplan";
 import { PageHeader, Pill, Reveal } from "@/components/ui";
 import { budget } from "@/lib/ai/config";
 import { requireTeacher } from "@/lib/auth";
@@ -17,6 +18,7 @@ import { getPraesentation } from "@/lib/praesentationen";
 import * as repo from "@/lib/repo";
 import { blaetterVon, getStoffpaket, kostenUsd } from "@/lib/stoffpaket";
 import { ampelVon, tageBis } from "@/lib/testpaket";
+import { fahrplanVon } from "@/lib/testplan";
 import { spielkartenVon } from "@/lib/spielkarten";
 import { leseKarten } from "@/lib/spielkarten-text";
 import { runningUnitForStudent } from "@/lib/units";
@@ -33,6 +35,7 @@ const TEST_BLATT_HILFE = {
   vorbereitung: "Zuerst am Tablet: zeigt je Thema, was schon sitzt. Ein Versuch, keine Tipps.",
   uebung: "Zum Üben, mit Hilfen. Jede Antwort zählt für die Ampel.",
   test: "Zum Schluss, wie der echte Test: ein Versuch, keine Tipps, mit Punkten und Note.",
+  tag: "Für einen Tag zu Hause, 10 bis 15 Minuten auf Papier. Gelöst und fotografiert zählt es für die Ampel.",
 } as const;
 
 /**
@@ -101,7 +104,8 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
   const pruefung = p.pruefung_id ? repo.getTest(p.pruefung_id) : null;
   const ampel = istTest ? ampelVon(p) : null;
   const tag = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
-  const kurzcheck = blaetter.find((b) => b.blatt === "vorbereitung");
+  const fahrplan = istTest ? fahrplanVon(p) : null;
+  const hier = `/schueler/${student.id}/stoff/${p.id}`;
 
   return (
     <>
@@ -144,7 +148,6 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
           <section className="panel flex flex-wrap items-center gap-3 px-5 py-4" data-testid="stoffpaket-uebernommen">
             <CheckCircle2 size={18} className="shrink-0 text-green" aria-hidden />
             <p className="min-w-0 flex-1 text-[15px]">Übernommen. {sp.ziel || "Der Lernzettel steht in der Schüler-App."}</p>
-            {istTest && unit && kurzcheck?.id && ampel && !ampel.blaetter.vorbereitung.bearbeitet && <TabletSend targets={targets} worksheetId={kurzcheck.id} small />}
             {unit && (
               <Link href={`/einheiten/${unit.id}`} className="btn btn-secondary btn-sm">
                 Zur Einheit
@@ -152,6 +155,9 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
             )}
           </section>
         )}
+
+        {/* übernommen: der nächste Schritt bis zum Test, mit den Einheiten aus dem Stundenplan (lib/testplan.ts) */}
+        {fahrplan && !fertig && <TestFahrplan f={fahrplan} name={first} unitId={unit?.id ?? null} zurueck={hier} voll stand={false} />}
 
         {ampel && (
           <section className="panel grid gap-3 px-5 py-5" aria-label="Ampel je Thema" data-testid="testpaket-ampel">
@@ -162,11 +168,12 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
                 {ampel.bearbeitet} von {ampel.aufgaben} Aufgaben beantwortet
               </span>
             </div>
-            <TestAmpel ampel={ampel} />
-            <p className="text-[13px] text-ink-3">Die Ampel rechnet nur aus dem, was {first} an den Aufgaben dieses Pakets beantwortet hat: je Thema die letzten 6 Aufgaben. Sicher heißt mindestens 85 % richtig.</p>
-            {!fertig && !unit && <p className="text-[13.5px] text-ink-2">Aufs Tablet schicken geht, sobald die Einheit mit {first} läuft.</p>}
+            <TestAmpel ampel={ampel} ohneSchritt={Boolean(fahrplan)} />
+            <p className="text-[13px] text-ink-3">Die Ampel rechnet nur aus dem, was {first} an den Aufgaben dieses Pakets beantwortet hat (am Tablet oder auf einem Blatt, das du fotografiert hast): je Thema die letzten 6 Aufgaben. Sicher heißt mindestens 85 % richtig.</p>
           </section>
         )}
+
+        {fahrplan && !fertig && <TestAbschluss f={fahrplan} name={first} zurueck={hier} />}
 
         {p.unsicher.length > 0 && (
           <section className="grid gap-1.5 rounded-2xl bg-amber-wash px-5 py-4" aria-label="Bitte prüfen">
@@ -247,7 +254,7 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
             // schon bearbeitet: das ausgefüllte Blatt (lib/blatt-druck.ts) und wie es ausging
             const bearbeitet = b.id ? repo.listAssignmentsForWorksheet(b.id).find((a) => a.student_id === p.student_id && a.done_count > 0) : undefined;
             return (
-              <section key={b.blatt} className="panel grid gap-3 px-5 py-5" aria-label={b.titel} data-testid={`stoffpaket-blatt-${b.blatt}`}>
+              <section key={b.key} className="panel grid gap-3 px-5 py-5" aria-label={b.titel} data-testid={`stoffpaket-blatt-${b.blatt}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <ClipboardCheck size={18} className="text-accent" aria-hidden />
                   <h2 className="min-w-0 flex-1 text-[17px] font-semibold">
@@ -266,17 +273,23 @@ export default async function StoffpaketSeite({ params, searchParams }: { params
                   <p className="text-[14.5px] text-ink-2">Dafür hat die KI keine brauchbaren Aufgaben geliefert.</p>
                 ) : (
                   <>
-                    <p className="text-[14px] text-ink-2">{(istTest ? TEST_BLATT_HILFE : BLATT_HILFE)[b.blatt]}</p>
-                    <ol className="grid list-decimal gap-1 pl-6 text-[14.5px]">
-                      {tasks.map((t) => (
-                        <li key={t.id} className="min-w-0">
-                          <span className="line-clamp-2">
-                            <MathText text={t.prompt} />
-                            {istTest && t.data.thema ? <span className="text-ink-3"> · {t.data.thema}</span> : null}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
+                    <p className="text-[14px] text-ink-2">{istTest ? TEST_BLATT_HILFE[b.blatt] : b.blatt !== "tag" ? BLATT_HILFE[b.blatt] : ""}</p>
+                    {(() => {
+                      const liste = (
+                        <ol className="grid list-decimal gap-1 pl-6 text-[14.5px]">
+                          {tasks.map((t) => (
+                            <li key={t.id} className="min-w-0">
+                              <span className="line-clamp-2">
+                                <MathText text={t.prompt} />
+                                {istTest && t.data.thema && b.blatt !== "uebung" ? <span className="text-ink-3"> · {t.data.thema}</span> : null}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      );
+                      // ein Test-Paket hat viele Blätter: die Aufgaben erst auf ein Tippen
+                      return istTest ? <Reveal label="Aufgaben ansehen">{liste}</Reveal> : liste;
+                    })()}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {bearbeitet && (
                         <Link href={`/arbeitsblatt/zuweisung/${bearbeitet.id}`} className="btn btn-primary btn-sm" data-testid="ausgefuellt-drucken">

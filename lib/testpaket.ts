@@ -16,11 +16,15 @@
  * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 85 % richtig · **wackelt**: mindestens
  *   die Hälfte richtig (oder erst eine einzige Aufgabe, und die richtig) · **fehlt**: weniger als die Hälfte.
  * - „Weiß ich nicht“ im Kurzcheck ist eine Antwort wie jede falsche, steht aber eigens da: dort fehlt Wissen, kein Flüchtigkeitsfehler.
+ * - Gezählt werden alle Blätter des Pakets: Kurzcheck, die Übungen je Thema, neue Aufgaben, die später dazukamen, der Probetest
+ *   und die Übungsblätter für zu Hause (am Gerät gelöst oder vom Foto eingelesen, lib/papier-einheit.ts).
+ * - Was nur mündlich geübt wurde, tippt die Lehrkraft am Ende der Einheit an (`schaetzeEin`). Das gilt, bis zu dem Thema wieder
+ *   Antworten kommen, und steht in der Ampel als „mündlich eingeschätzt“.
  */
 import { WEISS_NICHT } from "./blatt";
 import { db } from "./db";
 import * as repo from "./repo";
-import { getStoffpaket, listStoffpakete, type Stoffpaket } from "./stoffpaket";
+import { getStoffpaket, listStoffpakete, paketBlaetter, type BlattRolle, type Stoffpaket } from "./stoffpaket";
 import { wienerDatum } from "./planung/zeit";
 
 export type Farbe = "offen" | "fehlt" | "wackelt" | "sicher";
@@ -49,14 +53,20 @@ export type ThemaStand = {
   weissNicht: number;
   /** wann zuletzt geantwortet wurde (UTC, wie in der Datenbank) */
   zuletzt: string | null;
+  /** die Farbe kommt von der Lehrkraft (mündlich geübt, am Ende der Einheit angetippt), nicht aus den Antworten */
+  muendlich: boolean;
+  /** was die Antworten allein sagen würden */
+  ausAntworten: Farbe;
 };
+
+export type BlattStand = { aufgaben: number; bearbeitet: number; richtig: number };
 
 export type Ampel = {
   themen: ThemaStand[];
   aufgaben: number;
   bearbeitet: number;
-  /** je Blatt: Aufgaben und davon bearbeitet (Kurzcheck, Übungen, Probetest) */
-  blaetter: Record<"vorbereitung" | "uebung" | "test", { aufgaben: number; bearbeitet: number; richtig: number }>;
+  /** je Art von Blatt: Aufgaben und davon bearbeitet (Kurzcheck, Übungen, Probetest, Blätter für zu Hause) */
+  blaetter: Record<BlattRolle, BlattStand>;
 };
 
 /** Die Farbe aus „so viele gezählt, so viele richtig“. Eine reine Funktion, damit die Regel an einer Stelle steht. */
@@ -69,15 +79,58 @@ export function farbeAus(gezaehlt: number, richtig: number): Farbe {
 
 type Antwort = { task_id: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number; error_label: string | null };
 
-/** Die Ampel eines Test-Pakets. Ohne Themen der KI steht der ganze Stoff als ein Thema da. */
-export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" | "fach" | "uebung_id" | "test_id" | "vorbereitung_id">): Ampel {
-  const blattIds = { vorbereitung: p.vorbereitung_id, uebung: p.uebung_id, test: p.test_id } as const;
-  const aufgaben: { id: number; thema: string; blatt: keyof typeof blattIds }[] = [];
-  for (const blatt of ["vorbereitung", "uebung", "test"] as const) {
-    const wid = blattIds[blatt];
-    if (!wid) continue;
-    for (const t of repo.listTasks(wid)) aufgaben.push({ id: t.id, thema: t.data.thema ?? "", blatt });
+/** Ein gespeicherter Zeitpunkt in ms: SQLite „JJJJ-MM-TT HH:MM:SS“ ist UTC ohne Zone, sonst ISO. */
+const zeit = (s: string) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? Date.parse(`${s.replace(" ", "T")}Z`) : Date.parse(s));
+
+export type Einschaetzung = { thema: string; farbe: Exclude<Farbe, "offen">; created_at: string; unit_id: number | null };
+const MUENDLICH: Einschaetzung["farbe"][] = ["sicher", "wackelt", "fehlt"];
+
+/** Die neueste Einschätzung der Lehrkraft je Thema (mündlich geübt, lib/testpaket.ts `schaetzeEin`). */
+export function einschaetzungenVon(paketId: number): Map<string, Einschaetzung> {
+  const rows = db().prepare("SELECT thema, farbe, created_at, unit_id FROM testpaket_einschaetzungen WHERE paket_id = ? ORDER BY id").all(paketId) as Einschaetzung[];
+  const out = new Map<string, Einschaetzung>();
+  for (const r of rows) if (MUENDLICH.includes(r.farbe)) out.set(r.thema, r);
+  return out;
+}
+
+/**
+ * „Mündlich geübt“: die Lehrkraft tippt am Ende der Einheit an, wie ein Thema im Gespräch saß. Das gilt in der Ampel, bis der
+ * Schüler zu diesem Thema wieder Aufgaben beantwortet; dann zählen wieder die Antworten. Nur Themen dieses Pakets.
+ */
+export function schaetzeEin(paketId: number, thema: string, farbe: string, o: { unitId?: number | null; teacherId?: number | null; now?: Date } = {}): boolean {
+  const p = getStoffpaket(paketId);
+  if (!p || p.art !== "test" || !MUENDLICH.includes(farbe as Einschaetzung["farbe"])) return false;
+  const namen = p.themen.length ? p.themen : [p.thema || p.fach || "Stoff"];
+  if (!namen.includes(thema)) return false;
+  db().prepare("INSERT INTO testpaket_einschaetzungen (paket_id, thema, farbe, unit_id, teacher_id, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(paketId, thema, farbe, o.unitId ?? null, o.teacherId ?? null, (o.now ?? new Date()).toISOString());
+  return true;
+}
+
+/** Die Einschätzung eines Themas zurücknehmen: dann zählen wieder nur die Antworten. */
+export function nimmEinschaetzungZurueck(paketId: number, thema: string) {
+  db().prepare("DELETE FROM testpaket_einschaetzungen WHERE paket_id = ? AND thema = ?").run(paketId, thema);
+}
+
+type PaketKern = Pick<Stoffpaket, "id" | "student_id" | "themen" | "thema" | "fach" | "uebung_id" | "test_id" | "vorbereitung_id">;
+
+/** Die Themen, nach denen die Ampel rechnet: die der KI, sonst der ganze Stoff als eines. */
+export const themenVon = (p: Pick<Stoffpaket, "themen" | "thema" | "fach">): string[] => (p.themen.length ? p.themen : [p.thema || p.fach || "Stoff"]);
+
+/** Alle Aufgaben eines Test-Pakets mit Blatt und Thema: aus jedem Blatt, das zum Paket gehört (auch später dazugekommene). */
+export function aufgabenVon(p: PaketKern): { id: number; thema: string; blatt: BlattRolle; worksheetId: number }[] {
+  const blaetter: { id: number; rolle: BlattRolle }[] = paketBlaetter(p).map((b) => ({ id: b.id, rolle: b.rolle }));
+  // ältere Pakete und Blätter, deren Einstellungen jemand überschrieben hat: die drei aus der Zeile des Pakets
+  for (const [rolle, wid] of [["vorbereitung", p.vorbereitung_id], ["uebung", p.uebung_id], ["test", p.test_id]] as const) {
+    if (wid && !blaetter.some((b) => b.id === wid) && repo.getWorksheet(wid)) blaetter.push({ id: wid, rolle });
   }
+  const namen = themenVon(p);
+  const zuThema = (t: string) => (p.themen.length ? (p.themen.includes(t) ? t : "") : namen[0]);
+  return blaetter.flatMap((b) => repo.listTasks(b.id).map((t) => ({ id: t.id, thema: zuThema(t.data.thema ?? ""), blatt: b.rolle, worksheetId: b.id })));
+}
+
+/** Die Ampel eines Test-Pakets. Ohne Themen der KI steht der ganze Stoff als ein Thema da. */
+export function ampelVon(p: PaketKern): Ampel {
+  const aufgaben = aufgabenVon(p);
   const ids = aufgaben.map((a) => a.id);
   const antworten = ids.length
     ? (db()
@@ -91,17 +144,21 @@ export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" |
     je.set(a.task_id, { letzte: a, ms: (x?.ms ?? 0) + (a.time_ms || 0), hilfen: Math.max(x?.hilfen ?? 0, a.hints_used || 0) });
   }
   const istRichtig = (a: Antwort) => a.correct === 1 && !a.solution_viewed;
+  const muendlich = einschaetzungenVon(p.id);
 
-  const namen = p.themen.length ? p.themen : [p.thema || p.fach || "Stoff"];
-  const zuThema = (t: string) => (p.themen.length ? (p.themen.includes(t) ? t : "") : namen[0]);
-  const themen: ThemaStand[] = namen.map((thema) => {
-    const seine = aufgaben.filter((a) => zuThema(a.thema) === thema);
+  const themen: ThemaStand[] = themenVon(p).map((thema) => {
+    const seine = aufgaben.filter((a) => a.thema === thema);
     const getan = seine.map((a) => je.get(a.id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
     const letzte = [...getan].sort((a, b) => (a.letzte.created_at < b.letzte.created_at ? 1 : a.letzte.created_at > b.letzte.created_at ? -1 : b.letzte.id - a.letzte.id)).slice(0, FENSTER);
     const richtig = letzte.filter((x) => istRichtig(x.letzte)).length;
+    const zuletzt = letzte[0]?.letzte.created_at ?? null;
+    const ausAntworten = farbeAus(letzte.length, richtig);
+    // die Einschätzung der Lehrkraft gilt, solange sie neuer ist als die letzte Antwort zu diesem Thema
+    const e = muendlich.get(thema);
+    const gilt = Boolean(e && (!zuletzt || zeit(e.created_at) > zeit(zuletzt)));
     return {
       thema,
-      farbe: farbeAus(letzte.length, richtig),
+      farbe: gilt ? e!.farbe : ausAntworten,
       aufgaben: seine.length,
       bearbeitet: getan.length,
       gezaehlt: letzte.length,
@@ -109,15 +166,17 @@ export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" |
       ms: getan.reduce((s, x) => s + x.ms, 0),
       hilfen: getan.reduce((s, x) => s + x.hilfen, 0),
       weissNicht: getan.filter((x) => x.letzte.error_label === WEISS_NICHT).length,
-      zuletzt: letzte[0]?.letzte.created_at ?? null,
+      zuletzt,
+      muendlich: gilt,
+      ausAntworten,
     };
   });
-  const blatt = (b: keyof typeof blattIds) => {
+  const blatt = (b: BlattRolle): BlattStand => {
     const seine = aufgaben.filter((a) => a.blatt === b);
     const getan = seine.map((a) => je.get(a.id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
     return { aufgaben: seine.length, bearbeitet: getan.length, richtig: getan.filter((x) => istRichtig(x.letzte)).length };
   };
-  return { themen, aufgaben: aufgaben.length, bearbeitet: je.size, blaetter: { vorbereitung: blatt("vorbereitung"), uebung: blatt("uebung"), test: blatt("test") } };
+  return { themen, aufgaben: aufgaben.length, bearbeitet: je.size, blaetter: { vorbereitung: blatt("vorbereitung"), uebung: blatt("uebung"), test: blatt("test"), tag: blatt("tag") } };
 }
 
 const RANG: Record<Farbe, number> = { fehlt: 0, wackelt: 1, offen: 2, sicher: 3 };
@@ -136,6 +195,7 @@ export function naechsterSchritt(a: Ampel): string {
   if (!dran.length) return a.blaetter.test.aufgaben && !a.blaetter.test.bearbeitet ? "Alle Themen sind sicher. Jetzt der Probetest." : "Alle Themen sind sicher.";
   const t = dran[0];
   if (t.farbe === "offen") return `Als Nächstes: „${t.thema}“, dazu gibt es noch keine Antwort.`;
+  if (t.muendlich) return `Als Nächstes: „${t.thema}“ (${FARBE_WORT[t.farbe]}, mündlich eingeschätzt).`;
   return `Als Nächstes: „${t.thema}“ (${FARBE_WORT[t.farbe]}, ${t.richtig} von ${t.gezaehlt} richtig).`;
 }
 

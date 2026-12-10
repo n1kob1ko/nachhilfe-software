@@ -28,8 +28,9 @@ const minuten = (ms: number) => (ms < 60_000 ? "unter 1 Min." : `${Math.round(ms
 /**
  * Die Ampel je Thema eines Test-Pakets (lib/testpaket.ts): je Thema Wort und Zeichen, wie viele der letzten Aufgaben richtig
  * waren, und darunter in einem Satz, was als Nächstes dran ist. `kurz` zeigt nur die Marken in einer Zeile (für Listen).
+ * `ohneSchritt`: der Satz entfällt, weil daneben der Test-Fahrplan den nächsten Schritt schon zeigt.
  */
-export function TestAmpel({ ampel, kurz }: { ampel: Ampel; kurz?: boolean }) {
+export function TestAmpel({ ampel, kurz, ohneSchritt }: { ampel: Ampel; kurz?: boolean; ohneSchritt?: boolean }) {
   if (kurz) {
     return (
       <ul className="flex flex-wrap gap-1.5" aria-label="Ampel je Thema" data-testid="test-ampel-kurz">
@@ -42,7 +43,7 @@ export function TestAmpel({ ampel, kurz }: { ampel: Ampel; kurz?: boolean }) {
       </ul>
     );
   }
-  const schritt = naechsterSchritt(ampel);
+  const schritt = ohneSchritt ? "" : naechsterSchritt(ampel);
   return (
     <div className="grid gap-3" data-testid="test-ampel">
       <ul className="grid gap-2">
@@ -50,6 +51,7 @@ export function TestAmpel({ ampel, kurz }: { ampel: Ampel; kurz?: boolean }) {
           <li key={t.thema} className="grid gap-1.5 rounded-xl border border-line px-3.5 py-2.5" data-testid="test-ampel-thema">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="min-w-0 flex-1 text-[15px] font-medium">{t.thema}</span>
+              {t.muendlich && <span className="text-[12.5px] text-ink-3">mündlich eingeschätzt</span>}
               <AmpelMarke farbe={t.farbe} />
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-panel" aria-hidden>

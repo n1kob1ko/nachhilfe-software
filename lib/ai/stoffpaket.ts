@@ -46,9 +46,10 @@ export const SPIELKARTEN_ANZAHL = 40;
 export type Blatt = keyof typeof ANZAHL;
 /**
  * Test-Paket („Test steht an“, lib/testpaket.ts): mehr Aufgaben als bei „Stoff vorbereiten“, weil die Ampel je Thema aus
- * ihnen rechnet. Der Vorbereitungstest ist hier der Kurzcheck (2 Aufgaben je Thema), der Test der Probetest.
+ * ihnen rechnet. Der Vorbereitungstest ist hier der Kurzcheck (2 Aufgaben je Thema), der Test der Probetest. Die Übungen werden
+ * je Thema ein eigenes Blatt (lib/stoffpaket.ts), darum 18: bei sechs Themen bleiben drei je Thema.
  */
-export const ANZAHL_TEST: Record<Blatt, number> = { uebung: 12, test: 8, vorbereitung: 8 };
+export const ANZAHL_TEST: Record<Blatt, number> = { uebung: 18, test: 8, vorbereitung: 8 };
 /** So viele Themen hat ein Test-Paket höchstens. */
 export const THEMEN_MAX = 6;
 /** Die Minuten des Unterrichtsablaufs (die Präsentation folgt ihm). */
@@ -115,7 +116,7 @@ export const StoffpaketSchema = z.object({
 });
 export type StoffpaketKi = z.infer<typeof StoffpaketSchema>;
 
-const AufgabeMitThema = TaskSchema.extend({ thema: z.string().describe("das Thema dieser Aufgabe: genau eines aus „themen“, wörtlich") });
+export const AufgabeMitThema = TaskSchema.extend({ thema: z.string().describe("das Thema dieser Aufgabe: genau eines aus „themen“, wörtlich") });
 /** Die Antwort für ein Test-Paket: wie ein Stoffpaket, dazu die Themen des Prüfungsstoffs und an jeder Aufgabe ihr Thema. */
 export const TestpaketSchema = StoffpaketSchema.extend({
   themen: z.array(z.string()).describe("die 3 bis 6 Themen des Prüfungsstoffs, je 1 bis 4 Wörter, so wie sie am Stoffzettel oder im Buch heißen, z. B. „Flüsse und Seen“"),
@@ -218,6 +219,7 @@ export function stoffpaketText(a: StoffpaketAuftrag, namen: string[] = []): stri
       `- themen: Teile den Stoff der Unterlagen in 3 bis ${THEMEN_MAX} Themen, kurz (1 bis 4 Wörter), so wie sie am Stoffzettel oder im Buch heißen.`,
       "- Jede Aufgabe trägt in thema genau eines dieser Themen, wörtlich.",
       "- vorbereitungstest ist hier der Kurzcheck am Anfang: zu jedem Thema gleich viele Aufgaben, mindestens 2, kurz und eindeutig, am Tablet in unter einer Minute zu beantworten (Auswahl oder Kurzantwort, kein langer Rechenweg).",
+      "- uebungsblatt: zu jedem Thema etwa gleich viele Aufgaben, je Thema von leicht nach schwer.",
       "- uebungsblatt und test decken alle Themen ab. Der test ist der Probetest: so aufgebaut und so schwer wie die echte Prüfung.",
     );
   }
@@ -300,6 +302,92 @@ function minutenAuf(werte: number[], gesamt: number): number[] {
   return ganz;
 }
 
+/** Das Thema einer Aufgabe: wörtlich aus der Liste; sonst das eine, das darin steckt (oder umgekehrt); sonst keines. */
+export function themaAus(themen: string[]): (s: string | undefined) => string {
+  return (s) => {
+    const t = einzeilig(s ?? "", 60).toLowerCase();
+    if (!t) return "";
+    const genau = themen.find((x) => x.toLowerCase() === t);
+    if (genau) return genau;
+    const nah = themen.filter((x) => x.toLowerCase().includes(t) || t.includes(x.toLowerCase()));
+    return nah.length === 1 ? nah[0] : "";
+  };
+}
+
+/** Der Schlüssel, an dem die App dieselbe Aufgabe wiedererkennt, auch mit vertauschten Zahlen („3/10 + 3/4“ und „3/4 + 3/10“). */
+export function aufgabenSchluessel(prompt: string): string {
+  const [erste, ...rest] = prompt.trim().toLowerCase().split("\n");
+  return [ohneReihenfolge(erste), ...rest].join("\n");
+}
+
+/**
+ * Aufgaben der KI als geprüfte Entwürfe: jede geht durch aiTaskToDraft, normalizeTask und checkTask; was durchfällt, steht mit
+ * Grund in `weggelassen`. Dieselbe Aufgabe kommt nur einmal (auch gegen `gesehen`, z. B. die Aufgaben, die es schon gibt).
+ */
+export function aufgabenAusKi(
+  roh: (z.infer<typeof TaskSchema> & { thema?: string })[],
+  o: {
+    fach: string;
+    erlaubt: Map<string, Pick<Skill, "id" | "name" | "area">>;
+    skillIds: string[];
+    schwierigkeit?: Difficulty;
+    max: number;
+    wo: (i: number) => string;
+    weggelassen: string[];
+    themaVon?: (s: string | undefined) => string;
+    gesehen?: Set<string>;
+    rng?: () => number;
+  },
+): TaskDraft[] {
+  const kats = kiKategorien(o.fach);
+  const schwierigkeit = o.schwierigkeit ?? "mittel";
+  const rng = o.rng ?? Math.random;
+  const gesehen = o.gesehen ?? new Set<string>();
+  const out: TaskDraft[] = [];
+  roh.slice(0, o.max + 2).forEach((k, i) => {
+    const wo = o.wo(i);
+    if (out.length >= o.max) return;
+    const typ = kats.find((c) => c.key === k.category);
+    if (!typ) {
+      o.weggelassen.push(`${wo}: unbekannter Aufgabentyp „${einzeilig(k.category, 30)}“.`);
+      return;
+    }
+    // the skills of this task: its own from the list, else the package's first
+    const eigene = k.skill_ids.filter((id) => o.erlaubt.has(id));
+    const skills = (eigene.length ? eigene : o.skillIds.slice(0, 1)).filter((id) => o.erlaubt.has(id)).map((id) => o.erlaubt.get(id)!);
+    const req = {
+      skills: skills.map((s) => ({ id: s.id, name: s.name, area: s.area, difficulty: (DIFFICULTIES as readonly string[]).includes(k.difficulty) ? k.difficulty : schwierigkeit })),
+      categories: kats,
+      subject: o.fach,
+      wortarten: null,
+    };
+    let grund = "";
+    const d = aiTaskToDraft({ ...k, skill_ids: skills.map((s) => s.id) }, req, rng, typ, (r) => (grund ||= r));
+    if (!d) {
+      o.weggelassen.push(`${wo} fehlt: ${einfacherGrund(grund)}`);
+      return;
+    }
+    let t: TaskDraft;
+    try {
+      t = normalizeTask(d);
+    } catch {
+      o.weggelassen.push(`${wo}: passt nicht zum Antwortformat.`);
+      return;
+    }
+    const problem = checkTask(t);
+    if (problem) {
+      o.weggelassen.push(`${wo}: ${einzeilig(problem, 160)}`);
+      return;
+    }
+    const key = aufgabenSchluessel(t.prompt);
+    if (gesehen.has(key)) return;
+    gesehen.add(key);
+    const thema = o.themaVon ? o.themaVon(k.thema) : "";
+    out.push(thema ? { ...t, data: { ...t.data, thema } } : t);
+  });
+  return out;
+}
+
 /**
  * Die Antwort der KI als Lernzettel, drei Blätter und ein Lernpaket. Fähigkeiten nur aus der Liste und nur aus dem Fach;
  * jede Aufgabe geht durch aiTaskToDraft und checkTask, was durchfällt, steht in `weggelassen`.
@@ -314,7 +402,6 @@ export function stoffpaketAusAntwort(
   const erlaubt = new Map(a.faehigkeiten.filter((s) => s.subject === a.fach).map((s) => [s.id, s]));
   const skillIds = [...new Set(raw.skill_ids.map((x) => x.trim()).filter((x) => erlaubt.has(x)))].slice(0, 4);
   const thema = einzeilig(raw.thema || "", 120);
-  const kats = kiKategorien(a.fach);
   const schwierigkeit = a.schwierigkeit ?? "mittel";
   const anzahl = a.anzahl ?? ANZAHL;
   // jedes Thema einmal, in der ersten Schreibweise
@@ -322,64 +409,11 @@ export function stoffpaketAusAntwort(
   for (const x of (raw.themen ?? []).map((t) => einzeilig(t ?? "", 60)).filter(Boolean)) {
     if (themen.length < THEMEN_MAX && !themen.some((t) => t.toLowerCase() === x.toLowerCase())) themen.push(x);
   }
-  // das Thema einer Aufgabe: wörtlich aus der Liste; sonst das eine, das darin steckt (oder umgekehrt); sonst keines
-  const themaVon = (s: string | undefined): string => {
-    const t = einzeilig(s ?? "", 60).toLowerCase();
-    if (!t) return "";
-    const genau = themen.find((x) => x.toLowerCase() === t);
-    if (genau) return genau;
-    const nah = themen.filter((x) => x.toLowerCase().includes(t) || t.includes(x.toLowerCase()));
-    return nah.length === 1 ? nah[0] : "";
-  };
+  const themaVon = themaAus(themen);
 
   const blatt = (roh: StoffpaketKi["uebungsblatt"], name: Blatt): TaskDraft[] => {
     if (!will.has(name)) return [];
-    const out: TaskDraft[] = [];
-    const gesehen = new Set<string>();
-    roh.slice(0, anzahl[name] + 2).forEach((k, i) => {
-      const wo = `${TEILE[name]}, Aufgabe ${i + 1}`;
-      if (out.length >= anzahl[name]) return;
-      const typ = kats.find((c) => c.key === k.category);
-      if (!typ) {
-        weggelassen.push(`${wo}: unbekannter Aufgabentyp „${einzeilig(k.category, 30)}“.`);
-        return;
-      }
-      // the skills of this task: its own from the list, else the package's first
-      const eigene = k.skill_ids.filter((id) => erlaubt.has(id));
-      const skills = (eigene.length ? eigene : skillIds.slice(0, 1)).map((id) => erlaubt.get(id)!);
-      const req = {
-        skills: skills.map((s) => ({ id: s.id, name: s.name, area: s.area, difficulty: (DIFFICULTIES as readonly string[]).includes(k.difficulty) ? k.difficulty : schwierigkeit })),
-        categories: kats,
-        subject: a.fach,
-        wortarten: null,
-      };
-      let grund = "";
-      const d = aiTaskToDraft({ ...k, skill_ids: skills.map((s) => s.id) }, req, rng, typ, (r) => (grund ||= r));
-      if (!d) {
-        weggelassen.push(`${wo} fehlt: ${einfacherGrund(grund)}`);
-        return;
-      }
-      let t: TaskDraft;
-      try {
-        t = normalizeTask(d);
-      } catch {
-        weggelassen.push(`${wo}: passt nicht zum Antwortformat.`);
-        return;
-      }
-      const problem = checkTask(t);
-      if (problem) {
-        weggelassen.push(`${wo}: ${einzeilig(problem, 160)}`);
-        return;
-      }
-      // dieselbe Aufgabe nur einmal, auch mit vertauschten Zahlen („3/10 + 3/4“ und „3/4 + 3/10“)
-      const [erste, ...rest] = t.prompt.trim().toLowerCase().split("\n");
-      const key = [ohneReihenfolge(erste), ...rest].join("\n");
-      if (gesehen.has(key)) return;
-      gesehen.add(key);
-      const thema = themaVon((k as { thema?: string }).thema);
-      out.push(thema ? { ...t, data: { ...t.data, thema } } : t);
-    });
-    return out;
+    return aufgabenAusKi(roh, { fach: a.fach, erlaubt, skillIds, schwierigkeit, max: anzahl[name], wo: (i) => `${TEILE[name]}, Aufgabe ${i + 1}`, weggelassen, themaVon, rng });
   };
 
   const blaetter = { uebung: blatt(raw.uebungsblatt, "uebung"), test: blatt(raw.test, "test"), vorbereitung: blatt(raw.vorbereitungstest, "vorbereitung") };

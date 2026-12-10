@@ -66,6 +66,8 @@ import { getPraesEntwurf } from "@/lib/praesentation-ki";
 import { kostenSchaetzung, stoffpaketMoeglich, vorschlagFach, type Stoffpaket } from "@/lib/stoffpaket";
 import { ampelVon, tageBis, testpaketeVon } from "@/lib/testpaket";
 import { TestAmpel } from "@/components/TestAmpel";
+import { TestAbschluss, TestFahrplan } from "@/components/test/TestFahrplan";
+import { aktiveFahrplaene } from "@/lib/testplan";
 import { dayOf } from "@/lib/exams";
 import { keinNameBestaetigt } from "@/lib/kein-name";
 import { studentDevice } from "@/lib/live";
@@ -94,6 +96,8 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
   const name = first(student.name);
   const stufen = stufenFuer(a.weg);
   const jetzt = stufen.indexOf(a.stufe);
+  // der nächste Test dieses Schülers mit einem übernommenen Test-Paket
+  const fahrplan = aktiveFahrplaene(student.id)[0] ?? null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-testid="gefuehrt">
       <nav aria-label="Ablauf der Einheit" className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stufen.length}, minmax(0, 1fr))` }} data-testid="ablauf-stufen">
@@ -127,7 +131,11 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
       {/* KI-Grenze je Schüler (1 € Hinweis, 3 € Stopp): auch hier, nicht nur im Profil und unter „Mehr Werkzeuge“ */}
       <KiGrenzeHinweis studentId={student.id} name={name} />
 
-      {a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} />}
+      {/* Test steht an (lib/testplan.ts): der nächste Schritt bis zum Test steht über allem, in jeder Stufe */}
+      {fahrplan && a.stufe !== "schluss" && <TestFahrplan f={fahrplan} name={name} unitId={unit.id} zurueck={`/einheiten/${unit.id}`} />}
+      {fahrplan && a.stufe === "schluss" && <TestAbschluss f={fahrplan} name={name} zurueck={`/einheiten/${unit.id}`} />}
+
+      {a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} mitFahrplan={Boolean(fahrplan)} />}
       {a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}
       {a.stufe === "stoff" && <StoffKarte unit={unit} student={student} name={name} hand={stoffHand} />}
       {a.stufe === "erklaeren" && <ErklaerenKarte unit={unit} a={a} name={name} folien={folien} />}
@@ -217,7 +225,7 @@ function Ergebnis({ e, laeuft }: { e: Auswertung; laeuft: boolean }) {
 // ---------- Start ----------
 
 /** „Was machen wir heute?“: weiter mit dem Stoff vom letzten Mal (zuerst ein Kurztest) oder neues Thema. */
-function StartKarte({ unit, name, faecher }: { unit: UnitView; name: string; faecher: string[] }) {
+function StartKarte({ unit, name, faecher, mitFahrplan = false }: { unit: UnitView; name: string; faecher: string[]; mitFahrplan?: boolean }) {
   const stoff = letzterStoff(unit.student_id, unit.id);
   // heute schon begonnen, ohne hier zu wählen: der Text von heute (fotografiert, korrigiert) oder eine Übung, die schon am Tablet
   // ist (von der Korrektur oder einer Übungsseite). Dann geht es zuerst damit weiter (Simulation 27.11.2026).
@@ -276,7 +284,7 @@ function StartKarte({ unit, name, faecher }: { unit: UnitView; name: string; fae
           <Leise>{name} zeigt den Stoff, du fotografierst ihn ab.</Leise>
         </>
       )}
-      <TestZeile studentId={unit.student_id} name={name} />
+      <TestZeile studentId={unit.student_id} name={name} mitFahrplan={mitFahrplan} />
     </Karte>
   );
 }
@@ -285,7 +293,17 @@ function StartKarte({ unit, name, faecher }: { unit: UnitView; name: string; fae
  * „Test steht an“ am Anfang der Einheit (lib/testpaket.ts): gibt es schon ein Test-Paket für einen kommenden Test, führt ein
  * Knopf dorthin, mit der Ampel je Thema; sonst (und für einen weiteren Test) der Weg zu Fach, Datum und Fotos.
  */
-function TestZeile({ studentId, name }: { studentId: number; name: string }) {
+function TestZeile({ studentId, name, mitFahrplan = false }: { studentId: number; name: string; mitFahrplan?: boolean }) {
+  // der Test-Fahrplan steht schon über der Karte: hier nur noch der Weg zu einem weiteren Test
+  if (mitFahrplan) {
+    return (
+      <div className="flex justify-center border-t border-line pt-2" data-testid="start-test">
+        <Link href={`/schueler/${studentId}/test-steht-an`} className="treffer inline-flex min-h-[44px] items-center gap-1.5 text-[14.5px] font-medium text-accent hover:underline" data-testid="start-test-steht-an">
+          <CalendarClock size={15} aria-hidden /> Ein anderer Test steht an
+        </Link>
+      </div>
+    );
+  }
   const kommt = testpaketeVon(studentId).find((x) => x.pruefung && tageBis(x.pruefung.date).tage >= 0 && x.paket.status !== "fehler");
   const gross = "btn btn-secondary btn-lg w-full !text-[17px]";
   const stil = { whiteSpace: "normal", textAlign: "center", paddingBlock: 10 } as const;

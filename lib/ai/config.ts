@@ -106,6 +106,7 @@ export type AIFunction =
   | "lernpaket"
   | "stoffpaket"
   | "aufgabenpruefung"
+  | "nachschub"
   | "praesentation"
   | "erwartung"
   | "bewertung"
@@ -223,6 +224,9 @@ export const FUNCTIONS: Record<AIFunction, FunctionSpec> = {
   // Test-Paket (lib/testpaket.ts): the second look at every task of the package before it reaches the student. The KI solves each
   // task itself and compares with the stored solution; what is wrong or has more than one answer is left out. No student data
   aufgabenpruefung: { label: "Aufgaben ein zweites Mal prüfen", area: "EXERCISE", tier: "standard", maxTokens: 16_000, timeoutMs: 240_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
+  // Test-Paket (lib/testpaket-nachschub.ts): new tasks for one topic, or the practice sheets for the days until the test. No photos:
+  // the Lernzettel and the checked tasks of the package carry the Stoff. Only on the teacher's click; every click is new work
+  nachschub: { label: "Neue Aufgaben zum Test", area: "EXERCISE", tier: "standard", maxTokens: 24_000, timeoutMs: 300_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
   // Präsentation aus einem Lernpaket (lib/praesentation-ki.ts): only on the teacher's click, for a checked package, never with
   // student data. The KI writes the slides' content as JSON, never HTML; the app builds the deck. Each click is a new draft
   praesentation: { label: "Präsentation erstellen", area: "EXERCISE", tier: "standard", maxTokens: 32_000, timeoutMs: 300_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },

@@ -93,10 +93,15 @@ export type Stoffpaket = {
   created_at: string;
   fertig_at: string | null;
   uebernommen_at: string | null;
+  /** Test-Paket: was gerade nachkommt (neue Aufgaben, Blätter für zu Hause), lib/testpaket-nachschub.ts */
+  nachschub: Nachschub | null;
 };
 
-type Row = Omit<Stoffpaket, "teile" | "dateien" | "skill_ids" | "lernzettel" | "unsicher" | "weggelassen" | "call_ids" | "themen"> & {
+export type Nachschub = { status: "laeuft" | "fertig" | "fehler"; was: string; seit: string; fehler?: string; hinweis?: string };
+
+type Row = Omit<Stoffpaket, "teile" | "dateien" | "skill_ids" | "lernzettel" | "unsicher" | "weggelassen" | "call_ids" | "themen" | "nachschub"> & {
   themen: string;
+  nachschub: string;
   teile: string;
   dateien: string;
   skill_ids: string;
@@ -117,6 +122,7 @@ const alsPaket = (r: Row): Stoffpaket => ({
   unsicher: json<string[]>(r.unsicher, []),
   weggelassen: json<string[]>(r.weggelassen, []),
   call_ids: json<number[]>(r.call_ids, []),
+  nachschub: r.nachschub ? json<Nachschub | null>(r.nachschub, null) : null,
 });
 
 /** Ein Lauf, der zu lange „läuft“, ist beim Neustart des Servers abgebrochen. */
@@ -366,24 +372,62 @@ function loesungFuerPruefung(t: TaskDraft): string {
 async function zweitePruefung(entwurf: StoffpaketEntwurf, o: { fach: string; stufe: string; titel: Record<Blatt, string>; meta: { teacherId: number | null; studentId: number; unitId: number | null } }): Promise<{ callId: number | null }> {
   const alle = BLAETTER.flatMap((b) => entwurf.blaetter[b].map((aufgabe, i) => ({ b, i, aufgabe })));
   if (!alle.length) return { callId: null };
-  const out = await runAI("aufgabenpruefung", PruefungSchema, PRUEFUNG_SYSTEM, [{ type: "text", text: pruefungText({ fach: o.fach, stufe: o.stufe, aufgaben: alle.map((x) => ({ aufgabe: x.aufgabe, loesung: loesungFuerPruefung(x.aufgabe) })) }) }], {
-    meta: { ...o.meta, trigger: "testpaket-pruefung" },
-  });
-  if (!out.ok) {
-    entwurf.unsicher.push("Die zweite Prüfung der Aufgaben ging gerade nicht. Bitte die Lösungen selbst ansehen, bevor etwas zum Schüler geht.");
-    return { callId: out.callId };
+  const z = await pruefeAufgabenZweimal(alle.map((x) => x.aufgabe), o);
+  if (!z.behalten) {
+    entwurf.unsicher.push(z.hinweis);
+    return { callId: z.callId };
   }
-  const { behalten, gruende } = pruefungAusAntwort(out.data, alle.length);
-  const raus = behalten.filter((x) => !x).length;
-  if (raus * 2 > alle.length) {
-    entwurf.unsicher.push(`Die zweite Prüfung hat ${raus} von ${alle.length} Aufgaben beanstandet. Das ist ungewöhnlich viel, deshalb sind alle noch da. Bitte die Lösungen selbst ansehen.`);
-    return { callId: out.callId };
-  }
+  const behalten = z.behalten;
   alle.forEach((x, k) => {
-    if (!behalten[k]) entwurf.weggelassen.push(`${o.titel[x.b]}, Aufgabe ${x.i + 1}: ${gruende[k]}`);
+    if (!behalten[k]) entwurf.weggelassen.push(`${o.titel[x.b]}, Aufgabe ${x.i + 1}: ${z.gruende[k]}`);
   });
   for (const b of BLAETTER) entwurf.blaetter[b] = entwurf.blaetter[b].filter((_, i) => behalten[alle.findIndex((x) => x.b === b && x.i === i)]);
-  return { callId: out.callId };
+  return { callId: z.callId };
+}
+
+/**
+ * Die zweite Prüfung für eine Liste von Aufgaben. `behalten` sagt je Aufgabe, ob sie bleibt; null heißt: die Prüfung ging nicht
+ * oder hat mehr als die Hälfte beanstandet, dann bleiben alle, und `hinweis` sagt der Lehrkraft, dass sie selbst nachsehen soll.
+ */
+export async function pruefeAufgabenZweimal(
+  aufgaben: TaskDraft[],
+  o: { fach: string; stufe: string; meta: { teacherId: number | null; studentId: number; unitId: number | null } },
+): Promise<{ callId: number | null; behalten: boolean[] | null; gruende: string[]; hinweis: string }> {
+  if (!aufgaben.length) return { callId: null, behalten: [], gruende: [], hinweis: "" };
+  const out = await runAI("aufgabenpruefung", PruefungSchema, PRUEFUNG_SYSTEM, [{ type: "text", text: pruefungText({ fach: o.fach, stufe: o.stufe, aufgaben: aufgaben.map((aufgabe) => ({ aufgabe, loesung: loesungFuerPruefung(aufgabe) })) }) }], {
+    meta: { ...o.meta, trigger: "testpaket-pruefung" },
+  });
+  if (!out.ok) return { callId: out.callId, behalten: null, gruende: [], hinweis: "Die zweite Prüfung der Aufgaben ging gerade nicht. Bitte die Lösungen selbst ansehen, bevor etwas zum Schüler geht." };
+  const { behalten, gruende } = pruefungAusAntwort(out.data, aufgaben.length);
+  const raus = behalten.filter((x) => !x).length;
+  if (raus * 2 > aufgaben.length) {
+    return { callId: out.callId, behalten: null, gruende, hinweis: `Die zweite Prüfung hat ${raus} von ${aufgaben.length} Aufgaben beanstandet. Das ist ungewöhnlich viel, deshalb sind alle noch da. Bitte die Lösungen selbst ansehen.` };
+  }
+  return { callId: out.callId, behalten, gruende, hinweis: "" };
+}
+
+/** „2. Klasse Mittelschule (Schulstufe 6)“ und die Schulstufe als Zahl: so steht der Schüler in einer Anfrage (ohne Namen). */
+export function stufeVon(student: repo.Student): { stufe: string; grade: number } {
+  const level = checkLevel(student.school_type, student.klasse, student.grade);
+  const stufe = student.school_type ? `${klassenLabel(student.school_type, student.klasse)}${level.status === "eindeutig" ? ` (Schulstufe ${level.schulstufe})` : ""}` : "";
+  return { stufe, grade: level.status === "eindeutig" ? level.schulstufe! : (student.grade ?? 5) };
+}
+
+/** Hängt an, was später dazukam: weggelassene Aufgaben und Hinweise zum Prüfen (lib/testpaket-nachschub.ts). */
+export function ergaenzeStoffpaket(id: number, o: { weggelassen?: string[]; unsicher?: string[] }) {
+  const p = getStoffpaket(id);
+  if (!p) return;
+  const f: Partial<Record<keyof Row, string>> = {};
+  if (o.weggelassen?.length) f.weggelassen = JSON.stringify([...p.weggelassen, ...o.weggelassen].slice(-60));
+  if (o.unsicher?.length) f.unsicher = JSON.stringify([...new Set([...p.unsicher, ...o.unsicher])].slice(-12));
+  setze(id, f);
+}
+
+/** Was im Test-Paket gerade nachkommt (lib/testpaket-nachschub.ts); null räumt es weg. Neue Anfragen kommen zu den Kosten dazu. */
+export function setzeNachschub(id: number, n: Nachschub | null, callIds: number[] = []) {
+  const p = getStoffpaket(id);
+  if (!p) return;
+  setze(id, { nachschub: n ? JSON.stringify(n) : "", ...(callIds.length ? { call_ids: JSON.stringify([...p.call_ids, ...callIds]) } : {}) });
 }
 
 /** Der eigentliche Lauf: Anfrage, Blätter, Lernpaket, Präsentation. Schreibt Fortschritt und Ergebnis in die Zeile. */
@@ -443,17 +487,15 @@ async function fuehreAus(id: number): Promise<void> {
   // the Probetest of a Test-Paket always belongs to its own test
   const probe = eigene ?? (pruefung && /schularbeit|test|lzk|lernzielkontrolle/i.test(pruefung.test.kind || "") ? pruefung.test : null);
   const ws: Partial<Record<Blatt, number>> = {};
-  for (const b of BLAETTER) {
-    const tasks = entwurf.blaetter[b];
-    if (!tasks.length) continue;
+  const lege = (b: Blatt, tasks: TaskDraft[], o: { thema?: string } = {}) => {
     const w = repo.createWorksheet(
       {
-        title: `${first} – ${titel[b]}: ${thema}`.slice(0, 120),
+        title: `${first} – ${titel[b]}: ${o.thema || thema}`.slice(0, 120),
         subject: p.fach,
         grade,
         school_type: student.school_type,
         klasse: student.klasse,
-        topic: thema.slice(0, 200),
+        topic: (o.thema || thema).slice(0, 200),
         difficulty: "gemischt",
         task_type: "mixed",
         kind: b === "uebung" ? "uebung" : "ueberpruefung",
@@ -462,12 +504,23 @@ async function fuehreAus(id: number): Promise<void> {
         student_id: student.id,
         teacher_id: p.teacher_id,
         status: "entwurf",
-        settings: JSON.stringify({ stoffpaket: { id, rolle: b }, useAI: true, ...(b === "test" && probe ? { dauer: 50 } : {}) }),
+        settings: JSON.stringify({ stoffpaket: { id, rolle: b, ...(o.thema !== undefined ? { thema: o.thema } : {}) }, useAI: true, ...(b === "test" && probe ? { dauer: 50 } : {}) }),
       },
       tasks,
     );
     if (b === "test" && probe) db().prepare("UPDATE worksheets SET probe_test_id = ? WHERE id = ?").run(probe.id, w);
-    ws[b] = w;
+    ws[b] ??= w;
+  };
+  for (const b of BLAETTER) {
+    const tasks = entwurf.blaetter[b];
+    if (!tasks.length) continue;
+    // Test-Paket: die Übungen als ein Blatt je Thema, damit „Übungen zu diesem Thema“ ein Blatt ist (lib/testplan.ts)
+    if (eigene && b === "uebung" && entwurf.themen.length) {
+      for (const t of [...entwurf.themen, ""]) {
+        const seine = tasks.filter((x) => (entwurf.themen.includes(x.data?.thema ?? "") ? x.data!.thema : "") === t);
+        if (seine.length) lege(b, seine, { thema: t });
+      }
+    } else lege(b, tasks);
   }
 
   let paketId: number | null = null;
@@ -586,7 +639,7 @@ export function uebernimmStoffpaket(id: number, teacherId: number): { ok: true; 
 export function verwirfStoffpaket(id: number): boolean {
   const p = getStoffpaket(id);
   if (!p || p.status === "laeuft" || p.status === "verworfen") return false;
-  for (const w of [p.uebung_id, p.test_id, p.vorbereitung_id]) {
+  for (const w of new Set([p.uebung_id, p.test_id, p.vorbereitung_id, ...paketBlaetter(p).map((b) => b.id)])) {
     if (w && !repo.listAssignmentsForWorksheet(w).length && repo.getWorksheet(w)?.status === "entwurf") repo.deleteWorksheet(w);
   }
   for (const s of spielkartenVon(id)) {
@@ -601,12 +654,68 @@ export function verwirfStoffpaket(id: number): boolean {
   return true;
 }
 
-/** Die Blätter eines Stoffpakets in der Reihenfolge der Vorschau, mit Id (null = nicht erstellt). */
-export function blaetterVon(p: Stoffpaket): { blatt: Blatt; titel: string; id: number | null; verlangt: boolean; anzahl: number }[] {
-  return (["vorbereitung", "uebung", "test"] as Blatt[]).map((b) => {
+/** Die Rolle eines Blatts im Paket: die drei von „Stoff vorbereiten“, dazu im Test-Paket das Übungsblatt für einen Tag zu Hause. */
+export type BlattRolle = Blatt | "tag";
+export type PaketBlatt = {
+  id: number;
+  rolle: BlattRolle;
+  /** Übungen eines Test-Pakets: das Thema dieses Blatts („“ = gemischt); sonst leer */
+  thema: string;
+  /** Übungsblatt für zu Hause: der Tag, für den es gedacht ist (JJJJ-MM-TT) */
+  datum: string | null;
+  /** später dazugekommen (lib/testpaket-nachschub.ts), nicht aus dem ersten Lauf */
+  nachschub: boolean;
+  titel: string;
+  status: string;
+  created_at: string;
+};
+
+const ROLLEN: BlattRolle[] = ["vorbereitung", "uebung", "test", "tag"];
+
+/**
+ * Alle Blätter, die zu einem Paket gehören (auch die, die später dazukamen): sie tragen das Paket in ihren Einstellungen
+ * (`settings.stoffpaket`). Reihenfolge: Kurzcheck, Übungen (in der Reihenfolge der Themen), Probetest, Blätter für zu Hause.
+ */
+export function paketBlaetter(p: Pick<Stoffpaket, "id" | "student_id" | "themen" | "uebung_id" | "test_id" | "vorbereitung_id">): PaketBlatt[] {
+  const rows = db()
+    .prepare("SELECT id, title, status, settings, created_at FROM worksheets WHERE student_id = ? AND archived_at IS NULL AND settings LIKE '%\"stoffpaket\"%' ORDER BY id")
+    .all(p.student_id) as { id: number; title: string; status: string; settings: string; created_at: string }[];
+  const out: PaketBlatt[] = [];
+  for (const r of rows) {
+    const s = json<{ stoffpaket?: { id?: number; rolle?: string; thema?: string; datum?: string; nachschub?: boolean } }>(r.settings, {}).stoffpaket;
+    if (!s || s.id !== p.id || !ROLLEN.includes(s.rolle as BlattRolle)) continue;
+    out.push({ id: r.id, rolle: s.rolle as BlattRolle, thema: typeof s.thema === "string" ? s.thema : "", datum: typeof s.datum === "string" ? s.datum : null, nachschub: s.nachschub === true, titel: r.title, status: r.status, created_at: r.created_at });
+  }
+  const themaRang = (t: string) => (t === "" ? p.themen.length : p.themen.indexOf(t) < 0 ? p.themen.length : p.themen.indexOf(t));
+  return out.sort((x, y) => ROLLEN.indexOf(x.rolle) - ROLLEN.indexOf(y.rolle) || (x.datum ?? "").localeCompare(y.datum ?? "") || themaRang(x.thema) - themaRang(y.thema) || x.id - y.id);
+}
+
+export type BlattZeile = { blatt: BlattRolle; key: string; titel: string; id: number | null; verlangt: boolean; anzahl: number; thema?: string; datum?: string | null };
+
+/** Die Blätter eines Stoffpakets in der Reihenfolge der Vorschau, mit Id (null = nicht erstellt). Im Test-Paket jedes Blatt einzeln. */
+export function blaetterVon(p: Stoffpaket): BlattZeile[] {
+  const drei: BlattZeile[] = (["vorbereitung", "uebung", "test"] as Blatt[]).map((b) => {
     const wid = b === "uebung" ? p.uebung_id : b === "test" ? p.test_id : p.vorbereitung_id;
-    return { blatt: b, titel: p.art === "test" ? TEST_BLATT_TITEL[b] : TEILE[b], id: wid && repo.getWorksheet(wid) ? wid : null, verlangt: p.teile.includes(b), anzahl: wid ? repo.listTasks(wid).length : 0 };
+    return { blatt: b, key: b, titel: p.art === "test" ? TEST_BLATT_TITEL[b] : TEILE[b], id: wid && repo.getWorksheet(wid) ? wid : null, verlangt: p.teile.includes(b), anzahl: wid ? repo.listTasks(wid).length : 0 };
   });
+  if (p.art !== "test") return drei;
+  const alle = paketBlaetter(p);
+  const tagKurz = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
+  const zeile = (b: PaketBlatt): BlattZeile => ({
+    blatt: b.rolle,
+    key: `${b.rolle}-${b.id}`,
+    titel: b.rolle === "tag" ? `Übungsblatt für ${b.datum ? tagKurz(b.datum) : "zu Hause"}` : b.rolle === "uebung" ? `Übungen: ${b.thema || "gemischt"}${b.nachschub ? " (neue Aufgaben)" : ""}` : TEST_BLATT_TITEL[b.rolle],
+    id: b.id,
+    verlangt: true,
+    anzahl: repo.listTasks(b.id).length,
+    thema: b.thema,
+    datum: b.datum,
+  });
+  // ein Blatt, das die KI nicht geliefert hat, bleibt als Zeile stehen („keine brauchbaren Aufgaben“)
+  return drei.flatMap((d) => {
+    const seine = alle.filter((b) => b.rolle === d.blatt);
+    return seine.length ? seine.map(zeile) : [d];
+  }).concat(alle.filter((b) => b.rolle === "tag").map(zeile));
 }
 
 export { ANZAHL, TEILE, ALLE_TEILE, type Teil };

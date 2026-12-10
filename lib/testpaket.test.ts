@@ -150,7 +150,7 @@ test("a new test: entered in the calendar, package with topics, Kurzcheck, Übun
   assert.doesNotMatch(anfrage, /Lena|Testfrau/);
   assert.match(anfrage, /Das ist ein Test-Paket/);
   assert.match(anfrage, new RegExp(`am ${Number(datum.slice(8, 10))}\\.${Number(datum.slice(5, 7))}\\.${datum.slice(0, 4)} Schularbeit`));
-  assert.match(anfrage, /uebungsblatt: 12 Aufgaben/);
+  assert.match(anfrage, /uebungsblatt: 18 Aufgaben/);
   assert.match(anfrage, /test: 8 Aufgaben/);
   assert.match(anfrage, /vorbereitungstest: 8 Aufgaben/);
   assert.match(anfrage, /unterricht: nein/);
@@ -164,10 +164,13 @@ test("a new test: entered in the calendar, package with topics, Kurzcheck, Übun
   assert.deepEqual(p.themen, THEMEN, "doubles and empty topics are dropped");
   assert.deepEqual(
     sp.blaetterVon(p).map((b) => [b.titel, b.anzahl]),
-    [["Kurzcheck", 8], ["Übungen", 12], ["Probetest", 8]],
+    [["Kurzcheck", 8], ["Übungen: Kürzen", 4], ["Übungen: Erweitern", 4], ["Übungen: Vergleichen", 4], ["Probetest", 8]],
+    "the Übungen are one sheet per topic",
   );
   assert.match(repo.getWorksheet(p.vorbereitung_id!)!.title, /^Lena – Kurzcheck: Brüche$/);
-  assert.deepEqual(repo.listTasks(p.uebung_id!).slice(0, 4).map((t) => t.data.thema), ["Kürzen", "Erweitern", "Vergleichen", "Kürzen"]);
+  assert.deepEqual(repo.listTasks(p.uebung_id!).map((t) => t.data.thema), ["Kürzen", "Kürzen", "Kürzen", "Kürzen"]);
+  assert.match(repo.getWorksheet(p.uebung_id!)!.title, /^Lena – Übungen: Kürzen$/);
+  assert.deepEqual(sp.paketBlaetter(p).map((b) => [b.rolle, b.thema]), [["vorbereitung", ""], ["uebung", "Kürzen"], ["uebung", "Erweitern"], ["uebung", "Vergleichen"], ["test", ""]]);
   assert.equal(repo.listTasks(p.vorbereitung_id!).filter((t) => !t.data.thema).length, 1, "an unknown topic is not invented");
   const { db } = await import("./db");
   assert.equal((db().prepare("SELECT probe_test_id FROM worksheets WHERE id = ?").get(p.test_id) as { probe_test_id: number }).probe_test_id, pruefung.id);
@@ -247,7 +250,8 @@ test("the second check: a wrong or ambiguous task is left out and named; if the 
     await sp.warteAuf(r.id);
     return sp.getStoffpaket(r.id)!;
   };
-  const anzahl = (p: ReturnType<typeof sp.getStoffpaket>) => sp.blaetterVon(p!).map((b) => b.anzahl);
+  // Kurzcheck, alle Übungen zusammen, Probetest
+  const anzahl = (p: ReturnType<typeof sp.getStoffpaket>) => (["vorbereitung", "uebung", "test"] as const).map((rolle) => sp.blaetterVon(p!).filter((b) => b.blatt === rolle).reduce((n, b) => n + b.anzahl, 0));
 
   // the tasks go to the check in the order Übungen (1–12), Probetest (13–20), Kurzcheck (21–28)
   const ki = await mitKi((req) => (req.fn === "aufgabenpruefung" ? URTEILE(req, { falsch: [2], mehrdeutig: [13] }) : ANTWORT()));
@@ -357,9 +361,12 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   assert.equal(tp.naechsterSchritt(a), "Als Nächstes: „Erweitern“ (fehlt, 1 von 3 richtig).");
 
   // practice: Erweitern four right in the Übungen. The last six are these four and the two not right from the Kurzcheck: wackelt
-  const ueben = repo.assignWorksheet(p.uebung_id!, sid);
-  const u = repo.listTasks(p.uebung_id!);
-  for (const t of je("Erweitern", u)) antworte(ueben, t.id, true);
+  // the Übungen are one sheet per topic, each with its own assignment
+  const uebBlaetter = sp.paketBlaetter(p).filter((b) => b.rolle === "uebung");
+  const u = uebBlaetter.flatMap((b) => repo.listTasks(b.id));
+  const zuweisungen = new Map(uebBlaetter.map((b) => [b.id, repo.assignWorksheet(b.id, sid)]));
+  const ueben = (t: { worksheet_id: number }) => zuweisungen.get(t.worksheet_id)!;
+  for (const t of je("Erweitern", u)) antworte(ueben(t), t.id, true);
   a = tp.ampelVon(p);
   assert.deepEqual([stand("Erweitern").farbe, stand("Erweitern").richtig, stand("Erweitern").gezaehlt, stand("Erweitern").bearbeitet], ["wackelt", 4, 6, 7]);
   // the two wrong ones again, right this time: the last answer of a task counts, the task counts once
@@ -371,7 +378,7 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   // an answer that waits for the teacher's grade does not count yet
   const offen = je("Vergleichen", u)[0];
   uhr += 60_000;
-  repo.recordAttempt({ assignment_id: ueben, task_id: offen.id, student_id: sid, skill_id: KUE, attempt_no: 1, answer: "?", correct: 0, final: 1, time_ms: 1000, hints_used: 0, solution_viewed: 0, error_label: null, feedback: "", review: "offen" });
+  repo.recordAttempt({ assignment_id: ueben(offen), task_id: offen.id, student_id: sid, skill_id: KUE, attempt_no: 1, answer: "?", correct: 0, final: 1, time_ms: 1000, hints_used: 0, solution_viewed: 0, error_label: null, feedback: "", review: "offen" });
   assert.equal(tp.ampelVon(p).themen.find((t) => t.thema === "Vergleichen")!.bearbeitet, 2);
 
   // „Weiß ich nicht“ in the Kurzcheck (lib/blatt.ts): through the real submit, in a test on the whole sheet
@@ -387,13 +394,13 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   assert.equal(stand("Vergleichen").weissNicht, 1, "it is the last answer of that task now, and it is not right");
   assert.equal(stand("Vergleichen").richtig, 0);
   // outside a test the flag does nothing: the answer is checked as usual
-  const normal = await submitAnswer({ token, assignmentId: ueben, taskId: je("Kürzen", u)[0].id, answer: "2/3", timeMs: 4000, hintsUsed: 0, weissNicht: true, submissionId: "weiss-2-xxxxxxxxxxxxxxxx" });
+  const normal = await submitAnswer({ token, assignmentId: ueben(je("Kürzen", u)[0]), taskId: je("Kürzen", u)[0].id, answer: "2/3", timeMs: 4000, hintsUsed: 0, weissNicht: true, submissionId: "weiss-2-xxxxxxxxxxxxxxxx" });
   assert.equal(normal.correct, true);
   uhr = Date.now() + 60_000;
   antworte(nochmal, v1.id, true);
 
   // everything sicher: the Probetest is next
-  for (const t of je("Vergleichen", u)) antworte(ueben, t.id, true);
+  for (const t of je("Vergleichen", u)) antworte(ueben(t), t.id, true);
   antworte(nochmal, v2.id, true);
   a = tp.ampelVon(p);
   assert.deepEqual(a.themen.map((t) => t.farbe), ["sicher", "sicher", "sicher"]);

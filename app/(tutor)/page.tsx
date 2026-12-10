@@ -6,6 +6,7 @@ import { Frisch } from "@/components/Frisch";
 import { AlteAnker } from "@/components/heute/AlteAnker";
 import { SchuelerKarte } from "@/components/heute/SchuelerKarte";
 import { SchuelerWahl } from "@/components/heute/SchuelerWahl";
+import { TestsInSichtListe } from "@/components/heute/TestsInSicht";
 import { TodoListe } from "@/components/heute/TodoListe";
 import { Avatar } from "@/components/Art";
 import { BikoBriefing } from "@/components/biko/BikoBriefing";
@@ -20,6 +21,7 @@ import { bisBeginnLabel, zeitfenster } from "@/lib/planung/heute";
 import { ZEITZONE, wienerDatum, wienerMinuten } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
 import { offeneAbschluesse } from "@/lib/situation";
+import { SICHT_TAGE, testsInSicht } from "@/lib/testplan";
 import { listUnits, platzFuerEinheit, runningUnits } from "@/lib/units";
 import { zuErledigen } from "@/lib/zu-erledigen";
 
@@ -97,6 +99,7 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
   const ueberfaellig = offen.filter((p) => p.zustand === "ueberfaellig").length;
   const woche = meineWoche(teacher.id, now);
   const fortschritt = schuelerFortschritt(teacher.id, now.getTime());
+  const tests = testsInSicht(teacher.id, now);
   // das Tagesbriefing von Biko (lib/biko.ts), nur wenn es für heute fertig ist
   const biko = briefingHeute(teacher.id, now);
 
@@ -227,6 +230,13 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
             </div>
           )}
         </Karte>
+
+        {/* Tests in den nächsten 14 Tagen (lib/testplan.ts): mit Ampel je Thema und den Einheiten, die noch bleiben */}
+        {tests.length > 0 && (
+          <Karte id="tests" titel={`Tests in den nächsten ${SICHT_TAGE} Tagen`} className="md:col-span-2 xl:col-span-3" testid="heute-tests">
+            <TestsInSichtListe tests={tests} />
+          </Karte>
+        )}
 
         {biko?.status === "fertig" && (
           <Karte
