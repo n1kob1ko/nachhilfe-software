@@ -33,7 +33,7 @@ Schritt 2 des Plans „Test-Fahrplan“: der Knopf, das Test-Paket und die Ampel
      aber erst, wenn der Lauf wirklich startet. Gibt es im Fach am selben Tag schon einen, wird der verwendet.
 3. **Der Lauf** ist der von „Stoff vorbereiten“ mit anderen Vorgaben: die KI teilt den Stoff in 3 bis 6
    **Themen** und schreibt an jede Aufgabe ihr Thema. Es entstehen Lernzettel, **Kurzcheck** (8 Aufgaben, je
-   Thema gleich viele), **Übungen** (12), **Probetest** (8, an die Prüfung gebunden wie eine Probeschularbeit)
+   Thema gleich viele), **Übungen** (18, ein Blatt je Thema), **Probetest** (8, an die Prüfung gebunden wie eine Probeschularbeit)
    und Spielkarten. Keine Präsentation, kein Lernpaket.
 4. **Zweite Prüfung:** eine zweite KI-Anfrage bekommt alle Aufgaben mit dem, was die App als richtig zählt, löst
    jede selbst und urteilt: stimmt, falsch oder mehrdeutig. Was nicht stimmt, fällt weg und steht unter
@@ -66,8 +66,54 @@ der Kurzcheck, dann das schwächste Thema, am Ende der Probetest. Die Farbe steh
 - „Verwerfen“ löscht die nicht gesendeten Blätter; der eingetragene Test bleibt im Kalender.
 - Kosten: die Schätzung im Formular rechnet beide Anfragen. Gemessen ist sie noch nicht.
 
-## Noch nicht gebaut (nächste Schritte des Plans)
+## Der Test-Fahrplan: von der ersten Stunde bis zum Test
 
-Geführte Stunde entlang der Ampel, Übungsblätter für jeden Tag bis zum Test, die Liste „Tests in den nächsten
-14 Tagen“ auf Heute, die Einheiten laut Stundenplan bis zum Test, die Schreibfläche mit Stift für Rechnungen,
-gelöste Blätter vom Foto in die Ampel, „Weiß ich nicht“ im Kurzcheck.
+niko, 10.12.2026: „mach alles fertig und dann live“. Alles Folgende hängt am Test-Paket, sobald es übernommen ist.
+Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt**, **Mündlich eingeschätzt**,
+**Übungsblatt für zu Hause**.
+
+| Bereich | Ort |
+|---|---|
+| Einheiten bis zum Test, Plan je Einheit, nächster Schritt, Tests auf Heute | `lib/testplan.ts` (`einheitenBisTest`, `einheitenWarnung`, `planBisTest`, `schrittVon`, `fahrplanVon`, `aktiveFahrplaene`, `testsInSicht`) |
+| Neue Aufgaben und Blätter für zu Hause | `lib/testpaket-nachschub.ts` (`starteNachschub`, `blaetterFuer`, `tageBisZumTest`, `gibMit`), KI `lib/ai/nachschub.ts` (Funktion `nachschub`) |
+| Mündlich eingeschätzt | `lib/testpaket.ts` (`schaetzeEin`, Tabelle `testpaket_einschaetzungen`) |
+| Blätter eines Pakets | `lib/stoffpaket.ts` (`paketBlaetter`, `settings.stoffpaket = { id, rolle, thema?, datum?, nachschub? }`) |
+| Karten in der Einheit, im Paket und nach der Einheit | `components/test/TestFahrplan.tsx` (`TestFahrplan`, `TestAbschluss`), Aktionen `app/testpaket-actions.ts` |
+| Heute | `components/heute/TestsInSicht.tsx` |
+| Druck aller Blätter für zu Hause | `app/arbeitsblatt/testpaket/[id]/page.tsx` |
+| Heft für Rechenblätter, erste falsche Zeile | `lib/heft.ts` (`heftGeht`, `rechenBlatt`), `lib/papier-einheit.ts` (`gelesenerWeg`) |
+| Tests | `lib/testplan.test.ts`, `lib/heft.test.ts` |
+
+- **Übungen je Thema.** Die Übungen eines Test-Pakets (18 Aufgaben) sind ein Blatt je Thema, damit die Stunde
+  Thema für Thema gehen kann. `stoffpakete.uebung_id` ist das erste; alle Blätter liefert `paketBlaetter`.
+- **Einheiten bis zum Test.** Aus dem Stundenplan: veröffentlichte Wochen zählen sicher, für Wochen ohne Plan gilt
+  das Muster der letzten veröffentlichten Woche als „voraussichtlich“, dazu von Hand geplante Einheiten und die
+  laufende. Bleibt keine Einheit oder nur eine, obwohl noch Themen offen sind, steht eine Warnung da.
+- **Nächster Schritt.** Immer genau einer, in dieser Reihenfolge: was gerade am Tablet läuft, der Kurzcheck, das
+  schwächste Thema, zu dem noch ein Blatt da ist, neue Aufgaben zu einem Thema, das noch nicht sitzt (eine
+  KI-Anfrage ohne Fotos, 6 Aufgaben, zweimal geprüft), der Probetest, fertig. In der letzten Einheit vor dem Test
+  kommt der Probetest, sobald kein Thema mehr „fehlt“. Die Karte steht in der geführten Einheit über jeder Stufe.
+- **Mündlich eingeschätzt.** Am Ende der Stunde ein Tippen je Thema (sicher, wackelt, fehlt) für das, was nur
+  besprochen wurde. Es gilt, bis der Schüler wieder Aufgaben dieses Themas löst; dann zählen die Antworten.
+- **Übungsblätter für zu Hause.** Eines je Tag bis zum Test (höchstens 6, je 5 Aufgaben, die schwachen Themen
+  reihum, das letzte ein kleiner Probetest mit 6). „Mitgeben“ macht aus jedem Blatt eine Hausübung für seinen
+  Tag; gedruckt werden alle auf einmal, jedes auf einer Seite, ohne Namen. Schüler ohne Handy lösen auf Papier:
+  in der nächsten Stunde wird jedes Blatt fotografiert („Gelöstes Blatt fotografieren“, derselbe Weg wie
+  „Hausübung zurück“), und die Antworten zählen in der Ampel. Diese Blätter zählen nicht zur Grenze von drei
+  Hausübungen in „Arbeit fotografieren“.
+- **Heute.** „Tests in den nächsten 14 Tagen“: je Test Schüler, Fach, Tag, Ampel in Kürze, Einheiten bis dahin
+  und die Warnung. Ein Test ohne Paket führt zu „Test steht an“.
+- **Rechnen mit dem Stift.** Ein Blatt eines Test-Pakets, bei dem mindestens die Hälfte der Aufgaben Rechnungen
+  sind (Zahl als Antwort, Rechenweg, Sachaufgabe), kommt in jedem Fach als **Heft am Tablet** mit Kästchen, auch
+  der Probetest (dort zählt Leeres wie in jedem Test als falsch). Der Kurzcheck bleibt zum Antippen. Die Lesung
+  nennt bei einer falschen Rechnung die **erste falsche Zeile**; wo die App den Weg selbst nachrechnen kann
+  (Rechenweg mit Angabe), gilt ihre Zeile. Der Schüler sieht „Schau dir Zeile 2 an“, die Lehrkraft den ganzen
+  gelesenen Weg mit der markierten Zeile (auch bei einem fotografierten Blatt). Das Tablet zählt je Aufgabe die
+  Zeit (Pausen über 2 Minuten nicht) und wie oft radiert wurde; die Zeit steht an der Antwort.
+- **Kurzcheck: „Weiß ich nicht“.** Statt zu raten; zählt als nicht gekonnt und steht in der Ampel eigens da.
+
+## Noch nicht gebaut
+
+Mehrere Tests desselben Schülers teilen sich die Einheiten noch nicht untereinander auf (jeder Test rechnet mit
+allen Einheiten bis zu seinem Tag). Eine eigene Seite „Nutzung“ gibt es nicht. Die Schwellen der Ampel und die
+Zahlen (5 Aufgaben je Tag, höchstens 6 Tage) sind Annahmen und noch an keinem echten Test gemessen.

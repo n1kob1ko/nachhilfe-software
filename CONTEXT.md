@@ -124,7 +124,7 @@ Präsentation) und dem **Lernpaket** (der Unterrichtsablauf)
 
 **Kurzcheck**:
 Die 8 kurzen Aufgaben am Anfang eines **Test-Pakets**, je Thema gleich viele, am Tablet im Testmodus (ein
-Versuch, keine Hilfen). Er zeigt, welche Themen schon sitzen.
+Versuch, keine Hilfen, „Weiß ich nicht“ statt raten). Er zeigt, welche Themen schon sitzen.
 _Avoid_: Einstufung, Vortest. Nicht verwechseln mit dem **Minitest** (zum Stoff der letzten Einheit, ohne KI)
 
 **Ampel je Thema**:
@@ -132,6 +132,33 @@ Je Thema eines **Test-Pakets**, wo der Schüler steht: noch offen, fehlt, wackel
 seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, sicher ab 85 %), immer mit Wort und
 Zeichen (`lib/testpaket.ts` `ampelVon`, `components/TestAmpel.tsx`).
 _Avoid_: Fortschritt, Lernstand (das ist der Stand je **Fähigkeit** über alle Übungen)
+
+**Test-Fahrplan**:
+Alles, was nach dem Übernehmen eines **Test-Pakets** bis zum Test führt (`lib/testplan.ts`): die Einheiten bis
+zum Test laut Stundenplan, was in welcher Einheit dran ist, die Warnung, wenn keine Einheit mehr bleibt, und der
+**Nächste Schritt**. Steht in der Einheit, im Paket und als „Tests in den nächsten 14 Tagen“ auf Heute.
+_Avoid_: Lernplan (das ist der Plan der Schüler-App), Prüfungsplan
+
+**Nächster Schritt**:
+Der eine Schritt, den der **Test-Fahrplan** der Lehrkraft gerade vorschlägt (`schrittVon`): Kurzcheck, das
+schwächste Thema üben, neue Aufgaben zu einem Thema, Probetest oder fertig. Nie eine Liste zum Auswählen.
+_Avoid_: Empfehlung, To-do
+
+**Mündlich eingeschätzt**:
+Die Farbe, die die Lehrkraft einem Thema am Ende der Stunde mit einem Tippen gibt, wenn es nur besprochen wurde
+(`schaetzeEin`). Gilt in der **Ampel je Thema**, bis der Schüler wieder Aufgaben dieses Themas löst.
+_Avoid_: Lehrerbewertung (das ist die Bewertung einer offenen Antwort)
+
+**Übungsblatt für zu Hause**:
+Ein Blatt eines **Test-Pakets** für einen Tag bis zum Test (Rolle `tag`, `lib/testpaket-nachschub.ts`): 5 Aufgaben
+zu den schwachen Themen, das letzte ein kleiner Probetest. Wird gedruckt mitgegeben, ist eine Hausübung für
+seinen Tag und zählt in der Ampel, sobald es gelöst (in der App oder vom Foto gelesen) ist.
+_Avoid_: Tagesblatt (nur im Code), Hausübungsblatt
+
+**Erste falsche Zeile**:
+Die Zeile im Rechenweg des Schülers, in der der erste Fehler passiert (`lib/papier-einheit.ts` `gelesenerWeg`):
+von der Lesung genannt oder von der App nachgerechnet. Der Schüler sieht nur diese Zeile, nie die Lösung.
+_Avoid_: Fehlerstelle
 
 **Ganzes Blatt**:
 Eine Übung am Gerät mit allen Aufgaben untereinander wie auf Papier, statt einer nach der anderen (`lib/blatt.ts`).
