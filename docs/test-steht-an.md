@@ -148,6 +148,17 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
   darüber und führt mit einem Knopf zum Schluss der Stunde (vorher stand dort „Es gibt noch kein Thema“).
 - **Kurzcheck: „Weiß ich nicht“.** Statt zu raten; zählt als nicht gekonnt und steht in der Ampel eigens da.
 
+- **Derselbe Stoff bei einem zweiten Schüler** (niko, 10.12.2026: zwei Schüler derselben Schulstufe, das Paket
+  musste zweimal gebaut werden; `lib/testpaket-kopie.ts`). Ein fertiges Test-Paket lässt sich für einen weiteren
+  Schüler **übernehmen**, ohne die KI noch einmal zu fragen: am Paket unter „Lernt noch jemand denselben Stoff?“
+  (Schüler wählen, Tag des Tests steht schon da) oder bei „Test steht an“ des zweiten Schülers unter „Gleicher Stoff
+  wie bei einem anderen Schüler?“ (ein Tipp; angeboten werden Pakete derselben Schulstufe, deren Test noch kommt,
+  und von Schülern, die gerade in einer Einheit sitzen). Kopiert werden Lernzettel, Kurzcheck, Übungen (auch
+  später dazugekommene), Probetest und Spielkarten, nicht die Übungsblätter für zu Hause. Die Kopie ist ein eigenes
+  Paket mit eigenen Blättern und eigener Prüfung im Kalender (eine am selben Tag im selben Fach schon eingetragene
+  wird genommen) und sofort übernommen. Antworten, Ampel, Einschätzungen und Fahrplan bleiben je Schüler getrennt.
+  Ein zweiter Tipp legt nichts doppelt an (`stoffpakete.kopie_von` zeigt auf das Paket, das wirklich gebaut wurde).
+
 ## Noch nicht gebaut
 
 Mehrere Tests desselben Schülers teilen sich die Einheiten noch nicht untereinander auf (jeder Test rechnet mit

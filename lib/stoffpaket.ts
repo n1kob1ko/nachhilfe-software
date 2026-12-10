@@ -95,6 +95,8 @@ export type Stoffpaket = {
   uebernommen_at: string | null;
   /** Test-Paket: was gerade nachkommt (neue Aufgaben, Blätter für zu Hause), lib/testpaket-nachschub.ts */
   nachschub: Nachschub | null;
+  /** für einen weiteren Schüler übernommen (lib/testpaket-kopie.ts): das Paket, das wirklich gebaut wurde; sonst null */
+  kopie_von: number | null;
 };
 
 export type Nachschub = { status: "laeuft" | "fertig" | "fehler"; was: string; seit: string; fehler?: string; hinweis?: string };
