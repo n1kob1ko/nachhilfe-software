@@ -978,13 +978,25 @@ Zeit und Bestenliste, kurze Kapitel, erst anfassen, dann rechnen. Spiel `geometr
 `components/lernen/geometrie/`, `geometrie.css`; die Hülle, Kacheln und Töne kommen aus `funktionen.css` und
 `klang`), ohne KI, alles gezeichnet (SVG). Zeichen √ ≈ ≠ aus STIX Two Math (`public/spiele/geometrie/`, OFL).
 
-- **Ein Thema, 9 Kapitel, alle offen**: 1 Das rechtwinklige Dreieck (Ecke C wandert auf dem Halbkreis, der Winkel
+- **Ein Thema, 11 Kapitel, alle offen**: 1 Das rechtwinklige Dreieck (Ecke C wandert auf dem Halbkreis, der Winkel
   bleibt 90°; Katheten, Hypotenuse, Höhe, $p + q = c$), 2 Wer gehört zu wem? (Abschnitt = „Schatten“ der Kathete:
   $a$ mit $p$, $b$ mit $q$, auch gespiegelt), 3 Der Höhensatz (Quadrat über $h$ und Rechteck aus $p$ und $q$ mit
   Kästchen zum Zählen), 4 Der Kathetensatz (Quadrat über $a$ wird zum Rechteck $c · p$ geschert, am Ende
   Pythagoras), 5 Welcher Satz passt?, 6 Rechnen in drei Schritten (Formel, einsetzen, Wurzel), 7 Den Abschnitt suchen
-  (umformen, $q = c − p$), 8 Alle Stücke berechnen (mit Fehlersuche), 9 Im Alltag (Zelt). Die Zahlen sind andere als
-  auf dem Übungsblatt: Das Blatt bleibt zum Rechnen im Heft.
+  (umformen, $q = c − p$), 8 Alle Stücke berechnen (mit Fehlersuche), 9 Im Alltag (Zelt), 10 Dreieck im Dreieck,
+  11 Formeln ergänzen. Die Zahlen sind andere als auf dem Übungsblatt: Das Blatt bleibt zum Rechnen im Heft.
+- **Kapitel 10 und 11, die verschachtelte Skizze** (niko 2026-12-10, mit einem zweiten Blatt „Ergänze den Text
+  anhand der Skizze“: Formel mit Lücke, dazu P, H oder K und das Dreieck; „so eine Übung fehlt noch“): eine eigene
+  Figur (`Skizze.tsx`, `bild.skizze`), das Dreieck RST mit der Höhe $g$ und im Dreieck SRU noch einmal die Höhe $z$.
+  Andere Buchstaben als am Blatt und gespiegelt ($k$, $e$, $f$, $g$, $z$, $u$, $v$; Punkte und Längen in `SK_PUNKTE`,
+  `SK_LAENGE`, ein 3-4-5-Dreieck, damit alle Formeln wirklich stimmen). Kapitel 10 zeigt die drei Dreiecke
+  nacheinander gefärbt: Hypotenuse und Höhe antippen (`tippe` mit `auch`, weil eine Seite aus zwei Stücken besteht),
+  Abschnitt zur Kathete, und dass $g$ drei Rollen hat (Höhe, Kathete, Hypotenuse). Nach der Antwort bekommen die
+  Stücke die Farben ihrer Rolle (`SK_ROLLEN`), dieselben wie in den Kapiteln davor. Kapitel 11 ist das Blatt in
+  drei kleinen Fragen je Formel, in der Reihenfolge, in der man es herausfindet: zuerst das Dreieck, dann der Satz,
+  dann die Lücke. Vier Formeln je Runde aus elf (`SK_AUFGABEN`: Höhensatz, Kathetensatz, Pythagoras, eine
+  umgestellte mit Geteilt); die Formel steht über der Skizze, „▢“ ist die Lücke, „⟦…⟧“ die gefüllte (`teile.tsx`).
+  Der Test rechnet jede Formel mit den Längen nach: mit der richtigen Lücke stimmt sie, mit keiner falschen.
 - **Schritte**: `tun` (am Griff C oder H ziehen, „Verwandeln“ ansehen; zählt nicht), dann „Verstanden?“: `wahl`,
   `tippe` (auf eine Strecke der Figur tippen) und `eingabe` (Ergebnis mit dem eigenen Ziffernblock, Komma wie im
   Heft; typische falsche Ergebnisse haben ihren eigenen Tipp: Wurzel vergessen, falscher Abschnitt, addiert statt

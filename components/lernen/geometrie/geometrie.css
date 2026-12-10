@@ -634,3 +634,79 @@
     font-size: 23px;
   }
 }
+
+/* ---------- Die verschachtelte Skizze (Kapitel 10 und 11, Skizze.tsx) ---------- */
+
+.gv-sk-flaeche {
+  fill: color-mix(in srgb, var(--accent-bright) 15%, transparent);
+  stroke: none;
+  animation: fv-auf 280ms var(--fv-ease-out) both;
+}
+.gv-sk-s {
+  stroke-width: 3.6;
+}
+/* die zwei Höhen sind in der Skizze dünner, wie am Arbeitsblatt */
+.gv-sk-s[data-innen]:not([data-t]) {
+  stroke-width: 2.6;
+}
+.gv-sk-s[data-t="c"] {
+  stroke-width: 4.4;
+}
+.gv-sk-s[data-dick] {
+  stroke-width: 5.2;
+}
+.gv-sk-s[data-leise] {
+  opacity: 0.22;
+}
+.gv-sk-winkel {
+  transition: opacity 240ms ease;
+}
+.gv-sk-winkel[data-leise] {
+  opacity: 0.25;
+}
+.gv-skizze .gv-schild[data-leise] {
+  opacity: 0.3;
+}
+.gv-sk-tipp {
+  stroke-width: 28;
+  stroke-linecap: butt;
+}
+
+/* die Formel über der Skizze, mit der Lücke als Kästchen */
+.gv .gv-sk-formel {
+  min-height: 48px;
+  font-size: 25px;
+  animation: fv-rein 240ms var(--fv-ease-out) both;
+}
+.gv-luecke {
+  display: inline-block;
+  min-width: 1.5em;
+  height: 1.42em;
+  line-height: 1.42em;
+  text-align: center;
+  white-space: pre;
+  margin: 0 0.12em;
+  padding: 0 0.28em;
+  border-radius: 0.3em;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent);
+  background: var(--fv-papier);
+  vertical-align: middle;
+}
+.gv-luecke[data-voll] {
+  box-shadow: inset 0 0 0 1.5px var(--gv-h);
+  background: var(--gv-h-wash);
+  color: var(--gv-h-text);
+  animation: fv-pop 260ms var(--fv-ease-out) both;
+}
+.gv-luecke[data-voll] i {
+  color: inherit;
+}
+/* unter der Wurzel: etwas Luft zwischen Strich und Kästchen */
+.gv-wurzel-inhalt:has(.gv-luecke) {
+  padding-top: 0.16em;
+  padding-bottom: 0.04em;
+}
+.gv-wurzel-inhalt .gv-luecke {
+  height: 1.3em;
+  line-height: 1.3em;
+}

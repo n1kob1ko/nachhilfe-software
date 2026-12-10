@@ -32,6 +32,43 @@ export const TEIL_NAME: Record<Teil, string> = { a: "Kathete a", b: "Kathete b",
 export type Flaeche = "h2" | "pq" | "a2" | "cp" | "b2" | "cq";
 
 /**
+ * Die verschachtelte Skizze (Kapitel 10 und 11, niko 2026-12-10: „so eine Übung fehlt noch für Victoria“, ein
+ * Arbeitsblatt „Ergänze den Text anhand der Skizze“): ein rechtwinkliges Dreieck RST (rechter Winkel bei R), darin die
+ * Höhe g von R auf die Hypotenuse (Fußpunkt U), und im Dreieck SRU noch einmal die Höhe z von U auf die untere Seite
+ * (Fußpunkt V). Bewusst andere Buchstaben und gespiegelt gegenüber dem Blatt, damit das Blatt fürs Heft bleibt.
+ * Stücke: k = RT, e = UT, f = SU, g = RU, z = UV, u = VR, v = SV. Zum Zeichnen: components/lernen/geometrie/Skizze.tsx.
+ */
+export type Stueck = "k" | "e" | "f" | "g" | "z" | "u" | "v";
+export const STUECKE: Stueck[] = ["k", "e", "f", "g", "z", "u", "v"];
+/** Die drei Dreiecke der Skizze: RST (groß), SRU (mittel, rechter Winkel bei U), RUV (klein, rechter Winkel bei V). */
+export type SkDreieck = "gross" | "mittel" | "klein";
+export const SK_ECKEN: Record<SkDreieck, string> = { gross: "RST", mittel: "SRU", klein: "RUV" };
+export const SK_PUNKTE = { S: [0, 0], R: [10, 0], T: [10, 7.5], U: [6.4, 4.8], V: [6.4, 0] } as const;
+/** Die Längen (ein 3-4-5-Dreieck): g² = e · f = 36, z² = u · v, k² = e · (e + f) und so weiter stimmen wirklich. */
+export const SK_LAENGE: Record<Stueck, number> = { k: 7.5, e: 4.5, f: 8, g: 6, z: 4.8, u: 3.6, v: 6.4 };
+/**
+ * Welche Rolle ein Stück in einem Dreieck hat, in den Namen (und Farben) der früheren Kapitel: a und b Katheten,
+ * p und q ihre Abschnitte, h die Höhe, c die Hypotenuse (wenn sie nicht geteilt ist). Fehlt ein Stück, gehört es
+ * nicht zu diesem Dreieck.
+ */
+export const SK_ROLLEN: Record<SkDreieck, Partial<Record<Stueck, Teil>>> = {
+  gross: { k: "a", e: "p", u: "b", v: "b", f: "q", g: "h" },
+  mittel: { g: "a", u: "p", f: "b", v: "q", z: "h" },
+  klein: { u: "a", z: "b", g: "c" },
+};
+/** Was die Skizze in einem Schritt zeigt. */
+export type Skizze = {
+  /** dieses Dreieck ist gefärbt, die Stücke der anderen treten zurück */
+  dreieck: SkDreieck | null;
+  /** die Stücke des gefärbten Dreiecks haben die Farbe ihrer Rolle (sonst alle dunkel: die Farbe verrät nichts) */
+  rollen: boolean;
+  /** nur diese Stücke treten hervor (leer: alle des gefärbten Dreiecks, oder alle) */
+  betont: Stueck[];
+  /** die Formel über der Skizze; „▢“ ist die Lücke, „⟦…⟧“ die gefüllte Lücke */
+  formel: string;
+};
+
+/**
  * Das Dreieck: `c` ist die Hypotenuse, `q` der Abschnitt bei A (wo die Höhe auftrifft); daraus folgt alles andere.
  * `w` ist die Verwandlung des Quadrats über a in das Rechteck c · p: 0 Quadrat, 1 geschert, 2 gedreht, 3 Rechteck.
  */
@@ -70,7 +107,9 @@ export type Bild = {
   /** ein Knopf unter der Figur */
   knopf: "verwandeln" | null;
   /** Stücke, auf die man tippen kann (für `tippe`) */
-  tippbar: Teil[];
+  tippbar: (Teil | Stueck)[];
+  /** statt des Dreiecks mit A, B, C die verschachtelte Skizze (Kapitel 10 und 11) */
+  skizze: Skizze | null;
 };
 
 /** Eine Rechenaufgabe, die wie im Heft mitgeschrieben wird. */
@@ -117,7 +156,14 @@ export type Schritt =
       /** die Antworten bleiben in dieser Reihenfolge */
       fest?: boolean;
     })
-  | (Basis & { art: "tippe"; ziel: Teil; tipp: string; tipps?: Partial<Record<Teil, string>> })
+  | (Basis & {
+      art: "tippe";
+      ziel: Teil | Stueck;
+      /** gilt auch als richtig (eine Seite aus zwei Stücken: beide Stücke gehören dazu) */
+      auch?: Stueck[];
+      tipp: string;
+      tipps?: Partial<Record<Teil | Stueck, string>>;
+    })
   | (Basis & {
       art: "eingabe";
       /** was vor dem Kästchen steht: „$h² = 3 · 12 =$“ */
@@ -214,6 +260,7 @@ const GANZ: Bild = {
   leiste: "aus",
   knopf: null,
   tippbar: [],
+  skizze: null,
 };
 const NULL: Stand = { c: 10, q: 6.4, w: 0 };
 /** Nur Katheten und Hypotenuse: die Höhe ist noch nicht eingezeichnet. */
@@ -1177,6 +1224,394 @@ const text: Kapitel = {
   },
 };
 
+// ---------- 10 Dreieck im Dreieck ----------
+
+/** Der Ausschnitt für die verschachtelte Skizze (Punkte in SK_PUNKTE, Platz für die Buchstaben außen). */
+const SK_FELD: Feld = { x0: -1.5, x1: 11.9, y0: -1.9, y1: 8.7 };
+const sk = (s: Partial<Skizze> = {}): Skizze => ({ dreieck: null, rollen: false, betont: [], formel: "", ...s });
+const SK_BILD: Bild = { ...GANZ, feld: SK_FELD, skizze: sk() };
+const SATZ_WAHL = { P: "P: Satz des Pythagoras", H: "H: Höhensatz", K: "K: Kathetensatz" } as const;
+const SK_WAHL: Record<SkDreieck, string> = { gross: "RST, das große", mittel: "SRU, das mittlere", klein: "RUV, das kleine" };
+
+const skizze: Kapitel = {
+  id: "skizze",
+  nr: 10,
+  titel: "Dreieck im Dreieck",
+  kurz: "Drei Dreiecke in einer Skizze",
+  start: { ...NULL },
+  bild: SK_BILD,
+  merke: [
+    "In einer verschachtelten Skizze stecken mehrere rechtwinklige Dreiecke. Such zuerst den rechten Winkel: Gegenüber liegt die Hypotenuse.",
+    "Dasselbe Stück kann in jedem Dreieck eine andere Rolle haben: $g$ ist Höhe im großen, Kathete im mittleren und Hypotenuse im kleinen Dreieck.",
+    "Die Sätze bleiben gleich, nur die Buchstaben wechseln: Höhe² = Abschnitt · Abschnitt, Kathete² = ihr Abschnitt · ganze Hypotenuse.",
+    "Ein Dreieck ohne Höhe hat keine Abschnitte: Dort gilt nur der Satz des Pythagoras.",
+  ],
+  baue: (): Schritt[] => [
+    {
+      id: "gross-hyp",
+      art: "tippe",
+      text: "In dieser Skizze stecken mehrere rechtwinklige Dreiecke. Gefärbt ist das große: RST, mit dem rechten Winkel bei R. Tipp auf seine Hypotenuse.",
+      bild: { skizze: sk({ dreieck: "gross" }) },
+      ziel: "e",
+      auch: ["f"],
+      tipp: "Die Hypotenuse liegt gegenüber vom rechten Winkel bei R. Sie ist die längste Seite.",
+      tipps: {
+        k: "Das ist eine Kathete: $k$ berührt den rechten Winkel bei R. Die Hypotenuse liegt ihm gegenüber.",
+        u: "Das ist ein Stück der unteren Kathete: Sie berührt den rechten Winkel bei R.",
+        v: "Das ist ein Stück der unteren Kathete: Sie berührt den rechten Winkel bei R.",
+        g: "Das ist die Höhe: Sie geht vom rechten Winkel aus. Die Hypotenuse liegt ihm gegenüber.",
+        z: "$z$ gehört nicht zum großen Dreieck. Such die Seite gegenüber von R.",
+      },
+      nachBild: { skizze: sk({ dreieck: "gross", rollen: true }) },
+      danach: "Die Hypotenuse ist die ganze schräge Seite von S bis T. Sie besteht aus zwei Stücken: $e + f$. Die Katheten sind $k$ und die untere Seite $u + v$.",
+    },
+    {
+      id: "gross-hoehe",
+      art: "tippe",
+      text: "Tipp auf die Höhe des großen Dreiecks.",
+      bild: { skizze: sk({ dreieck: "gross" }) },
+      ziel: "g",
+      tipp: "Die Höhe geht vom rechten Winkel bei R senkrecht auf die Hypotenuse.",
+      tipps: {
+        z: "$z$ steht zwar senkrecht, aber auf der unteren Seite. Die Höhe des großen Dreiecks geht von R auf die Hypotenuse.",
+        k: "Das ist eine Kathete. Die Höhe geht von R senkrecht auf die Hypotenuse.",
+        e: "Das ist ein Stück der Hypotenuse. Die Höhe steht senkrecht darauf.",
+        f: "Das ist ein Stück der Hypotenuse. Die Höhe steht senkrecht darauf.",
+        u: "Das ist ein Stück der unteren Kathete. Die Höhe geht von R auf die Hypotenuse.",
+        v: "Das ist ein Stück der unteren Kathete. Die Höhe geht von R auf die Hypotenuse.",
+      },
+      nachBild: { skizze: sk({ dreieck: "gross", rollen: true, formel: "g² = e · f" }) },
+      danach: "$g$ geht von R senkrecht auf die Hypotenuse und teilt sie in $e$ und $f$. Das kennst du schon: Höhe² = Abschnitt · Abschnitt, hier also $g² = e · f$.",
+    },
+    {
+      id: "gross-abschnitt",
+      art: "wahl",
+      text: "Jede Kathete hat ihren Abschnitt auf der Hypotenuse. Welcher gehört zur Kathete $k$?",
+      bild: { skizze: sk({ dreieck: "gross", betont: ["k", "e", "f"] }) },
+      optionen: ["$e$", "$f$", "$g$"],
+      richtig: "$e$",
+      tipp: "Der Abschnitt liegt direkt bei seiner Kathete: Beide enden in derselben Ecke.",
+      tipps: { $f$: "$f$ endet bei S, dort endet die untere Kathete. $k$ endet bei T.", $g$: "$g$ ist die Höhe, kein Stück der Hypotenuse." },
+      nachBild: { skizze: sk({ dreieck: "gross", rollen: true, formel: "k² = e · (e + f)" }) },
+      danach: "$k$ und $e$ enden beide bei T. Kathete² = ihr Abschnitt · ganze Hypotenuse, hier also $k² = e · (e + f)$. Die ganze Hypotenuse ist die Summe $e + f$.",
+    },
+    {
+      id: "mittel-winkel",
+      art: "wahl",
+      fest: true,
+      text: "Jetzt ist ein anderes Dreieck gefärbt: SRU. Es liegt schräg in der Skizze. Bei welcher Ecke ist sein rechter Winkel?",
+      bild: { skizze: sk({ dreieck: "mittel" }) },
+      optionen: ["bei S", "bei R", "bei U"],
+      richtig: "bei U",
+      tipp: "Such das kleine Winkelzeichen mit dem Punkt in einer Ecke des gefärbten Dreiecks.",
+      tipps: { "bei R": "Bei R ist der rechte Winkel des großen Dreiecks. Das gefärbte Dreieck hat davon nur einen Teil.", "bei S": "Bei S ist ein spitzer Winkel." },
+      danach: "Bei U: Dort trifft $g$ senkrecht auf die schräge Seite. Darum ist auch SRU ein rechtwinkliges Dreieck.",
+    },
+    {
+      id: "mittel-hyp",
+      art: "tippe",
+      text: "Der rechte Winkel ist bei U. Tipp auf die Hypotenuse des gefärbten Dreiecks.",
+      bild: { skizze: sk({ dreieck: "mittel" }) },
+      ziel: "u",
+      auch: ["v"],
+      tipp: "Die Hypotenuse liegt gegenüber vom rechten Winkel bei U.",
+      tipps: {
+        g: "$g$ berührt den rechten Winkel bei U. In diesem Dreieck ist $g$ also eine Kathete.",
+        f: "$f$ berührt den rechten Winkel bei U. In diesem Dreieck ist $f$ also eine Kathete.",
+        z: "Das ist die Höhe dieses Dreiecks. Die Hypotenuse liegt gegenüber von U.",
+        k: "$k$ gehört nicht zum gefärbten Dreieck.",
+        e: "$e$ gehört nicht zum gefärbten Dreieck.",
+      },
+      nachBild: { skizze: sk({ dreieck: "mittel", rollen: true }) },
+      danach: "Die Hypotenuse ist die untere Seite $u + v$. Die Katheten sind hier $g$ und $f$. Merk dir: $g$ war im großen Dreieck die Höhe, im mittleren ist es eine Kathete. Ein Stück kann in jedem Dreieck eine andere Rolle haben.",
+    },
+    {
+      id: "mittel-hoehe",
+      art: "wahl",
+      text: "Die Höhe des mittleren Dreiecks ist $z$. Sie teilt seine Hypotenuse in $u$ und $v$. Wie heißt hier der Höhensatz?",
+      bild: { skizze: sk({ dreieck: "mittel", rollen: true }) },
+      optionen: ["$z² = u · v$", "$g² = u · v$", "$z² = e · f$"],
+      richtig: "$z² = u · v$",
+      tipp: "Höhe² = Abschnitt · Abschnitt. Nimm die Höhe und die Abschnitte des mittleren Dreiecks.",
+      tipps: { "$g² = u · v$": "$g$ ist in diesem Dreieck eine Kathete. Die Höhe ist $z$.", "$z² = e · f$": "$e$ und $f$ sind die Abschnitte im großen Dreieck. $z$ teilt die untere Seite in $u$ und $v$." },
+      nachBild: { skizze: sk({ dreieck: "mittel", rollen: true, formel: "z² = u · v" }) },
+      danach: "$z² = u · v$. Dieselbe Regel wie im großen Dreieck, nur mit anderen Buchstaben.",
+    },
+    {
+      id: "mittel-kathete",
+      art: "wahl",
+      text: "Und der Kathetensatz für die Kathete $g$ im mittleren Dreieck?",
+      bild: { skizze: sk({ dreieck: "mittel", betont: ["g", "u", "v"] }) },
+      optionen: ["$g² = u · (u + v)$", "$g² = v · (u + v)$", "$g² = e · f$"],
+      richtig: "$g² = u · (u + v)$",
+      tipp: "Kathete² = ihr Abschnitt · ganze Hypotenuse. Der Abschnitt liegt direkt bei seiner Kathete.",
+      tipps: { "$g² = v · (u + v)$": "$v$ liegt bei der anderen Kathete $f$: Beide enden bei S. Zu $g$ gehört der Abschnitt bei R.", "$g² = e · f$": "Das ist der Höhensatz im großen Dreieck, dort ist $g$ die Höhe. Hier ist $g$ eine Kathete." },
+      nachBild: { skizze: sk({ dreieck: "mittel", rollen: true, formel: "g² = u · (u + v)" }) },
+      danach: "$g$ und $u$ enden beide bei R, also $g² = u · (u + v)$. Für dasselbe $g²$ gibt es damit zwei Formeln: $g² = e · f$ im großen und $g² = u · (u + v)$ im mittleren Dreieck.",
+    },
+    {
+      id: "klein",
+      art: "wahl",
+      fest: true,
+      text: "Das kleine Dreieck RUV hat den rechten Winkel bei V und keine Höhe. Welcher Satz geht hier?",
+      bild: { skizze: sk({ dreieck: "klein" }) },
+      optionen: [SATZ_WAHL.P, SATZ_WAHL.H, SATZ_WAHL.K],
+      richtig: SATZ_WAHL.P,
+      tipp: "Für Höhensatz und Kathetensatz braucht ein Dreieck eine Höhe, die seine Hypotenuse in zwei Abschnitte teilt.",
+      nachBild: { skizze: sk({ dreieck: "klein", rollen: true, formel: "u² + z² = g²" }) },
+      danach: "Ohne Höhe gibt es keine Abschnitte, also nur den Pythagoras: $u² + z² = g²$. Hier ist $g$ die Hypotenuse. $g$ hat damit drei Rollen: Höhe im großen, Kathete im mittleren, Hypotenuse im kleinen Dreieck.",
+    },
+  ],
+};
+
+// ---------- 11 Formeln ergänzen ----------
+
+/** Eine Formel mit Lücke, wie am Arbeitsblatt: Lücke ergänzen, Satz (P, H, K) und Dreieck nennen. */
+type SkAufgabe = {
+  dreieck: SkDreieck;
+  satz: keyof typeof SATZ_WAHL;
+  /** die Formel mit „▢“ für die Lücke, und was hineingehört */
+  formel: string;
+  luecke: string;
+  /** die Stücke, die in der Formel stehen */
+  stuecke: Stueck[];
+  /** die falschen Dreiecke mit ihrem Tipp */
+  nicht: Partial<Record<SkDreieck, string>>;
+  /** warum es dieses Dreieck ist */
+  wo: string;
+  /** der Tipp zum Satz */
+  rolle: string;
+  /** falsche Lücken mit ihrem Tipp */
+  falsch: Record<string, string>;
+  /** die fertige Formel mit ihrer Regel */
+  fertig: string;
+};
+const MINUS = "Schau auf das Rechenzeichen: Zwischen den Quadraten steht ein Minus.";
+const NUR_SEITEN = "Mit Quadraten und Minus rechnet man nur mit den drei Seiten eines Dreiecks.";
+const SK_HOEHE: SkAufgabe[] = [
+  {
+    dreieck: "gross",
+    satz: "H",
+    formel: "g² = e · ▢",
+    luecke: "f",
+    stuecke: ["g", "e"],
+    nicht: { mittel: "Im mittleren Dreieck gibt es $e$ nicht.", klein: "Im kleinen Dreieck gibt es $e$ nicht." },
+    wo: "$g$ und $e$ liegen beide im großen Dreieck: $g$ ist seine Höhe, $e$ ein Abschnitt seiner Hypotenuse.",
+    rolle: "Im Quadrat steht $g$. Welche Rolle hat $g$ im großen Dreieck?",
+    falsch: { "(e + f)": "Mit der ganzen Hypotenuse rechnet der Kathetensatz. $g$ ist hier aber die Höhe: Höhe² = Abschnitt · Abschnitt.", k: "$k$ ist eine Kathete. Im Höhensatz stehen nur die Höhe und die zwei Abschnitte." },
+    fertig: "$g² = e · f$: Höhe² = Abschnitt · Abschnitt.",
+  },
+  {
+    dreieck: "mittel",
+    satz: "H",
+    formel: "z² = ▢ · v",
+    luecke: "u",
+    stuecke: ["z", "v"],
+    nicht: { gross: "Im großen Dreieck kommt $z$ nicht vor.", klein: "Im kleinen Dreieck gibt es $v$ nicht." },
+    wo: "$z$ und $v$ liegen im mittleren Dreieck SRU: $z$ ist seine Höhe, $v$ ein Abschnitt seiner Hypotenuse.",
+    rolle: "Im Quadrat steht $z$. Welche Rolle hat $z$ im mittleren Dreieck?",
+    falsch: { "(u + v)": "$u + v$ ist die ganze Hypotenuse. Im Höhensatz stehen die zwei Abschnitte einzeln.", g: "$g$ ist hier eine Kathete. Im Höhensatz stehen nur die Höhe und die zwei Abschnitte." },
+    fertig: "$z² = u · v$: Höhe² = Abschnitt · Abschnitt.",
+  },
+];
+const SK_KATHETE: SkAufgabe[] = [
+  {
+    dreieck: "mittel",
+    satz: "K",
+    formel: "g² = u · ▢",
+    luecke: "(u + v)",
+    stuecke: ["g", "u"],
+    nicht: { gross: "Im großen Dreieck zählt die untere Seite nur als Ganzes. $u$ allein ist dort kein Stück.", klein: "Das kleine Dreieck hat keine Höhe. Dort gibt es nur den Pythagoras, mit Plus oder Minus zwischen Quadraten." },
+    wo: "$g$ und $u$ liegen im mittleren Dreieck SRU: $g$ ist eine Kathete, $u$ der Abschnitt direkt bei ihr.",
+    rolle: "Im Quadrat steht $g$. Welche Rolle hat $g$ im mittleren Dreieck?",
+    falsch: { v: "Abschnitt mal Abschnitt wäre der Höhensatz. $g$ ist hier aber eine Kathete: Kathete² = ihr Abschnitt · ganze Hypotenuse.", "(e + f)": "$e + f$ ist die Hypotenuse des großen Dreiecks. Du brauchst die des mittleren." },
+    fertig: "$g² = u · (u + v)$: Kathete² = ihr Abschnitt · ganze Hypotenuse.",
+  },
+  {
+    dreieck: "gross",
+    satz: "K",
+    formel: "k² = e · ▢",
+    luecke: "(e + f)",
+    stuecke: ["k", "e"],
+    nicht: { mittel: "Im mittleren Dreieck gibt es $k$ und $e$ nicht.", klein: "Im kleinen Dreieck gibt es $k$ und $e$ nicht." },
+    wo: "$k$ und $e$ liegen im großen Dreieck: $k$ ist eine Kathete, $e$ der Abschnitt direkt bei ihr.",
+    rolle: "Im Quadrat steht $k$. Welche Rolle hat $k$ im großen Dreieck?",
+    falsch: { f: "Abschnitt mal Abschnitt wäre der Höhensatz. $k$ ist aber eine Kathete: Kathete² = ihr Abschnitt · ganze Hypotenuse.", "(u + v)": "$u + v$ ist die andere Kathete. Du brauchst die ganze Hypotenuse." },
+    fertig: "$k² = e · (e + f)$: Kathete² = ihr Abschnitt · ganze Hypotenuse.",
+  },
+  {
+    dreieck: "mittel",
+    satz: "K",
+    formel: "f² = v · ▢",
+    luecke: "(u + v)",
+    stuecke: ["f", "v"],
+    nicht: { gross: "Im großen Dreieck ist $f$ ein Abschnitt, und $v$ allein ist dort kein Stück.", klein: "Im kleinen Dreieck gibt es $f$ und $v$ nicht." },
+    wo: "$f$ und $v$ liegen im mittleren Dreieck SRU: $f$ ist eine Kathete, $v$ der Abschnitt direkt bei ihr.",
+    rolle: "Im Quadrat steht $f$. Welche Rolle hat $f$ im mittleren Dreieck?",
+    falsch: { u: "Abschnitt mal Abschnitt wäre der Höhensatz. $f$ ist hier aber eine Kathete: Kathete² = ihr Abschnitt · ganze Hypotenuse.", "(e + f)": "$e + f$ ist die Hypotenuse des großen Dreiecks. Du brauchst die des mittleren." },
+    fertig: "$f² = v · (u + v)$: Kathete² = ihr Abschnitt · ganze Hypotenuse.",
+  },
+];
+const SK_PYTHAGORAS: SkAufgabe[] = [
+  {
+    dreieck: "klein",
+    satz: "P",
+    formel: "u = √(g² − ▢)",
+    luecke: "z²",
+    stuecke: ["u", "g"],
+    nicht: { gross: "Im großen Dreieck ist $u$ allein kein Stück.", mittel: `Im mittleren Dreieck ist $u$ nur ein Abschnitt. ${NUR_SEITEN}` },
+    wo: "$u$ und $g$ sind zwei Seiten des kleinen Dreiecks RUV. Seine dritte Seite ist $z$.",
+    rolle: MINUS,
+    falsch: { z: "Beim Pythagoras stehen überall Quadrate: $u² = g² − z²$.", "v²": "$v$ gehört nicht zum kleinen Dreieck. Seine Seiten sind $u$, $z$ und $g$." },
+    fertig: "Im kleinen Dreieck gilt $u² + z² = g²$. Umgestellt: $u = √(g² − z²)$.",
+  },
+  {
+    dreieck: "gross",
+    satz: "P",
+    formel: "k² = (e + f)² − ▢",
+    luecke: "(u + v)²",
+    stuecke: ["k", "e", "f"],
+    nicht: { mittel: "Im mittleren Dreieck gibt es $k$ und $e$ nicht.", klein: "Im kleinen Dreieck gibt es $k$, $e$ und $f$ nicht." },
+    wo: "$k$ und $e + f$ sind zwei Seiten des großen Dreiecks: eine Kathete und die ganze Hypotenuse.",
+    rolle: MINUS,
+    falsch: { "(u + v)": "Beim Pythagoras stehen überall Quadrate.", "g²": "$g$ ist die Höhe, keine Seite des großen Dreiecks. Die dritte Seite ist die untere Kathete." },
+    fertig: "Im großen Dreieck gilt $k² + (u + v)² = (e + f)²$. Umgestellt: $k² = (e + f)² − (u + v)²$.",
+  },
+  {
+    dreieck: "mittel",
+    satz: "P",
+    formel: "f = √((u + v)² − ▢)",
+    luecke: "g²",
+    stuecke: ["f", "u", "v"],
+    nicht: { gross: `Im großen Dreieck ist $f$ nur ein Abschnitt. ${NUR_SEITEN}`, klein: "Im kleinen Dreieck gibt es $f$ und $v$ nicht." },
+    wo: "$f$ und $u + v$ sind zwei Seiten des mittleren Dreiecks SRU: eine Kathete und die ganze Hypotenuse.",
+    rolle: MINUS,
+    falsch: { g: "Beim Pythagoras stehen überall Quadrate: $f² = (u + v)² − g²$.", "z²": "$z$ ist die Höhe, keine Seite des mittleren Dreiecks. Seine Seiten sind $g$, $f$ und $u + v$." },
+    fertig: "Im mittleren Dreieck gilt $g² + f² = (u + v)²$. Umgestellt: $f = √((u + v)² − g²)$.",
+  },
+];
+/** umgestellt: statt Mal steht ein Geteilt */
+const SK_GETEILT: SkAufgabe[] = [
+  {
+    dreieck: "mittel",
+    satz: "K",
+    formel: "u = g² : ▢",
+    luecke: "(u + v)",
+    stuecke: ["u", "g"],
+    nicht: { gross: "Im großen Dreieck zählt die untere Seite nur als Ganzes. $u$ allein ist dort kein Stück.", klein: "Im kleinen Dreieck gibt es nur den Pythagoras, mit Plus oder Minus zwischen Quadraten. Hier steht ein Geteilt." },
+    wo: "$g$ und $u$ liegen im mittleren Dreieck SRU: $g$ ist eine Kathete, $u$ der Abschnitt direkt bei ihr.",
+    rolle: "Im Quadrat steht $g$. Welche Rolle hat $g$ im mittleren Dreieck?",
+    falsch: { v: "Dann wäre $g$ die Höhe über $u$ und $v$. Die Höhe des mittleren Dreiecks ist aber $z$.", f: "$g² : f$ ergibt $e$: Das ist der Höhensatz im großen Dreieck. Gesucht ist hier $u$." },
+    fertig: "Aus $g² = u · (u + v)$ wird durch Teilen $u = g² : (u + v)$.",
+  },
+  {
+    dreieck: "gross",
+    satz: "H",
+    formel: "e = g² : ▢",
+    luecke: "f",
+    stuecke: ["e", "g"],
+    nicht: { mittel: "Im mittleren Dreieck gibt es $e$ nicht.", klein: "Im kleinen Dreieck gibt es $e$ nicht." },
+    wo: "$g$ und $e$ liegen im großen Dreieck: $g$ ist seine Höhe, $e$ ein Abschnitt seiner Hypotenuse.",
+    rolle: "Im Quadrat steht $g$. Welche Rolle hat $g$ im großen Dreieck?",
+    falsch: { "(e + f)": "Mit der ganzen Hypotenuse rechnet der Kathetensatz. $g$ ist hier die Höhe.", "(u + v)": "$g² : (u + v)$ ergibt $u$: Das ist der Kathetensatz im mittleren Dreieck. Gesucht ist hier $e$." },
+    fertig: "Aus $g² = e · f$ wird durch Teilen $e = g² : f$.",
+  },
+  {
+    dreieck: "mittel",
+    satz: "H",
+    formel: "v = z² : ▢",
+    luecke: "u",
+    stuecke: ["v", "z"],
+    nicht: { gross: "Im großen Dreieck kommt $z$ nicht vor.", klein: "Im kleinen Dreieck gibt es $v$ nicht." },
+    wo: "$z$ und $v$ liegen im mittleren Dreieck SRU: $z$ ist seine Höhe, $v$ ein Abschnitt seiner Hypotenuse.",
+    rolle: "Im Quadrat steht $z$. Welche Rolle hat $z$ im mittleren Dreieck?",
+    falsch: { "(u + v)": "Mit der ganzen Hypotenuse rechnet der Kathetensatz. $z$ ist hier die Höhe.", g: "$g$ ist hier eine Kathete. Im Höhensatz stehen nur die Höhe und die zwei Abschnitte." },
+    fertig: "Aus $z² = u · v$ wird durch Teilen $v = z² : u$.",
+  },
+];
+/** Alle Formeln von Kapitel 11 (für den Test). */
+export const SK_AUFGABEN: SkAufgabe[] = [...SK_HOEHE, ...SK_KATHETE, ...SK_PYTHAGORAS, ...SK_GETEILT];
+
+const luecken: Kapitel = {
+  id: "luecken",
+  nr: 11,
+  titel: "Formeln ergänzen",
+  kurz: "Dreieck, Satz und Lücke finden",
+  start: { ...NULL },
+  bild: SK_BILD,
+  merke: [
+    "Zuerst das Dreieck: Such in der Skizze das Dreieck, in dem alle Stücke der Formel vorkommen.",
+    "Dann der Satz: Plus oder Minus zwischen Quadraten ist der Pythagoras (P). Bei Mal oder Geteilt schau auf das Stück im Quadrat: Ist es die Höhe, dann Höhensatz (H). Ist es eine Kathete, dann Kathetensatz (K).",
+    "Zuletzt die Lücke: Höhe² = Abschnitt · Abschnitt. Kathete² = ihr Abschnitt · ganze Hypotenuse. Die ganze Hypotenuse kann eine Summe sein, zum Beispiel $u + v$.",
+  ],
+  baue: (rng) => {
+    const a = eins(SK_HOEHE, rng);
+    const b = eins(SK_KATHETE, rng);
+    const c = eins(SK_PYTHAGORAS, rng);
+    // die umgestellte Formel ist ein anderer Satz oder ein anderes Dreieck als die ersten zwei
+    const neu = (x: SkAufgabe) => [a, b].every((y) => y.dreieck !== x.dreieck || y.satz !== x.satz);
+    const d = eins(SK_GETEILT.filter(neu), rng);
+    const regel = { H: "Höhe² = Abschnitt · Abschnitt.", K: "Kathete² = ihr Abschnitt · ganze Hypotenuse.", P: "Kathete² + Kathete² = Hypotenuse². Umgestellt steht ein Minus da." };
+    const drei = (nr: string, x: SkAufgabe, erste: boolean, letzte: boolean): Schritt[] => {
+      const voll = x.formel.replace("▢", `⟦${x.luecke}⟧`);
+      const gefaerbt = sk({ dreieck: x.dreieck, rollen: true, formel: x.formel });
+      const geteilt = x.formel.includes(":");
+      const satzTipps: Record<string, string> =
+        x.satz === "P"
+          ? { [SATZ_WAHL.H]: `Der Höhensatz hat ein Mal oder ein Geteilt. ${MINUS}`, [SATZ_WAHL.K]: `Der Kathetensatz hat ein Mal oder ein Geteilt. ${MINUS}` }
+          : {
+              [SATZ_WAHL.P]: `Beim Pythagoras stehen nur Quadrate mit Plus oder Minus dazwischen. Hier steht ein ${geteilt ? "Geteilt" : "Mal"}.`,
+              [x.satz === "H" ? SATZ_WAHL.K : SATZ_WAHL.H]: `${x.satz === "H" ? "Beim Kathetensatz steht eine Kathete im Quadrat." : "Beim Höhensatz steht die Höhe im Quadrat."} ${x.rolle}`,
+            };
+      const satzDanach = {
+        H: `Höhensatz: Höhe² = Abschnitt · Abschnitt.${geteilt ? " Die Formel ist nur umgestellt: Statt Mal steht ein Geteilt." : ""}`,
+        K: `Kathetensatz: Kathete² = ihr Abschnitt · ganze Hypotenuse.${geteilt ? " Die Formel ist nur umgestellt: Statt Mal steht ein Geteilt." : ""}`,
+        P: "Satz des Pythagoras: Er rechnet nur mit den drei Seiten und gilt in jedem rechtwinkligen Dreieck, auch ohne Höhe.",
+      }[x.satz];
+      return [
+        {
+          id: `${nr}-dreieck`,
+          art: "wahl",
+          fest: true,
+          text: erste ? "Über der Skizze steht eine Formel mit einer Lücke. Ihre Stücke sind in der Skizze dick gezeichnet. In welchem Dreieck liegen sie?" : "Die nächste Formel. In welchem Dreieck liegen ihre Stücke?",
+          bild: { skizze: sk({ betont: x.stuecke, formel: x.formel }) },
+          optionen: [SK_WAHL.gross, SK_WAHL.mittel, SK_WAHL.klein],
+          richtig: SK_WAHL[x.dreieck],
+          tipp: "Such das Dreieck, in dem alle Stücke der Formel vorkommen.",
+          tipps: Object.fromEntries(Object.entries(x.nicht).map(([d, t]) => [SK_WAHL[d as SkDreieck], t])),
+          nachBild: { skizze: gefaerbt },
+          danach: x.wo,
+        },
+        {
+          id: `${nr}-satz`,
+          art: "wahl",
+          fest: true,
+          text: "Welcher Satz ist das?",
+          bild: { skizze: gefaerbt },
+          optionen: [SATZ_WAHL.P, SATZ_WAHL.H, SATZ_WAHL.K],
+          richtig: SATZ_WAHL[x.satz],
+          tipp: x.rolle,
+          tipps: satzTipps,
+          danach: satzDanach,
+        },
+        {
+          id: `${nr}-luecke`,
+          art: "wahl",
+          text: "Was gehört in die Lücke?",
+          bild: { skizze: gefaerbt },
+          optionen: [x.luecke, ...Object.keys(x.falsch)].map((o) => `$${o}$`),
+          richtig: `$${x.luecke}$`,
+          tipp: regel[x.satz],
+          tipps: Object.fromEntries(Object.entries(x.falsch).map(([o, t]) => [`$${o}$`, t])),
+          nachBild: { skizze: sk({ dreieck: x.dreieck, rollen: true, formel: voll }) },
+          danach: letzte ? `${x.fertig} So gehst du auch am Arbeitsblatt vor: zuerst das Dreieck, dann der Satz, dann die Lücke.` : x.fertig,
+        },
+      ];
+    };
+    return [...drei("a", a, true, false), ...drei("b", b, false, false), ...drei("c", c, false, false), ...drei("d", d, false, true)];
+  },
+};
+
 export const THEMEN: Thema[] = [
   {
     id: "hoehensatz",
@@ -1184,7 +1619,7 @@ export const THEMEN: Thema[] = [
     terme: ["h² = p · q", "a² = c · p"],
     kurz: "Rechtwinkliges Dreieck: Quadrate, die zu Rechtecken werden",
     skill: "mathe.pythagoras.hoehensatz",
-    kapitel: [teile, paare, hoehe, kathete, welcher, rechnen, umformen, alles, text],
+    kapitel: [teile, paare, hoehe, kathete, welcher, rechnen, umformen, alles, text, skizze, luecken],
   },
 ];
 
@@ -1193,7 +1628,7 @@ export const THEMEN: Thema[] = [
  * In den Rechenkapiteln bleibt so am Handy Platz für Heft und Ziffernblock.
  */
 export function feldVon(bild: Bild, stand: Stand): Feld {
-  if (!bild.eng) return bild.feld;
+  if (bild.skizze || !bild.eng) return bild.feld;
   const qn = (stand.q * 10) / stand.c;
   const pn = 10 - qn;
   const hn = Math.sqrt(Math.max(0, qn * pn));
@@ -1221,13 +1656,15 @@ export const kapitelVon = (thema: string, id: string) => themaVon(thema)?.kapite
 export function bildVon(kapitel: Kapitel, schritt: Schritt, geschafft: boolean): Bild {
   const bild = { ...kapitel.bild, ...schritt.bild, ...(geschafft ? schritt.nachBild : null) };
   // bei „Tipp auf …“ ohne eigene Liste: alles, was man sieht
-  if (schritt.art === "tippe" && !geschafft && !bild.tippbar.length) bild.tippbar = TEILE.filter((t) => sichtbar(bild, t));
+  if (schritt.art === "tippe" && !geschafft && !bild.tippbar.length) bild.tippbar = bild.skizze ? [...STUECKE] : TEILE.filter((t) => sichtbar(bild, t));
   if (geschafft) bild.tippbar = [];
   return bild;
 }
 
 /** Ist das Stück in diesem Bild gezeichnet? Ohne Höhe gibt es auch keine Abschnitte; c ist dann die ganze Hypotenuse. */
-export function sichtbar(bild: Bild, t: Teil): boolean {
+export function sichtbar(bild: Bild, t: Teil | Stueck): boolean {
+  const inSkizze = (STUECKE as string[]).includes(t);
+  if (bild.skizze || inSkizze) return Boolean(bild.skizze) && inSkizze;
   const hoehe = bild.marken.h !== "aus" || bild.marken.p !== "aus" || bild.marken.q !== "aus" || bild.tippbar.includes("h");
   if (t === "h" || t === "p" || t === "q") return hoehe;
   if (t === "c") return !hoehe || bild.marken.c !== "aus";

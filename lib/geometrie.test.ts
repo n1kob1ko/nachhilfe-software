@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { baueKapitel, bildVon, eingabeStimmt, eingabeTipp, feldVon, fragenVon, GLEICH, gvKey, gvStand, kapitelKarten, kapitelVon, leseZahl, masse, sichtbar, SPAETER, TEILE, THEMEN, vonGvKey, zaehlt, zahl, type Kapitel, type Rng, type Schritt, type Stand } from "./geometrie";
+import { baueKapitel, bildVon, eingabeStimmt, eingabeTipp, feldVon, fragenVon, GLEICH, gvKey, gvStand, kapitelKarten, kapitelVon, leseZahl, masse, sichtbar, SK_AUFGABEN, SK_ECKEN, SK_LAENGE, SK_PUNKTE, SK_ROLLEN, SPAETER, STUECKE, TEILE, THEMEN, vonGvKey, zaehlt, zahl, type Kapitel, type Rng, type Schritt, type Stand } from "./geometrie";
 
 /** Zufall, der sich wiederholen lässt. */
 function zufall(saat: number): Rng {
@@ -185,6 +185,13 @@ test("Die Figur passt in ihren Ausschnitt, auch am Rand des Griffs", () => {
     durchlauf(k, schritte, (s, stand) => {
       for (const geschafft of [false, true]) {
         const bild = bildVon(k, s, geschafft);
+        if (bild.skizze) {
+          // die verschachtelte Skizze steht still: alle fünf Punkte im Ausschnitt, mit Rand für die Buchstaben
+          const feld = feldVon(bild, stand);
+          for (const [x, y] of Object.values(SK_PUNKTE)) assert.ok(x >= feld.x0 + 1 && x <= feld.x1 - 1 && y >= feld.y0 + 1 && y <= feld.y1 - 1, `${k.id}:${s.id}: Skizze im Bild`);
+          assert.equal(bild.griff, null, `${k.id}:${s.id}: an der Skizze wird nicht gezogen`);
+          continue;
+        }
         const stellen = bild.griff ? [bild.grenzen[0], bild.grenzen[1], stand.q] : [stand.q];
         for (const q of stellen) {
           const feld = feldVon(bild, { ...stand, q });
@@ -205,6 +212,76 @@ test("Die Figur passt in ihren Ausschnitt, auch am Rand des Griffs", () => {
       return stand;
     });
   });
+});
+
+test("Skizze: die Längen passen zu den Punkten, und die Sätze stimmen in allen drei Dreiecken", () => {
+  const P = SK_PUNKTE;
+  const lang = (a: readonly [number, number], b: readonly [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const L = SK_LAENGE;
+  const nah = (x: number, y: number, was: string) => assert.ok(Math.abs(x - y) < 1e-9, `${was}: ${x} und ${y}`);
+  nah(L.k, lang(P.R, P.T), "k");
+  nah(L.e, lang(P.U, P.T), "e");
+  nah(L.f, lang(P.S, P.U), "f");
+  nah(L.g, lang(P.R, P.U), "g");
+  nah(L.z, lang(P.U, P.V), "z");
+  nah(L.u, lang(P.V, P.R), "u");
+  nah(L.v, lang(P.S, P.V), "v");
+  // rechte Winkel bei R, U und V
+  const senkrecht = (m: readonly [number, number], a: readonly [number, number], b: readonly [number, number]) => Math.abs((a[0] - m[0]) * (b[0] - m[0]) + (a[1] - m[1]) * (b[1] - m[1])) < 1e-9;
+  assert.ok(senkrecht(P.R, P.S, P.T) && senkrecht(P.U, P.S, P.R) && senkrecht(P.V, P.U, P.R));
+  // großes Dreieck
+  nah(L.g ** 2, L.e * L.f, "Höhensatz groß");
+  nah(L.k ** 2, L.e * (L.e + L.f), "Kathetensatz groß");
+  nah(L.k ** 2 + (L.u + L.v) ** 2, (L.e + L.f) ** 2, "Pythagoras groß");
+  // mittleres Dreieck
+  nah(L.z ** 2, L.u * L.v, "Höhensatz mittel");
+  nah(L.g ** 2, L.u * (L.u + L.v), "Kathetensatz mittel g");
+  nah(L.f ** 2, L.v * (L.u + L.v), "Kathetensatz mittel f");
+  nah(L.g ** 2 + L.f ** 2, (L.u + L.v) ** 2, "Pythagoras mittel");
+  // kleines Dreieck
+  nah(L.u ** 2 + L.z ** 2, L.g ** 2, "Pythagoras klein");
+  assert.deepEqual(Object.keys(SK_ECKEN), Object.keys(SK_ROLLEN));
+});
+
+test("Formeln ergänzen: jede Formel stimmt mit der richtigen Lücke und mit keiner falschen", () => {
+  /** rechnet eine Seite der Formel mit den Längen der Skizze aus */
+  const wert = (term: string): number => {
+    let js = term.replaceAll("·", "*").replaceAll(":", "/").replaceAll("−", "-").replaceAll("√", "Math.sqrt").replaceAll("²", "**2");
+    // „Math.sqrt“ enthält keinen Buchstaben der Skizze
+    js = js.replace(/[a-z]/g, (b) => ((STUECKE as string[]).includes(b) ? `(${SK_LAENGE[b as keyof typeof SK_LAENGE]})` : b));
+    return Function(`"use strict"; return (${js});`)() as number;
+  };
+  const stimmt = (formel: string) => {
+    const [links, rechts] = formel.split(" = ");
+    return Math.abs(wert(links) - wert(rechts)) < 1e-9;
+  };
+  assert.equal(SK_AUFGABEN.length, 11);
+  for (const a of SK_AUFGABEN) {
+    assert.equal((a.formel.match(/▢/g) ?? []).length, 1, a.formel);
+    assert.ok(stimmt(a.formel.replace("▢", a.luecke)), `${a.formel} mit ${a.luecke}`);
+    assert.equal(Object.keys(a.falsch).length, 2, a.formel);
+    for (const f of Object.keys(a.falsch)) assert.ok(!stimmt(a.formel.replace("▢", f)), `${a.formel} mit ${f} darf nicht stimmen`);
+    // alle Stücke der Formel gehören zum Dreieck; die falschen Dreiecke haben jedes seinen Tipp
+    for (const s of a.stuecke) assert.ok(s in SK_ROLLEN[a.dreieck], `${a.formel}: ${s} in ${a.dreieck}`);
+    assert.deepEqual(Object.keys(a.nicht).sort(), Object.keys(SK_ROLLEN).filter((d) => d !== a.dreieck).sort(), a.formel);
+    // Höhensatz: die Höhe steht im Quadrat; Kathetensatz: eine Kathete; Pythagoras: Minus zwischen Quadraten
+    const quadrat = /([a-z])²/.exec(a.formel)?.[1] as keyof typeof SK_LAENGE;
+    const rolle = SK_ROLLEN[a.dreieck][quadrat];
+    if (a.satz === "H") assert.equal(rolle, "h", a.formel);
+    if (a.satz === "K") assert.ok(rolle === "a" || rolle === "b", a.formel);
+    if (a.satz === "P") assert.ok(a.formel.includes("−") && !/[·:]/.test(a.formel), a.formel);
+  }
+  // in jeder Fassung: vier Formeln, kein Paar aus Dreieck und Satz doppelt bei H und K
+  for (const rng of FASSUNGEN) {
+    const schritte = baueKapitel(kapitelVon("hoehensatz", "luecken")!, rng);
+    assert.equal(schritte.length, 12);
+    const formeln = schritte.filter((s) => s.id.endsWith("-dreieck")).map((s) => bildVon(kapitelVon("hoehensatz", "luecken")!, s, false).skizze!.formel);
+    assert.equal(new Set(formeln).size, 4, formeln.join(" | "));
+    const paare = formeln.map((f) => SK_AUFGABEN.find((a) => a.formel === f)!).filter((a) => a.satz !== "P").map((a) => `${a.dreieck}:${a.satz}`);
+    assert.equal(new Set(paare).size, paare.length, paare.join(" | "));
+    // die Lücke ist am Ende gefüllt
+    for (const s of schritte.filter((x) => x.id.endsWith("-luecke"))) assert.match(bildVon(kapitelVon("hoehensatz", "luecken")!, s, true).skizze!.formel, /⟦.+⟧/);
+  }
 });
 
 test("Rechnen: die sechs Stücke, Zahlen lesen, Tipps zur Eingabe", () => {
