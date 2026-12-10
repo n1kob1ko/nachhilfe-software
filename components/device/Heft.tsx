@@ -21,6 +21,8 @@ const TINTE = "#1c2740";
 const RADIUS = 14;
 
 type Werkzeug = "stift" | "radierer";
+/** Länger als das zählt eine Pause nicht zur Aufgabe: wer zwei Minuten nichts schreibt, macht gerade etwas anderes. */
+const PAUSE_MS = 120_000;
 
 const URTEIL: Record<HeftUrteil, { text: string; klasse: string }> = {
   richtig: { text: "Richtig", klasse: "bg-green-wash text-green" },
@@ -110,10 +112,19 @@ export function Heft({
     return () => clearTimeout(t);
   }, [felder, offen, sichern]);
 
-  const aendere = (i: number, striche: Strich[]) => {
+  // Zeit je Aufgabe (niko, 9.12.2026: „es sollte alles getracket werden“): was seit der letzten Bewegung im Heft vergangen ist, zählt
+  // zu der Aufgabe, in der jetzt geschrieben wird (Lesen und Überlegen davor gehören dazu), höchstens PAUSE_MS je Strich.
+  const zuletzt = useRef(0);
+  useEffect(() => {
+    zuletzt.current = Date.now();
+  }, []);
+  const aendere = (i: number, striche: Strich[], radiert = false) => {
     geaendert.current = true;
+    const jetzt = Date.now();
+    const dazu = Math.max(0, Math.min(PAUSE_MS, jetzt - (zuletzt.current || jetzt)));
+    zuletzt.current = jetzt;
     setVerlauf((v) => [...v.slice(-80), { i, striche: felder[i].striche }]);
-    setFelder((fs) => fs.map((f, j) => (j === i ? { ...f, striche } : f)));
+    setFelder((fs) => fs.map((f, j) => (j === i ? { ...f, striche, ms: (f.ms ?? 0) + dazu, ...(radiert ? { radiert: (f.radiert ?? 0) + 1 } : {}) } : f)));
   };
   const rueckgaengig = () => {
     const letzter = verlauf.at(-1);
@@ -201,7 +212,13 @@ export function Heft({
                 </span>
               )}
             </div>
-            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} aendere={(s) => aendere(i, s)} />}
+            {a.weg?.falsch && (a.urteil === "falsch" || a.urteil === "teilweise") && (
+              <p className="mx-4 mb-2 rounded-xl bg-red-wash px-3.5 py-2.5 text-[16px] leading-relaxed text-[#16213a]" data-testid="heft-fehlerzeile">
+                <span className="font-semibold">Schau dir Zeile {a.weg.falsch} an:</span> <MathText text={a.weg.zeilen[a.weg.falsch - 1]} />
+                {a.weg.grund && <span className="block text-[15px] text-ink-2">{a.weg.grund}</span>}
+              </p>
+            )}
+            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} aendere={(s, radiert) => aendere(i, s, radiert)} />}
             {offen && felder[i].hoehe < MAX_HOEHE && (
               <button type="button" onClick={() => mehrPlatz(i)} className="treffer flex min-h-[44px] w-full items-center justify-center gap-1.5 border-t border-line text-[14.5px] font-medium text-accent">
                 <Plus size={16} aria-hidden /> Mehr Platz
@@ -252,7 +269,7 @@ function Knopf({ an = false, onClick, disabled = false, testid, children }: { an
 }
 
 /** Ein Feld unter einer Aufgabe: karierter (Mathe) oder linierter Hintergrund, darauf die Striche. */
-function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld: HeftFeld; breite: number; werkzeug: Werkzeug; finger: boolean; offen: boolean; linien: boolean; aendere: (s: Strich[]) => void }) {
+function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld: HeftFeld; breite: number; werkzeug: Werkzeug; finger: boolean; offen: boolean; linien: boolean; aendere: (s: Strich[], radiert?: boolean) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const massstab = breite / BREITE;
   const hoehe = feld.hoehe * massstab;
@@ -347,7 +364,7 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld
     if (radiert.current) {
       const bleibt = radiert.current;
       radiert.current = null;
-      if (bleibt.length !== feld.striche.length) aendere(bleibt);
+      if (bleibt.length !== feld.striche.length) aendere(bleibt, true);
       return;
     }
     const s = strich.current;

@@ -16,6 +16,9 @@ export type Bewertung = (typeof BEWERTUNGEN)[number];
 export const istBewertung = (x: unknown): x is Bewertung => BEWERTUNGEN.includes(x as Bewertung);
 
 /** Eine Aufgabe des Blatts, wie sie die Vorschau zeigt und der Lehrer sie übernimmt. */
+/** Der gelesene Rechenweg einer Aufgabe mit der ersten falschen Zeile (ab 1; lib/papier-einheit.ts `gelesenerWeg`). */
+export type GelesenerWeg = { zeilen: string[]; falsch: number | null; grund: string };
+
 export type BlattZeile = {
   nr: string;
   aufgabe: string;
@@ -39,6 +42,8 @@ export type BlattZeile = {
   offen?: boolean;
   /** beim Lesen als unsicher markiert; bleibt nach dem Prüfen, für die Zeile im Abschluss („2 unsicher geprüft“) */
   warUnsicher?: boolean;
+  /** bekanntes Blatt, von der KI gelesen: der Rechenweg des Schülers mit der ersten falschen Zeile; nur zum Ansehen */
+  weg?: GelesenerWeg | null;
 };
 
 /**

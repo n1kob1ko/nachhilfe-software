@@ -854,6 +854,25 @@ function PapierZeile({ z, aendere }: { z: Zeile; aendere: (k: number, teil: Part
           )}
         </div>
       </div>
+      {z.weg && z.weg.zeilen.length > 0 && (
+        <div className="grid gap-1" data-testid="papier-weg">
+          <span className="text-[13px] text-ink-2">Rechenweg auf dem Blatt</span>
+          <ol className="grid gap-0.5 text-[14.5px]">
+            {z.weg.zeilen.map((zeile, i) => {
+              const falsch = z.weg!.falsch === i + 1 && z.bewertung !== "richtig";
+              return (
+                <li key={i} className={`flex gap-2 rounded-lg px-2 py-0.5 ${falsch ? "bg-red-wash" : ""}`} data-testid={falsch ? "papier-weg-falsch" : undefined}>
+                  <span className="num w-5 shrink-0 text-right text-ink-3">{i + 1}</span>
+                  <span className="min-w-0 break-words">
+                    <MathText text={zeile} />
+                    {falsch && <span className="block text-[13.5px] font-medium text-red">Hier passiert der erste Fehler.</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
       {z.pruefen && z.grund && (
         <p className="flex items-start gap-1.5 text-[14px] text-amber" data-testid="papier-grund">
           <ShieldAlert size={15} className="mt-0.5 shrink-0" aria-hidden /> {z.grund}

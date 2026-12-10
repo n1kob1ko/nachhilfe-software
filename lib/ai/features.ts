@@ -879,6 +879,7 @@ export const BLATT_SYSTEM = [
   "Steht auf dem Blatt schon eine Korrektur (Haken, Striche, Punkte, eine Note), übernimm sie. Sonst rechne jede Aufgabe selbst nach und vergleiche mit dem Ergebnis des Schülers:",
   "richtig = Ergebnis und Weg stimmen; teilweise = der Weg stimmt im Wesentlichen, aber ein Teil oder das Ergebnis fehlt oder ist falsch; falsch = der Ansatz stimmt nicht; leer = nichts bearbeitet.",
   "Gleichwertige Ergebnisse sind richtig (2/4 und 1/2, 0,5 und 1/2, 8x^5 und 8·x^5), außer die Aufgabe verlangt ausdrücklich eine Form wie gekürzt.",
+  "Ist eine Rechnung teilweise oder falsch und steht ein Rechenweg da: geh ihn Zeile für Zeile durch und nenn in fehlerzeile die erste Zeile, in der ein Fehler passiert (1 = die erste Zeile in rechenweg); grund sagt dann genau diesen Fehler. Eine Zeile, die nur einen früheren Fehler richtig weiterrechnet, ist nicht die erste falsche. Im Zweifel null.",
   "Erfinde keine Punkte und keine Note: nur was auf dem Blatt steht. Ist etwas nicht sicher lesbar, setz unsicher.",
   "Ordne jeder Aufgabe die passende Fähigkeit aus der Liste zu, nur mit einer id aus der Liste.",
   "Schau am Ende auf das ganze Blatt wie eine erfahrene Nachhilfelehrkraft: Welche Fehlermuster stecken hinter den Fehlern (nicht nur welche Aufgabe falsch ist, sondern warum, z. B. bestimmt den Fall über den Begleiter statt über die Frage, erkennt das Perfekt nicht, liest die Aufgabenstellung nicht genau)? Schreib sie in muster, mit den Aufgabennummern; was gut gelöst ist, in staerken. Nur was das Blatt zeigt.",
@@ -919,6 +920,7 @@ const BlattMitAufgabenSchema = z.object({
         bewertung: z.enum(["richtig", "teilweise", "falsch", "leer", "nicht_lesbar"]).describe("Verglichen mit der Lösung aus der Liste; nicht_lesbar, wenn die Antwort nicht sicher lesbar oder nicht zu finden ist"),
         unsicher: z.boolean().describe("true, wenn du dir bei der Bewertung oder beim Lesen nicht sicher bist"),
         grund: z.string().describe("Ein kurzer Satz: bei teilweise oder falsch der Fehler, bei unsicher oder nicht_lesbar was unklar ist; sonst leer"),
+        fehlerzeile: z.number().int().nullable().optional().describe("Nur bei teilweise oder falsch mit Rechenweg: die Nummer der ersten Zeile aus rechenweg (1 = die erste), in der ein Fehler passiert; null, wenn alle Zeilen stimmen, keine dasteht oder du es nicht sicher sagen kannst"),
         punkte: z.number().nullable().describe("Erreichte Punkte nur, wenn eine Korrektur auf dem Blatt sie nennt; sonst null"),
       }),
     )
@@ -933,6 +935,7 @@ export const BLATT_AUFGABEN_SYSTEM = [
   "Für jede Aufgabe der Liste: lies ab, was der Schüler als Ergebnis geschrieben hat, und bei Rechnungen die Zeilen seines Rechenwegs, wortgetreu. Schreib nie etwas hin, das nicht auf dem Blatt steht.",
   "Vergleiche mit der Lösung aus der Liste: richtig = Ergebnis (und Weg, wo einer verlangt ist) stimmen; teilweise = der Weg stimmt im Wesentlichen, aber ein Teil oder das Ergebnis fehlt oder ist falsch; falsch = der Ansatz stimmt nicht; leer = nichts bearbeitet.",
   "Gleichwertige Ergebnisse sind richtig (2/4 und 1/2, 0,5 und 1/2, 8x^5 und 8·x^5), außer die Aufgabe verlangt ausdrücklich eine Form wie gekürzt.",
+  "Ist eine Rechnung teilweise oder falsch und steht ein Rechenweg da: geh ihn Zeile für Zeile durch und nenn in fehlerzeile die erste Zeile, in der ein Fehler passiert (1 = die erste Zeile in rechenweg); grund sagt dann genau diesen Fehler. Eine Zeile, die nur einen früheren Fehler richtig weiterrechnet, ist nicht die erste falsche. Im Zweifel null.",
   "In Deutsch und Englisch zählt die Schreibung genau: schreib die Antwort buchstaben- und zeichengetreu ab, mit allen Fehlern, und vergleiche Rechtschreibung, Groß- und Kleinschreibung und jedes Satzzeichen mit der Lösung. Ob die Anführungszeichen unten oder oben, gerade oder gebogen sind, zählt nicht.",
   "Kannst du eine Antwort nicht sicher lesen oder nicht finden, ist sie nicht_lesbar, nie falsch. Bist du dir bei einer Bewertung nicht sicher, setz unsicher und sag in grund kurz warum.",
   "Steht auf dem Blatt schon eine Korrektur mit Punkten, übernimm die Punkte. Sonst keine Punkte.",

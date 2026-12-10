@@ -31,6 +31,12 @@ export default async function HeftPage({ params }: { params: Promise<{ id: strin
   if (!h || h.unitId !== unit.id) notFound();
   const versuche = repo.listAttemptsForAssignment(h.assignmentId).filter((v) => v.final);
   const gelesen = (taskId: number) => [...versuche].reverse().find((v) => v.task_id === taskId)?.answer ?? "";
+  // was das Tablet mitgezählt hat: wie lange an der Aufgabe geschrieben und wie oft radiert wurde
+  const spur = (taskId: number) => {
+    const f = h.felder.find((x) => x.taskId === taskId);
+    const min = f?.ms ? (f.ms < 60_000 ? "unter 1 Min." : `${Math.round(f.ms / 60_000)} Min.`) : "";
+    return [min, f?.radiert ? `${f.radiert}× radiert` : ""].filter(Boolean).join(", ");
+  };
   const offen = zuBewerten({ unitId: unit.id }).filter((z) => z.art === "antwort" && z.assignmentId === h.assignmentId);
   const name = unit.student_name.split(" ")[0];
   return (
@@ -47,7 +53,24 @@ export default async function HeftPage({ params }: { params: Promise<{ id: strin
                 </p>
                 <p className="text-[14.5px] text-ink-2">
                   Gelesen: <span className="font-medium text-ink">{gelesen(a.taskId) || "nichts"}</span>
+                  {spur(a.taskId) && <span className="text-ink-3"> · {spur(a.taskId)}</span>}
                 </p>
+                {a.weg && a.weg.zeilen.length > 0 && (
+                  <ol className="mt-1.5 grid gap-0.5 text-[14.5px]" data-testid="heft-weg">
+                    {a.weg.zeilen.map((z, i) => {
+                      const falsch = a.weg!.falsch === i + 1 && a.urteil !== "richtig";
+                      return (
+                        <li key={i} className={`flex gap-2 rounded-lg px-2 py-0.5 ${falsch ? "bg-red-wash" : ""}`} data-testid={falsch ? "heft-weg-falsch" : undefined}>
+                          <span className="w-5 shrink-0 text-right text-ink-3 tabular-nums">{i + 1}</span>
+                          <span className="min-w-0">
+                            <MathText text={z} />
+                            {falsch && <span className="block text-[13.5px] font-medium text-red">Hier passiert der erste Fehler{a.weg!.grund ? `: ${a.weg!.grund}` : "."}</span>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </div>
               {a.urteil && <span className={`text-[15px] font-semibold ${URTEIL[a.urteil].klasse}`}>{URTEIL[a.urteil].text}</span>}
             </li>
