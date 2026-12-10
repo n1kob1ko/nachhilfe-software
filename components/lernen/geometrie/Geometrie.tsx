@@ -6,10 +6,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Hand, Pointer, Shuffle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { geometrieStartenAction, spielBeendenAction, tabletGeometrieStartenAction, tabletSpielBeendenAction } from "@/app/lernspiel-actions";
-import { baueKapitel, bildVon, feldVon, gvKey, GLEICH, masse, SPAETER, THEMEN, zaehlt, zahl, type Aufgabe, type GvStand, type Kapitel, type Schritt, type Stand, type Teil } from "@/lib/geometrie";
+import { baueKapitel, bildVon, feldVon, gvKey, GLEICH, masse, SPAETER, THEMEN, zaehlt, zahl, type Aufgabe, type GvStand, type Kapitel, type Schritt, type Stand, type Stueck, type Teil } from "@/lib/geometrie";
 import { aufTon, klang, setzeTon, tonAn } from "../klang";
 import { vibriere } from "../SpielTeile";
 import { Dreieck } from "./Dreieck";
+import { Skizze, skizzeText } from "./Skizze";
 import { Eingabe, Formel, Heft, Hinweis, Leiste, Mathe, Wahl } from "./teile";
 
 /**
@@ -41,7 +42,7 @@ export function Geometrie({ token, amTablet, stand: standAnfang, grund, zurueck:
   const [figur, setFigurRoh] = useState<Stand>(thema.kapitel[0].start);
   const [geschafft, setGeschafft] = useState(false);
   const [tipp, setTipp] = useState<string | null>(null);
-  const [falsch, setFalsch] = useState<Teil | null>(null);
+  const [falsch, setFalsch] = useState<Teil | Stueck | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [heft, setHeft] = useState<{ aufgabe: Aufgabe; zeilen: string[] } | null>(null);
   const [ergebnis, setErgebnis] = useState<Map<string, string>>(new Map());
@@ -202,9 +203,9 @@ export function Geometrie({ token, amTablet, stand: standAnfang, grund, zurueck:
     }
   };
 
-  const tippeAuf = (t: Teil) => {
+  const tippeAuf = (t: Teil | Stueck) => {
     if (!schritt || schritt.art !== "tippe" || geschafft) return;
-    if (t === schritt.ziel) {
+    if (t === schritt.ziel || (schritt.auch as string[] | undefined)?.includes(t)) {
       klang.richtig();
       fertig(schritt);
       return;
@@ -464,10 +465,22 @@ export function Geometrie({ token, amTablet, stand: standAnfang, grund, zurueck:
 
         <div className="fv-figur">
           <div className="fv-figur-kopf">
-            <Leiste bild={bild} stand={figur} />
+            {bild.skizze ? (
+              bild.skizze.formel && (
+                <p className="fv-term gv-sk-formel" key={bild.skizze.formel.replace(/⟦.*⟧/, "▢")} data-testid="gv-sk-formel">
+                  <Formel t={bild.skizze.formel} />
+                </p>
+              )
+            ) : (
+              <Leiste bild={bild} stand={figur} />
+            )}
           </div>
           <div className="fv-ebene-karte gv-karte" style={{ "--gv-form": form } as CSSProperties}>
-            <Dreieck bild={bild} stand={figur} falsch={falsch} onGriff={stelle} onTipp={tippeAuf} beschriftung={`Rechtwinkliges Dreieck, p = ${zahl(m.p)}, q = ${zahl(m.q)}, h = ${zahl(m.h)}`} />
+            {bild.skizze ? (
+              <Skizze bild={bild} falsch={falsch} onTipp={tippeAuf} beschriftung={skizzeText(bild)} />
+            ) : (
+              <Dreieck bild={bild} stand={figur} falsch={falsch as Teil | null} onGriff={stelle} onTipp={tippeAuf} beschriftung={`Rechtwinkliges Dreieck, p = ${zahl(m.p)}, q = ${zahl(m.q)}, h = ${zahl(m.h)}`} />
+            )}
           </div>
           {bild.knopf === "verwandeln" && (
             <button type="button" className="fv-knopf gv-wandel-knopf" data-zweit onClick={verwandle} disabled={laeuft} data-testid="gv-verwandeln">
