@@ -1666,10 +1666,27 @@ CREATE TABLE IF NOT EXISTS uebungshefte (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_uebungshefte_text ON uebungshefte(text_id);
+
+-- KI-Vorschlag für freie Antworten (lib/antwort-vorschlag.ts, niko 10.12.2026): was die KI zu einer Antwort vorschlägt, die auf die
+-- Lehrkraft wartet. Ein Aufruf je Antwort. status: fertig | fehler; bewertung: richtig | teilweise | falsch | unklar; grund: ein bis
+-- zwei Sätze für die Lehrkraft, bei fehler der kurze Grund. Zählt nirgends: es zählt nur attempts.review, das die Lehrkraft setzt.
+-- Dazu (COLUMNS): fehler, die einzelnen Fehler, und gemerkt, die Erkenntnisse daraus nach der Bewertung.
+CREATE TABLE IF NOT EXISTS antwort_vorschlaege (
+  attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  bewertung TEXT,
+  grund TEXT NOT NULL DEFAULT '',
+  call_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 /** Columns added after the first release. Added in place so existing databases keep their data. */
 const COLUMNS: [table: string, column: string, definition: string][] = [
+  // KI-Vorschlag für freie Antworten (lib/antwort-vorschlag.ts): die einzelnen Fehler, JSON [{ stelle, richtig, regel, muster }], und
+  // was die bestätigte Antwort in die Erkenntnisse gebracht hat, JSON [{ id, neu, belege }], damit „Richtig“ es wieder herausnimmt
+  ["antwort_vorschlaege", "fehler", "TEXT"],
+  ["antwort_vorschlaege", "gemerkt", "TEXT"],
   // geführter Ablauf mit Lernpaket aus „Stoff vorbereiten“: der Schritt des Pakets, der in „Erklären“ auf dem Schirm ist
   ["einheit_ablauf", "schritt_id", "INTEGER"],
   ["students", "klasse", "INTEGER"],

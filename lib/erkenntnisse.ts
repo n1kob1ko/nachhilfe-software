@@ -8,7 +8,8 @@ import { db } from "./db";
 import type { ErrorType } from "./error-types";
 
 export type ErkenntnisArt = "fehler" | "staerke";
-export type ErkenntnisQuelle = "einheit" | "blatt" | "paket";
+/** antwort: aus einer freien Antwort, deren Fehler die Lehrkraft mit „Teilweise“ oder „Falsch“ bestätigt hat (lib/antwort-vorschlag.ts) */
+export type ErkenntnisQuelle = "einheit" | "blatt" | "paket" | "antwort";
 export type ErkenntnisStatus = "offen" | "erledigt";
 export type Erkenntnis = {
   id: number;

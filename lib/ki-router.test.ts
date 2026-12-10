@@ -345,7 +345,14 @@ test("free text: saved for the teacher's grade, with or without the AI, never gr
   assert.equal(res.correct, null);
   assert.equal(res.final, true);
   assert.equal(res.sample, "Zähler und Nenner durch dieselbe Zahl teilen.");
-  assert.equal(calls, 0, "no AI call for a free answer");
+  // since 2026-12-10 the KI makes a suggestion in the background (lib/antwort-vorschlag.ts): one request, and whatever it brings
+  // (here: an outage), the answer is not graded by it and still waits for the teacher
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(calls, 1, "one request for the suggestion, never a grade");
+  const stored = repo.listAttemptsForAssignment(aid)[0];
+  assert.equal(stored.review, "offen");
+  assert.equal(stored.correct, 0);
+  assert.equal(repo.listAttemptsForStudent(s.student.id).filter((a) => a.assignment_id === aid).length, 0, "counts nowhere before the teacher's grade");
   r.setTransport(null);
   r.resetRouter();
 });

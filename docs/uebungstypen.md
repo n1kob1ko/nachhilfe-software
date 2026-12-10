@@ -30,7 +30,7 @@ Aufgabentypen, bei denen der Schüler selbst schreibt: **Lückentext**, **Fehler
 - Musterlösung (`answer.sample`) und Erwartung in Stichpunkten (`answer.criteria`) für den Lehrer.
 - **Eine freie Antwort gilt nie automatisch als falsch.** Nach dem Abgeben steht sie auf „offen“ (`attempts.review = 'offen'`). Der Schüler sieht „Deine Antwort ist gespeichert“ und eine mögliche Antwort.
 - Bis zur Lehrerbewertung zählt sie nirgends: nicht im Lernstand, nicht in Statistik, Fortschritt oder Bericht.
-- Die frühere Selbsteinschätzung („Hattest du es richtig?“) und die automatische KI-Bewertung von Freitext entfallen. Eine spätere KI-Bewertung kann auf der Spalte `review` aufbauen (zum Beispiel als Vorschlag, den der Lehrer bestätigt).
+- Die frühere Selbsteinschätzung („Hattest du es richtig?“) und die automatische KI-Bewertung von Freitext entfallen. Seit 10.12.2026 macht die KI einen **Vorschlag**, den der Lehrer bestätigt (unten, „KI-Vorschlag“).
 
 ### Auswendig schreiben
 - Der Text steht in `data.passage`; eine Lösung daneben gibt es nicht — **der Text ist die Lösung**. Der Lehrer schreibt ihn im Editor (Feld „Text zum Auswendiglernen“); mindestens drei Wörter, sonst lässt sich die Aufgabe nicht senden.
@@ -56,6 +56,21 @@ Aufgabentypen, bei denen der Schüler selbst schreibt: **Lückentext**, **Fehler
 - Auf der Einheit zeigt eine Übung mit offenen Antworten „n zu bewerten“.
 - Gespeichert in `attempts.review`, `review_by`, `review_at`. „richtig“ setzt `correct = 1`, die anderen `correct = 0`.
 - Lernstand (`lib/mastery.ts`): „teilweise richtig“ zählt 0,5 (−0,15 je Hilfe, mindestens 0,25).
+
+### KI-Vorschlag für freie Antworten
+
+Seit 10.12.2026 (niko: „warum gibts es das für mich zum bewerten?“, dann „ja“ zum Vorschlag). In der Liste **Zu bewerten** (Unterricht, Abschluss, Profil) steht bei jeder getippten freien Antwort, was die KI vorschlägt: „KI-Vorschlag: Teilweise.“ mit ein bis zwei Sätzen Begründung, dazu die einzelnen Fehler („Unless you saw“ → „Unless you see“ mit der Regel). Der vorgeschlagene Knopf ist markiert; ein Tipp darauf bestätigt, jeder andere Knopf geht wie immer. Umsetzung: `lib/antwort-vorschlag.ts`, Tabelle `antwort_vorschlaege`, Route `app/api/antwort-vorschlag`, `components/KiVorschlag.tsx`.
+
+- **Es zählt nur der Tipp des Lehrers.** Der Vorschlag steht in einer eigenen Tabelle, `attempts.review` bleibt „offen“. Lernstand, Ampel, Ergebnis und Dokumentation ändern sich erst mit der Bewertung.
+- **Ein Aufruf je Antwort**, kurz und ohne Nachdenken (KI-Funktion „Vorschlag für freie Antworten“, Tarif „schnell“). Er wird gleich nach dem Abgeben im Hintergrund geholt (der Schüler wartet nicht darauf); wo noch einer fehlt (ältere Antworten, ein Neustart), holt ihn die Liste selbst, sobald jemand sie offen hat. Der Vorschlag wird je Antwort gespeichert und nie zweimal bezahlt. Kosten: geschätzt 0,4 bis 0,8 Cent je Antwort mit Sonnet 5.5 (rund 1 000 Tokens hinein, 200 bis 600 heraus, je nach Zahl der Fehler), mit Haiku 5.5 ein Zwanzigstel. Die Kosten zählen zum Monatsbudget und stehen auf Mehr › KI-Kosten beim Schüler.
+- **Welche Antworten:** Format „Freie Antwort“, am Gerät getippt, auch ohne hinterlegte Lösung. Nicht: Rechenweg und Sachaufgabe (die prüft die App), Matura-Formate, Vokabeln, Antworten auf Papier, Aufgaben mit Bild.
+- **Was an die KI geht:** Fach, Schulstufe, Aufgabe, Lesetext (wenn es einen gibt), Musterlösung und Erwartung, die Antwort mit der von der App gezählten Wortanzahl. Der Name des Schülers und Namen in der Antwort (bekannte aus der App, erkannte Vornamen, „Dear …“) werden zu „[Name]“; Namen, die schon in der Aufgabe oder im Lesetext stehen, bleiben, sonst wäre „Wer …?“ nicht zu bewerten.
+- **Die Fehler einzeln** (niko, 10.12.2026: „sieht man auch wo die fehler sind? und werden die fehler erklärt? und werden die in die neuen Übungen genommen?“): Die KI nennt jeden Fehler mit der Stelle wörtlich aus der Antwort, der richtigen Form, einem Satz Regel und dem Namen des Fehlermusters (höchstens acht). In der Liste sind die Stellen in der Antwort rot markiert, darunter steht je Fehler „falsch → richtig“ mit der Regel. Eine Stelle, die so nicht in der Antwort steht, zeigt die App nie (`sauberFehler`); was fehlt (ein verlangter Satz), steht im Satz darüber. Mit markierten Fehlern wird die Antwort ganz gezeigt, nicht nach 400 Zeichen gekürzt.
+- **Namen in einer Stelle:** Die KI bekommt Namen nur als [Name] („go the Big [Name]“, weil Ben ein Vorname ist). Die Liste zeigt und markiert die Stelle so, wie der Schüler sie schrieb („go the Big Ben“); in die Erkenntnis geht die Fassung mit [Name], weil Erkenntnisse später wieder zur KI reisen (`namenZurueck`, `ohneNamen`).
+- **In neue Übungen:** Tippt der Lehrer **Teilweise** oder **Falsch**, werden die Fehler zu **Erkenntnissen** des Schülers (`lib/erkenntnisse.ts`, Quelle „Freie Antwort“): je Fehlermuster eine, mit den Stellen als Belege. Offene Fehler-Erkenntnisse sind der Schwerpunkt des nächsten Übungspakets, stehen im Übungsheft zu den Fehlern und bei „Stoff vorbereiten“. Ein offenes Fehlermuster mit demselben Namen bekommt die neue Stelle dazu (die KI bekommt die bekannten Namen mit). Mit **Richtig** wird nichts gemerkt; wird eine Bewertung später auf Richtig geändert, geht wieder weg, was diese Antwort gebracht hat. Eine Erkenntnis, die der Lehrer auf erledigt gesetzt hat, bleibt unberührt. Der Schüler sieht die Fehler und Regeln nicht.
+- **„KI ist unsicher“** ist eine gültige Antwort: dann ist kein Knopf markiert. Eine inhaltlich richtige Antwort in eigenen Worten gilt als richtig; die Musterlösung ist für die KI eine Hilfe, nicht die einzige Lösung.
+- **Wenn die KI nicht antwortet:** „Kein KI-Vorschlag: KI gerade nicht erreichbar.“ mit „Noch einmal“. Von selbst wird ein Fehlschlag nicht wiederholt. Ohne KI, im manuellen KI-Modus oder mit aufgebrauchtem Budget sieht die Liste aus wie vorher.
+- Tests: `lib/antwort-vorschlag.test.ts`.
 - Fehlerarten lassen sich wie bisher bei falschen und teilweise richtigen Antworten setzen.
 - Die Abgabe-ID gegen Doppelzählung bleibt; eine Bewertung legt keinen neuen Versuch an.
 
