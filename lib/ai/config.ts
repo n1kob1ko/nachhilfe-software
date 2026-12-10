@@ -153,7 +153,7 @@ export const FUNCTIONS: Record<AIFunction, FunctionSpec> = {
   // KI-Vorschlag in „Zu bewerten“ (lib/antwort-vorschlag.ts): one short request per free answer that waits for the teacher, started
   // in the background when the answer is handed in, else by the list. The answer goes without names; the suggestion is kept per answer by the app (never paid twice), so the
   // router keeps nothing. Small and direct: the quick tier, no thinking. Only the teacher's tap counts
-  antwort_vorschlag: { label: "Vorschlag für freie Antworten", area: "ANALYSIS", tier: "fast", maxTokens: 700, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 0, cache: "aus" },
+  antwort_vorschlag: { label: "Vorschlag für freie Antworten", area: "ANALYSIS", tier: "fast", maxTokens: 1_500, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 0, cache: "aus" },
   block: { label: "Blockauswertung", area: "ANALYSIS", tier: "standard", maxTokens: 1_200, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 60 * MIN, cache: "1h" },
   neue_aufgabe: { label: "Neue Aufgabe in der Einheit", area: "EXERCISE", tier: "standard", maxTokens: 12_000, timeoutMs: 60_000, thinking: "adaptiv", effort: "low", realtime: false, reuseMs: 0, cache: "1h" },
   einheit: { label: "Zusammenfassung der Einheit", area: "ANALYSIS", tier: "standard", maxTokens: 1_500, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 24 * 60 * MIN, cache: "aus" },

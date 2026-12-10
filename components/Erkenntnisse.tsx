@@ -7,7 +7,7 @@ import { listErkenntnisse, type Erkenntnis } from "@/lib/erkenntnisse";
 import * as repo from "@/lib/repo";
 import { paketErgebnis, paketeVon } from "@/lib/uebungspaket";
 
-const QUELLE: Record<Erkenntnis["quelle"], string> = { einheit: "Einheit", blatt: "Blatt", paket: "Übungspaket" };
+const QUELLE: Record<Erkenntnis["quelle"], string> = { einheit: "Einheit", blatt: "Blatt", paket: "Übungspaket", antwort: "Freie Antwort" };
 
 /**
  * Die **Erkenntnisse** eines Schülers im Profil (Fortschritt): offene Fehlermuster mit Fähigkeit, Fehlerart und Herkunft,

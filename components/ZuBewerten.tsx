@@ -4,6 +4,7 @@ import { VorschlagLader, VorschlagNochmal } from "@/components/KiVorschlag";
 import { MathText } from "@/components/MathText";
 import { ReviewButtons } from "@/components/ReviewButtons";
 import { Pill } from "@/components/ui";
+import { markiere, type KiFehler } from "@/lib/antwort-vorschlag";
 import { PAPIER_ANTWORT } from "@/lib/blatt-einlesen";
 import { GRUND_TEXT, QUELLE_TEXT, zuBewertenTitel, type OffeneAntwort, type OffenerText, type ZuBewerten } from "@/lib/zu-bewerten";
 
@@ -30,6 +31,42 @@ export function ZuBewertenListe({ zeilen, bewerten = true }: { zeilen: ZuBewerte
   );
 }
 
+/**
+ * Die einzelnen Fehler einer freien Antwort, wie die KI sie nennt (lib/antwort-vorschlag.ts): die Stelle, wie der Schüler sie
+ * geschrieben hat, die richtige Form und ein Satz Regel. Auch auf der Ergebnis-Seite.
+ */
+export function KiFehlerListe({ fehler }: { fehler: KiFehler[] }) {
+  if (!fehler.length) return null;
+  return (
+    <ul className="grid gap-1.5 text-[13.5px] leading-snug" data-testid="ki-fehler">
+      {fehler.map((f, i) => (
+        <li key={i} className="break-words">
+          <span className="text-red line-through decoration-red/50">{f.stelle}</span> <span aria-hidden>→</span>
+          <span className="sr-only"> richtig: </span> <span className="font-semibold text-green">{f.richtig}</span>
+          <span className="block text-ink-2">{f.regel}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Die Antwort mit den fehlerhaften Stellen markiert (`markiere`); der Titel der Marke nennt die richtige Form. */
+function AntwortMitMarken({ antwort, fehler }: { antwort: string; fehler: KiFehler[] }) {
+  return (
+    <>
+      {markiere(antwort, fehler).map((t, i) =>
+        t.fehler == null ? (
+          t.text
+        ) : (
+          <mark key={i} title={`richtig: ${fehler[t.fehler].richtig}`} className="rounded-sm bg-red-wash px-0.5 text-red underline decoration-red/50 underline-offset-2" data-testid="ki-marke">
+            {t.text}
+          </mark>
+        ),
+      )}
+    </>
+  );
+}
+
 /** Der Vorschlag der KI zu einer freien Antwort: was sie vorschlägt und warum, dass er noch kommt, oder warum es keinen gibt. */
 function KiZeile({ z, bewerten }: { z: OffeneAntwort; bewerten: boolean }) {
   const ki = z.ki;
@@ -49,12 +86,20 @@ function KiZeile({ z, bewerten }: { z: OffeneAntwort; bewerten: boolean }) {
       </p>
     ) : null;
   return (
-    <p className="flex items-start gap-1.5 rounded-lg bg-accent-wash px-3 py-2 text-[14px] leading-snug" data-testid="ki-vorschlag" data-stand="fertig" data-bewertung={ki.bewertung}>
-      <Sparkles size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-      <span className="min-w-0 break-words">
-        <span className="font-semibold">{ki.bewertung === "unklar" ? "KI ist unsicher." : `KI-Vorschlag: ${KI_WORT[ki.bewertung]}.`}</span> {ki.grund}
-      </span>
-    </p>
+    <div className="grid gap-2" data-testid="ki-vorschlag" data-stand="fertig" data-bewertung={ki.bewertung}>
+      <p className="flex items-start gap-1.5 rounded-lg bg-accent-wash px-3 py-2 text-[14px] leading-snug">
+        <Sparkles size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <span className="min-w-0 break-words">
+          <span className="font-semibold">{ki.bewertung === "unklar" ? "KI ist unsicher." : `KI-Vorschlag: ${KI_WORT[ki.bewertung]}.`}</span> {ki.grund}
+        </span>
+      </p>
+      {ki.fehler.length > 0 && (
+        <div className="grid gap-1.5 px-3">
+          <KiFehlerListe fehler={ki.fehler} />
+          {bewerten && <p className="text-[12.5px] text-ink-3">Mit „Teilweise“ oder „Falsch“ merkt sich die App diese Fehler für das nächste Übungspaket.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -78,7 +123,15 @@ function AntwortZeile({ z, bewerten }: { z: OffeneAntwort; bewerten: boolean }) 
       <dl className="grid gap-x-4 gap-y-1 text-[14px] sm:grid-cols-[110px_minmax(0,1fr)]">
         <dt className="text-ink-2">Antwort</dt>
         <dd className="font-medium whitespace-pre-line break-words" data-testid="zu-bewerten-antwort">
-          {z.antwort === PAPIER_ANTWORT ? <span className="font-normal text-ink-3">{z.nichtLesbar ? "Auf Papier, nicht lesbar" : "Auf Papier, nicht gelesen"}</span> : mathe(z.antwort) ? <MathText text={z.antwort} /> : z.antwort}
+          {z.antwort === PAPIER_ANTWORT ? (
+            <span className="font-normal text-ink-3">{z.nichtLesbar ? "Auf Papier, nicht lesbar" : "Auf Papier, nicht gelesen"}</span>
+          ) : mathe(z.antwort) ? (
+            <MathText text={z.antwort} />
+          ) : z.ki?.stand === "fertig" && z.ki.fehler.length ? (
+            <AntwortMitMarken antwort={z.antwort} fehler={z.ki.fehler} />
+          ) : (
+            z.antwort
+          )}
         </dd>
         <dt className="text-ink-2">Lösung</dt>
         <dd className="whitespace-pre-line break-words text-green" data-testid="zu-bewerten-loesung">

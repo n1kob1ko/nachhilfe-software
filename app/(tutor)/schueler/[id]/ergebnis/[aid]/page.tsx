@@ -12,6 +12,7 @@ import { ErgebnisGesehen } from "@/components/ErgebnisGesehen";
 import { FixCompare } from "@/components/FixMarks";
 import { closestVersion } from "@/lib/fix-text";
 import { ReviewButtons } from "@/components/ReviewButtons";
+import { KiFehlerListe } from "@/components/ZuBewerten";
 import { gespeicherteVorschlaege } from "@/lib/antwort-vorschlag";
 import { AufgabeBewertung } from "@/components/AufgabeBewertung";
 import { requireTeacher } from "@/lib/auth";
@@ -48,7 +49,8 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const bewertungen = bewertungenJeAufgabe(tasks, (await requireTeacher()).id);
   const attempts = repo.listAttemptsForAssignment(assignment.id);
   // KI-Vorschlag für freie Antworten (lib/antwort-vorschlag.ts): was „Zu bewerten“ dazu schon geholt hat, steht auch hier
-  const kiVorschlaege = gespeicherteVorschlaege(attempts.filter((a) => a.final && a.review === "offen").map((a) => a.id));
+  // die einzelnen Fehler bleiben auch nach „Teilweise“ oder „Falsch“ stehen
+  const kiVorschlaege = gespeicherteVorschlaege(attempts.filter((a) => a.final && (a.review === "offen" || a.review === "teilweise" || a.review === "falsch")).map((a) => a.id));
   const finals = attempts.filter((a) => a.final);
   const hintUses = repo.hintUsesForAssignment(assignment.id);
   const correct = finals.filter((a) => a.correct).length;
@@ -270,13 +272,29 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                 {fin && !fin.solution_viewed && (TEACHER_GRADED.has(t.type) || fin.review) && (
                   <div className="mt-3">
                     {(() => {
-                      const ki = fin.review === "offen" ? kiVorschlaege.get(fin.id) : undefined;
+                      const ki = kiVorschlaege.get(fin.id);
                       if (ki?.stand !== "fertig") return <ReviewButtons attemptId={fin.id} review={fin.review ?? null} />;
+                      if (fin.review !== "offen")
+                        return (
+                          <>
+                            <ReviewButtons attemptId={fin.id} review={fin.review ?? null} />
+                            {ki.fehler.length > 0 && (
+                              <div className="mt-2 max-w-[640px]">
+                                <KiFehlerListe fehler={ki.fehler} />
+                              </div>
+                            )}
+                          </>
+                        );
                       return (
                         <>
                           <p className="no-print mb-2 max-w-[640px] rounded-lg bg-accent-wash px-3 py-2 text-[14px] leading-snug" data-testid="ki-vorschlag">
                             <span className="font-semibold">{ki.bewertung === "unklar" ? "KI ist unsicher." : `KI-Vorschlag: ${REVIEWS[ki.bewertung]}.`}</span> {ki.grund}
                           </p>
+                          {ki.fehler.length > 0 && (
+                            <div className="mb-2 max-w-[640px] px-3">
+                              <KiFehlerListe fehler={ki.fehler} />
+                            </div>
+                          )}
                           <ReviewButtons attemptId={fin.id} review={fin.review ?? null} vorschlag={ki.bewertung === "unklar" ? null : ki.bewertung} />
                         </>
                       );

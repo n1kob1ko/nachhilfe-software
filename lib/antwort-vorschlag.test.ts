@@ -84,7 +84,7 @@ test("the KI suggests a grade with a short reason; only the teacher's tap counts
     assert.deepEqual(s.zeile(a.id)!.ki, { stand: "wartet" }, "KI on: a suggestion is still to come");
     await s.av.holeVorschlaege([a.id], s.teacher.id);
     assert.equal(ki.anfragen.length, 1);
-    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "teilweise", grund: TEILWEISE.grund });
+    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "teilweise", grund: TEILWEISE.grund, fehler: [] });
 
     // nothing counts yet
     assert.equal(s.repo.getAttempt(a.id)!.review, "offen", "the answer still waits for the teacher");
@@ -124,7 +124,7 @@ test("the suggestion is fetched in the background when the answer is handed in, 
     const a = await s.antworte(s.tasks[0].id, "If you put your bag on the floor, you will never have money. Unless you saw a black cat, you won't have bad luck.");
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(ki.anfragen.length, 1, "asked right after the answer came in");
-    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "teilweise", grund: TEILWEISE.grund }, "there when the teacher opens the list");
+    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "teilweise", grund: TEILWEISE.grund, fehler: [] }, "there when the teacher opens the list");
     assert.equal(s.repo.getAttempt(a.id)!.review, "offen", "and still only a suggestion");
     await s.av.holeVorschlaege([a.id], s.teacher.id);
     assert.equal(ki.anfragen.length, 1, "the list does not ask again");
@@ -185,14 +185,14 @@ test("unsure is a valid answer, and a failure is told shortly and retried only o
   });
   try {
     await s.av.holeVorschlaege([a.id, b.id], s.teacher.id);
-    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "unklar", grund: "Der zweite Satz fehlt, vielleicht ist die Antwort nicht fertig." });
+    assert.deepEqual(s.zeile(a.id)!.ki, { stand: "fertig", bewertung: "unklar", grund: "Der zweite Satz fehlt, vielleicht ist die Antwort nicht fertig.", fehler: [] });
     assert.deepEqual(s.zeile(b.id)!.ki, { stand: "fehler", grund: "KI gerade nicht erreichbar." }, "a short reason, never the provider's text");
     const vorher = ki.anfragen.length;
     await s.av.holeVorschlaege([a.id, b.id], s.teacher.id);
     assert.equal(ki.anfragen.length, vorher, "a failure is not retried by itself");
     kaputt = false;
     await s.av.holeVorschlaege([b.id], s.teacher.id, { neu: true });
-    assert.deepEqual(s.zeile(b.id)!.ki, { stand: "fertig", bewertung: "falsch", grund: "Viel zu kurz: 6 statt 60 bis 80 Wörter." });
+    assert.deepEqual(s.zeile(b.id)!.ki, { stand: "fertig", bewertung: "falsch", grund: "Viel zu kurz: 6 statt 60 bis 80 Wörter.", fehler: [] });
     await s.av.holeVorschlaege([a.id], s.teacher.id, { neu: true });
     assert.equal(ki.anfragen.length, vorher + 1, "„neu“ repeats a failure, never a finished suggestion");
   } finally {
@@ -231,5 +231,140 @@ test("with the budget used up nothing is asked and the list stays as it was", as
   } finally {
     ki.aus();
     delete process.env.AI_TOTAL_BUDGET_EUR;
+  }
+});
+
+// ---------- Fehler einzeln: Stelle, richtige Form, Regel; nach dem Tipp als Erkenntnisse (niko, 10.12.2026 „Alle drei einbauen“) ----------
+
+const UNLESS = { stelle: "Unless you saw", richtig: "Unless you see", regel: "Nach unless steht das Present Simple, nicht das Past Simple.", muster: "Zeitform im if- und unless-Satz" };
+const HANDBAG = { stelle: "your Handbag", richtig: "your handbag", regel: "Nomen schreibt man im Englischen klein.", muster: "Großschreibung im Englischen" };
+const MIT_FEHLERN = {
+  forderungen: ["if-Satz: erfüllt", "unless-Satz: Zeitform falsch"],
+  bewertung: "teilweise",
+  grund: "Der if-Satz stimmt, im unless-Satz ist die Zeitform falsch.",
+  fehler: [UNLESS, HANDBAG, { stelle: "Unless you will see", richtig: "Unless you see", regel: "Erfunden: steht so nicht in der Antwort.", muster: "Zeitform im if- und unless-Satz" }, { stelle: "black cat", richtig: "black cat", regel: "Kein Fehler.", muster: "nichts" }],
+};
+const SATZ = "If you put your Handbag on the floor, you will never have money. Unless you saw a black cat, you won't have bad luck.";
+
+test("every error on its own: the place word for word, the right form and one sentence of rule; never a place the student did not write", async () => {
+  const s = await setup();
+  const ki = await mitKi(() => MIT_FEHLERN);
+  try {
+    const a = await s.antworte(s.tasks[0].id, SATZ);
+    await new Promise((r) => setTimeout(r, 20));
+    const z = s.zeile(a.id)!;
+    assert.deepEqual(z.ki, { stand: "fertig", bewertung: "teilweise", grund: MIT_FEHLERN.grund, fehler: [UNLESS, HANDBAG] }, "the invented place and the non-error are dropped");
+    // the answer with the places marked, in the order of the text
+    const teile = s.av.markiere(z.antwort, z.ki!.stand === "fertig" ? z.ki!.fehler : []);
+    assert.deepEqual(teile.filter((t) => t.fehler != null).map((t) => [t.text, t.fehler]), [["your Handbag", 1], ["Unless you saw", 0]]);
+    assert.equal(teile.map((t) => t.text).join(""), z.antwort, "nothing of the answer is lost");
+  } finally {
+    ki.aus();
+  }
+});
+
+test("a long answer is shown whole once its errors are marked", async () => {
+  const s = await setup();
+  const lang = `${"I went to London and it was great. ".repeat(14)}Then I will lay on the grass.`;
+  const ki = await mitKi(() => ({ forderungen: [], bewertung: "teilweise", grund: "Ein Verb ist falsch.", fehler: [{ stelle: "I will lay on the grass", richtig: "I will lie on the grass", regel: "lie = liegen, lay = etwas hinlegen.", muster: "lie und lay" }] }));
+  try {
+    const a = await s.antworte(s.tasks[1].id, lang);
+    await new Promise((r) => setTimeout(r, 20));
+    const z = s.zeile(a.id)!;
+    assert.ok(z.antwort.length > 400 && z.antwort.endsWith("lay on the grass."), "not cut off at 400 characters");
+    assert.equal(s.av.markiere(z.antwort, z.ki!.stand === "fertig" ? z.ki!.fehler : []).filter((t) => t.fehler === 0).length, 1);
+  } finally {
+    ki.aus();
+  }
+});
+
+test("after the teacher's tap the errors become Erkenntnisse for the next Übungspaket; „Richtig“ keeps or takes them out", async () => {
+  const s = await setup();
+  const erk = await import("./erkenntnisse");
+  const { paketVorschlag } = await import("./uebungspaket");
+  const offen = () => erk.listErkenntnisse(s.sid, { status: "offen", art: "fehler" }).reverse();
+  const ki = await mitKi((req) => (/umbrella/.test(textVon(req)) ? { forderungen: [], bewertung: "teilweise", grund: "Zeitform.", fehler: [{ stelle: "If it will rain", richtig: "If it rains", regel: "Im if-Satz steht das Present Simple.", muster: "Zeitform im if- und unless-Satz" }] } : MIT_FEHLERN));
+  try {
+    const a = await s.antworte(s.tasks[0].id, SATZ);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(offen().length, 0, "a suggestion alone changes nothing");
+
+    // „Richtig“ against the suggestion: the teacher sees no errors, nothing is remembered
+    assert.ok("ok" in s.bewerteAntwort(a.id, "richtig", s.teacher.id));
+    assert.equal(offen().length, 0);
+
+    // changed to „Teilweise“: one Erkenntnis per Fehlermuster, with the place and its right form
+    assert.ok("ok" in s.bewerteAntwort(a.id, "teilweise", s.teacher.id));
+    const e = offen();
+    assert.deepEqual(e.map((x) => x.text), ["Zeitform im if- und unless-Satz: Nach unless steht das Present Simple, nicht das Past Simple.", "Großschreibung im Englischen: Nomen schreibt man im Englischen klein."]);
+    assert.deepEqual(erk.belegeVon(e[0]), [{ falsch: "Unless you saw", richtig: "Unless you see" }]);
+    assert.deepEqual([e[0].subject, e[0].skill_id, e[0].quelle, e[0].worksheet_id != null], ["Englisch", IF, "antwort", true]);
+    assert.deepEqual(paketVorschlag(s.sid, "Englisch").offen.map((x) => x.id), e.map((x) => x.id), "the next Übungspaket practises them");
+    assert.ok("ok" in s.bewerteAntwort(a.id, "falsch", s.teacher.id));
+    assert.equal(offen().length, 2, "another grade with errors: remembered once");
+
+    // the same Fehlermuster in the next answer: the KI is told what is known, and the place joins the same Erkenntnis
+    const b = await s.antworte(s.tasks[2].id, "If it will rain, I will take my umbrella.");
+    await new Promise((r) => setTimeout(r, 20));
+    assert.match(textVon(ki.anfragen.at(-1)!), /Bekannte Fehlermuster[^]*Zeitform im if- und unless-Satz/);
+    assert.ok("ok" in s.bewerteAntwort(b.id, "teilweise", s.teacher.id));
+    assert.equal(offen().length, 2, "no second Erkenntnis for the same Fehlermuster");
+    assert.deepEqual(erk.belegeVon(offen()[0]).map((x) => x.falsch), ["Unless you saw", "If it will rain"]);
+
+    // back to „Richtig“: only what this answer brought goes away
+    assert.ok("ok" in s.bewerteAntwort(b.id, "richtig", s.teacher.id));
+    assert.deepEqual(erk.belegeVon(offen()[0]).map((x) => x.falsch), ["Unless you saw"]);
+    assert.ok("ok" in s.bewerteAntwort(a.id, "richtig", s.teacher.id));
+    assert.equal(offen().length, 0);
+  } finally {
+    ki.aus();
+  }
+});
+
+test("an Erkenntnis the teacher has closed is never reopened or deleted by a later grade", async () => {
+  const s = await setup();
+  const erk = await import("./erkenntnisse");
+  const ki = await mitKi(() => MIT_FEHLERN);
+  try {
+    const a = await s.antworte(s.tasks[0].id, SATZ);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok("ok" in s.bewerteAntwort(a.id, "teilweise", s.teacher.id));
+    const [e] = erk.listErkenntnisse(s.sid, { art: "fehler" }).reverse();
+    erk.setzeErkenntnisStatus(e.id, s.sid, "erledigt");
+    assert.ok("ok" in s.bewerteAntwort(a.id, "richtig", s.teacher.id));
+    const danach = erk.listErkenntnisse(s.sid, { art: "fehler" });
+    assert.deepEqual(danach.map((x) => [x.id, x.status]), [[e.id, "erledigt"]], "the closed one stays, the open one is gone");
+  } finally {
+    ki.aus();
+  }
+});
+
+test("a place with a masked name is shown as the student wrote it; the name still never reaches a later KI request", async () => {
+  const s = await setup();
+  const erk = await import("./erkenntnisse");
+  // „Ben“ is a first name: the KI reads „the Big [Name]“ and quotes it that way
+  const ki = await mitKi(() => ({
+    forderungen: [],
+    bewertung: "teilweise",
+    grund: "Nach go fehlt to.",
+    fehler: [
+      { stelle: "I will go the Big [Name]", richtig: "I will go to Big [Name]", regel: "Nach go steht to vor dem Ziel.", muster: "Präposition nach go" },
+      { stelle: "with [Name] and [Name] is", richtig: "with [Name] and [Name] are", regel: "erfunden", muster: "x" },
+    ],
+  }));
+  try {
+    const antwort = "Dear Max, the first day I will go the Big Ben, because the Big Ben is nice.";
+    const a = await s.antworte(s.tasks[1].id, antwort);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.match(textVon(ki.anfragen[0]), /go the Big \[Name\]/, "the KI gets no name");
+    const z = s.zeile(a.id)!;
+    const fehler = z.ki!.stand === "fertig" ? z.ki!.fehler : [];
+    assert.deepEqual(fehler.map((f) => [f.stelle, f.richtig]), [["I will go the Big Ben", "I will go to Big Ben"]], "the name is back for the teacher, the invented place is dropped");
+    assert.deepEqual(s.av.markiere(z.antwort, fehler).filter((t) => t.fehler === 0).map((t) => t.text), ["I will go the Big Ben"]);
+    assert.ok("ok" in s.bewerteAntwort(a.id, "teilweise", s.teacher.id));
+    const [e] = erk.listErkenntnisse(s.sid, { status: "offen", art: "fehler" });
+    assert.deepEqual(erk.belegeVon(e), [{ falsch: "I will go the Big [Name]", richtig: "I will go to Big [Name]" }], "the Erkenntnis keeps [Name]: it travels to the KI again later");
+  } finally {
+    ki.aus();
   }
 });

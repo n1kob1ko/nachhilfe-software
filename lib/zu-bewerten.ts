@@ -140,7 +140,8 @@ function offeneAntworten(o: { unitId: number; studentId: number; hwAssignment: n
         titel: ohneVorname(r.w_title, student?.name ?? ""),
         nr: t.data.nummer?.trim() || String(i + 1),
         aufgabe: kurz(frageText(t), 240),
-        antwort: kurz(gelesen?.antwort || antwortAnzeige(t, r.answer) || "–", 400),
+        // with marked errors the whole answer is shown, so every marked place can be seen
+        antwort: kurz(gelesen?.antwort || antwortAnzeige(t, r.answer) || "–", ki?.stand === "fertig" && ki.fehler.length ? 3_000 : 400),
         ...(gelesen && !gelesen.antwort && gelesen.nichtLesbar ? { nichtLesbar: true } : {}),
         ...(ki ? { ki } : {}),
         loesung: loesungText(t),
