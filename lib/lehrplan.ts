@@ -231,6 +231,15 @@ export function skillsForStudent(student: Pick<Student, "school_type" | "klasse"
 }
 export const stufeOf = (type: string, klasse: number) => schulstufe(type, klasse);
 
+/**
+ * Gibt es in diesem Fach überhaupt Fähigkeiten? Der Lehrplan der App kennt Mathematik, Deutsch und Englisch (und was eine
+ * Lehrkraft selbst anlegt). In jedem anderen Fach (Geografie, Physik, Biologie, Sachunterricht …) gibt es nichts zuzuordnen:
+ * dort darf eine Aufgabe ohne Fähigkeit bleiben (checkTask). Sie zählt dann für Ergebnis, Zeit und Ampel, nicht für den Lernstand.
+ */
+export function fachHatFaehigkeiten(fach: string): boolean {
+  return activeSkills().some((s) => s.subject === fach);
+}
+
 /** Schulstufen before the student's own whose skills a KI request still lists. */
 export const PROMPT_STUFEN_FRUEHER = 3;
 /**

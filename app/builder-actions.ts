@@ -26,6 +26,7 @@ import { mitBlatt } from "@/lib/blatt";
 import { freigabeVon, isFreigabe, zeigtHilfen } from "@/lib/freigabe";
 import { noteActivity } from "@/lib/learning";
 import { readingSet, withText } from "@/lib/lesen";
+import { fachHatFaehigkeiten } from "@/lib/lehrplan";
 import { titleFromTask } from "@/lib/library";
 import * as repo from "@/lib/repo";
 import type { TaskDraft } from "@/lib/tasks";
@@ -97,7 +98,8 @@ export async function saveTaskAction(taskId: number, draft: TaskDraft): Promise<
   repo.updateTask(taskId, t);
   titleFromTask(e.task.worksheet_id);
   refresh(e.task.worksheet_id);
-  const problem = checkTask(t);
+  const blatt = repo.getWorksheet(e.task.worksheet_id);
+  const problem = checkTask(t, { ohneFaehigkeit: blatt ? !fachHatFaehigkeiten(blatt.subject) : false });
   return problem ? { warning: `Gespeichert. Vor dem Freigeben noch: ${problem}` } : { ok: "Gespeichert." };
 }
 

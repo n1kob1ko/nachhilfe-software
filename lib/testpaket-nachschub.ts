@@ -21,7 +21,7 @@ import { grenzeErreichtText } from "./ai/schueler-kosten";
 import { aufgabenAusKi, aufgabenSchluessel, themaAus } from "./ai/stoffpaket";
 import { antwortText } from "./cockpit";
 import { db } from "./db";
-import { skillsForPrompt } from "./lehrplan";
+import { fachHatFaehigkeiten, skillsForPrompt } from "./lehrplan";
 import { datumLabel, datumLang, tagAddieren, wienerDatum } from "./planung/zeit";
 import { bekannteNamen } from "./praesentation-ki";
 import * as repo from "./repo";
@@ -71,6 +71,9 @@ export function tageBisZumTest(testDatum: string, heute = wienerDatum()): string
   return out.length ? out : [heute];
 }
 
+/** Bis zum Test sind es mehr Tage, als auf einmal Blätter entstehen (TAGE_MAX): für die späteren Tage gibt es sie erst später. */
+export const spaeterMehr = (testDatum: string, heute = wienerDatum()): boolean => tagAddieren(heute, TAGE_MAX + 1) < testDatum;
+
 /** Welche Blätter verlangt werden: für ein Thema eines, für die Tage je eines (ohne die Tage, für die es schon eines gibt). */
 export function blaetterFuer(p: Stoffpaket, wunsch: Wunsch, o: { ampel: Ampel; testDatum: string; heute?: string }): (NachschubBlatt & { rolle: BlattRolle; thema: string; datum: string | null })[] {
   const alle = themenVon(p);
@@ -119,7 +122,7 @@ export function starteNachschub(paketId: number, wunsch: Wunsch, teacherId: numb
   const ampel = ampelVon(p);
   const blaetter = blaetterFuer(p, wunsch, { ampel, testDatum: pruefung.date, heute: wienerDatum(now) });
   if (!blaetter.length) {
-    return { fehler: wunsch.art === "thema" ? "Dieses Thema gehört nicht zu diesem Test-Paket." : pruefung.date <= wienerDatum(now) ? "Der Test ist heute oder schon vorbei." : "Für alle Tage bis zum Test gibt es schon ein Übungsblatt." };
+    return { fehler: wunsch.art === "thema" ? "Dieses Thema gehört nicht zu diesem Test-Paket." : pruefung.date <= wienerDatum(now) ? "Der Test ist heute oder schon vorbei." : spaeterMehr(pruefung.date, wienerDatum(now)) ? `Für die nächsten ${TAGE_MAX} Tage gibt es schon Übungsblätter. Blätter für die Tage danach lassen sich ab morgen erstellen.` : "Für alle Tage bis zum Test gibt es schon ein Übungsblatt." };
   }
   const was = wunsch.art === "thema" ? `Neue Aufgaben zu „${wunsch.thema}“` : blaetter.length === 1 ? "Ein Übungsblatt für zu Hause" : `${blaetter.length} Übungsblätter für zu Hause`;
   setzeNachschub(paketId, { status: "laeuft", was, seit: now.toISOString() });
@@ -165,7 +168,7 @@ async function fuehreAus(p: Stoffpaket, blaetter: ReturnType<typeof blaetterFuer
   const gesehen = new Set(vorhandene.map((x) => aufgabenSchluessel(x.task.prompt)));
   const themaVon = themaAus(p.themen);
   const entwuerfe: TaskDraft[][] = blaetter.map((b, i) =>
-    aufgabenAusKi(out.data.blaetter[i]?.aufgaben ?? [], { fach: p.fach, erlaubt, skillIds: p.skill_ids, max: b.anzahl, wo: (k) => `${b.titel}, Aufgabe ${k + 1}`, weggelassen, themaVon, gesehen })
+    aufgabenAusKi(out.data.blaetter[i]?.aufgaben ?? [], { fach: p.fach, erlaubt, skillIds: p.skill_ids, max: b.anzahl, wo: (k) => `${b.titel}, Aufgabe ${k + 1}`, weggelassen, themaVon, gesehen, ohneFaehigkeit: !fachHatFaehigkeiten(p.fach) })
       // ein Blatt zu einem Thema trägt dieses Thema, auch wenn die KI es anders geschrieben hat
       .map((t) => (b.thema && p.themen.length ? { ...t, data: { ...t.data, thema: b.thema } } : t)),
   );

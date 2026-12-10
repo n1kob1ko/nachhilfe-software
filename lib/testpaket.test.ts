@@ -298,13 +298,16 @@ test("verdicts: only an explicit „falsch“ or „mehrdeutig“ removes a task
   assert.match(text, /Angegebene Lösung: B\) Graz/);
 });
 
-test("the Ampel rule: offen without answers, sicher from 85 % with at least two, wackelt from half, else fehlt", async () => {
+test("the Ampel rule: offen without answers, sicher from 80 % with at least two, wackelt from half, else fehlt", async () => {
   const { farbeAus } = await import("./testpaket");
   assert.equal(farbeAus(0, 0), "offen");
   assert.equal(farbeAus(1, 1), "wackelt", "one right answer alone is not yet sicher");
   assert.equal(farbeAus(1, 0), "fehlt");
   assert.equal(farbeAus(2, 2), "sicher");
-  assert.equal(farbeAus(6, 5), "wackelt", "5 of 6 is 83 %");
+  assert.equal(farbeAus(6, 5), "sicher", "one slip in six does not turn a topic yellow again");
+  assert.equal(farbeAus(5, 4), "sicher");
+  assert.equal(farbeAus(6, 4), "wackelt", "4 of 6 is 67 %");
+  assert.equal(farbeAus(4, 3), "wackelt", "3 of 4 is 75 %");
   assert.equal(farbeAus(6, 6), "sicher");
   assert.equal(farbeAus(4, 2), "wackelt");
   assert.equal(farbeAus(5, 2), "fehlt");

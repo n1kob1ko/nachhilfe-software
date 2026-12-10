@@ -52,7 +52,7 @@ Gerechnet nur aus den Antworten des Schülers auf die Aufgaben dieses Pakets (`a
 - je Thema zählen die **letzten 6** bearbeiteten Aufgaben;
 - richtig ist eine Antwort nur, wenn die Lösung nicht angesehen wurde; Antworten, die auf die Bewertung der
   Lehrkraft warten, zählen noch nicht;
-- **noch offen**: nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 85 % richtig ·
+- **noch offen**: nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 80 % richtig (5 von 6) ·
   **wackelt**: mindestens die Hälfte richtig · **fehlt**: weniger.
 
 Dazu je Thema die Zeit, die Hilfen und wie viele Aufgaben noch offen sind, und ein Satz „Als Nächstes“: zuerst
@@ -63,7 +63,16 @@ der Kurzcheck, dann das schwächste Thema, am Ende der Probetest. Die Farbe steh
 - Wie bei „Stoff vorbereiten“: Fotos nur nach „kein Name auf den Blättern“, der Name des Schülers ist in der
   Anfrage maskiert, ohne KI oder Budget startet nichts, ein Lauf je Schüler zur selben Zeit.
 - Ein ungültiges, vergangenes oder mehr als ein Jahr entferntes Datum startet nichts und trägt keinen Test ein.
-- „Verwerfen“ löscht die nicht gesendeten Blätter; der eingetragene Test bleibt im Kalender.
+- „Verwerfen“ löscht die nicht gesendeten Blätter und die mitgegebenen, noch nicht gelösten Übungsblätter für zu
+  Hause (mit ihrer Hausübung); der eingetragene Test bleibt im Kalender. Was schon gelöst ist, bleibt immer.
+- **Fächer ohne Lehrplan in der App** (alles außer Mathematik, Deutsch, Englisch: Geografie, Physik, Biologie,
+  Sachunterricht …): dort gibt es keine Fähigkeiten, also bleibt jede Aufgabe ohne (`fachHatFaehigkeiten` in
+  `lib/lehrplan.ts`, `checkTask(…, { ohneFaehigkeit })`). Sie zählt für Ergebnis, Zeit und Ampel, nicht für den
+  Lernstand je Fähigkeit. Vor dem 10.12.2026 fiel in diesen Fächern jede Aufgabe mit „Bitte eine Fähigkeit
+  zuordnen“ weg. Für Rechnungen gibt es in jedem Fach den Aufgabentyp „Rechnung“ (`DEFAULT_CATEGORIES`).
+- **Ein Test-Paket je Test.** Wird für denselben Test ein zweites gebaut, zeigen Heute, die Prüfung und die
+  Einheit weiter das übernommene (`testpaketZu`). Erst wenn das neue übernommen ist, löst es das alte ab; dessen
+  ungelöste Blätter für zu Hause fallen dann weg.
 - Kosten: die Schätzung im Formular rechnet beide Anfragen. Gemessen ist sie noch nicht.
 
 ## Der Test-Fahrplan: von der ersten Stunde bis zum Test
@@ -82,7 +91,7 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
 | Heute | `components/heute/TestsInSicht.tsx` |
 | Druck aller Blätter für zu Hause | `app/arbeitsblatt/testpaket/[id]/page.tsx` |
 | Heft für Rechenblätter, erste falsche Zeile | `lib/heft.ts` (`heftGeht`, `rechenBlatt`), `lib/papier-einheit.ts` (`gelesenerWeg`) |
-| Tests | `lib/testplan.test.ts`, `lib/heft.test.ts` |
+| Tests | `lib/testplan.test.ts`, `lib/heft.test.ts`, `lib/testpaket-simulation.test.ts` (was die Simulationen vom 10.12.2026 fanden) |
 
 - **Übungen je Thema.** Die Übungen eines Test-Pakets (18 Aufgaben) sind ein Blatt je Thema, damit die Stunde
   Thema für Thema gehen kann. `stoffpakete.uebung_id` ist das erste; alle Blätter liefert `paketBlaetter`.
@@ -91,11 +100,19 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
   laufende. Bleibt keine Einheit oder nur eine, obwohl noch Themen offen sind, steht eine Warnung da.
 - **Nächster Schritt.** Immer genau einer, in dieser Reihenfolge: was gerade am Tablet läuft, der Kurzcheck, das
   schwächste Thema, zu dem noch ein Blatt da ist, neue Aufgaben zu einem Thema, das noch nicht sitzt (eine
-  KI-Anfrage ohne Fotos, 6 Aufgaben, zweimal geprüft), der Probetest, fertig. In der letzten Einheit vor dem Test
-  kommt der Probetest, sobald kein Thema mehr „fehlt“. Die Karte steht in der geführten Einheit über jeder Stufe.
+  KI-Anfrage ohne Fotos, 6 Aufgaben, zweimal geprüft), der Probetest. In der letzten Einheit vor dem Test
+  kommt der Probetest, sobald kein Thema mehr „fehlt“. Ist alles sicher und der Probetest gemacht, geht es mit
+  Wiederholen weiter: erst die Übungen, die noch niemand gemacht hat, dann neue Aufgaben zu dem Thema, das am
+  längsten nicht geübt wurde (eine Einheit dauert 100 Minuten, „fertig“ wäre dort kein Schritt). Die Karte steht
+  in der geführten Einheit über jeder Stufe. In einer Einheit steht der Test des Fachs dieser Einheit oben
+  (`fahrplanFuerEinheit`), ein anderer Test desselben Schülers in einer Zeile darunter.
+- **Test verschoben.** Auf der Karte unter „Test verschoben?“ lässt sich das Datum ändern (`verschiebeTest` in
+  `lib/stoffpaket.ts`): Paket, Ampel und Antworten bleiben, der Plan rechnet mit dem neuen Tag. Ungelöste Blätter
+  für zu Hause, die für den neuen Testtag oder später gedacht waren, fallen weg.
 - **Mündlich eingeschätzt.** Am Ende der Stunde ein Tippen je Thema (sicher, wackelt, fehlt) für das, was nur
   besprochen wurde. Es gilt, bis der Schüler wieder Aufgaben dieses Themas löst; dann zählen die Antworten.
-- **Übungsblätter für zu Hause.** Eines je Tag bis zum Test (höchstens 6, je 5 Aufgaben, die schwachen Themen
+- **Übungsblätter für zu Hause.** Eines je Tag bis zum Test (auf einmal für höchstens die nächsten 6 Tage; für
+  spätere Tage in einer späteren Einheit, dann passen sie zum Stand von dann; je 5 Aufgaben, die schwachen Themen
   reihum, das letzte ein kleiner Probetest mit 6). „Mitgeben“ macht aus jedem Blatt eine Hausübung für seinen
   Tag; gedruckt werden alle auf einmal, jedes auf einer Seite, ohne Namen. Schüler ohne Handy lösen auf Papier:
   in der nächsten Stunde wird jedes Blatt fotografiert („Gelöstes Blatt fotografieren“, derselbe Weg wie
@@ -115,5 +132,6 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
 ## Noch nicht gebaut
 
 Mehrere Tests desselben Schülers teilen sich die Einheiten noch nicht untereinander auf (jeder Test rechnet mit
-allen Einheiten bis zu seinem Tag). Eine eigene Seite „Nutzung“ gibt es nicht. Die Schwellen der Ampel und die
+allen Einheiten bis zu seinem Tag). Eine eigene Seite „Nutzung“ gibt es nicht. Wird die Prüfung gelöscht, bleibt
+das Test-Paket beim Schüler stehen, aber ohne Fahrplan. Die Schwellen der Ampel (sicher ab 80 %) und die
 Zahlen (5 Aufgaben je Tag, höchstens 6 Tage) sind Annahmen und noch an keinem echten Test gemessen.

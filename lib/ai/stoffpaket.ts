@@ -337,6 +337,8 @@ export function aufgabenAusKi(
     themaVon?: (s: string | undefined) => string;
     gesehen?: Set<string>;
     rng?: () => number;
+    /** das Fach hat keine Fähigkeiten (Geografie, Physik …): die Aufgaben bleiben ohne, statt wegzufallen */
+    ohneFaehigkeit?: boolean;
   },
 ): TaskDraft[] {
   const kats = kiKategorien(o.fach);
@@ -374,7 +376,7 @@ export function aufgabenAusKi(
       o.weggelassen.push(`${wo}: passt nicht zum Antwortformat.`);
       return;
     }
-    const problem = checkTask(t);
+    const problem = checkTask(t, { ohneFaehigkeit: o.ohneFaehigkeit });
     if (problem) {
       o.weggelassen.push(`${wo}: ${einzeilig(problem, 160)}`);
       return;
@@ -394,7 +396,7 @@ export function aufgabenAusKi(
  */
 export function stoffpaketAusAntwort(
   raw: StoffpaketKi & { themen?: string[] },
-  a: Pick<StoffpaketAuftrag, "fach" | "teile" | "anzahl"> & { faehigkeiten: Pick<Skill, "id" | "name" | "area" | "subject">[]; schulart: string; klasse: number | null; schwierigkeit?: Difficulty },
+  a: Pick<StoffpaketAuftrag, "fach" | "teile" | "anzahl"> & { faehigkeiten: Pick<Skill, "id" | "name" | "area" | "subject">[]; schulart: string; klasse: number | null; schwierigkeit?: Difficulty; ohneFaehigkeit?: boolean },
   rng: () => number = Math.random,
 ): StoffpaketEntwurf {
   const will = new Set(a.teile);
@@ -413,7 +415,7 @@ export function stoffpaketAusAntwort(
 
   const blatt = (roh: StoffpaketKi["uebungsblatt"], name: Blatt): TaskDraft[] => {
     if (!will.has(name)) return [];
-    return aufgabenAusKi(roh, { fach: a.fach, erlaubt, skillIds, schwierigkeit, max: anzahl[name], wo: (i) => `${TEILE[name]}, Aufgabe ${i + 1}`, weggelassen, themaVon, rng });
+    return aufgabenAusKi(roh, { fach: a.fach, erlaubt, skillIds, schwierigkeit, max: anzahl[name], wo: (i) => `${TEILE[name]}, Aufgabe ${i + 1}`, weggelassen, themaVon, rng, ohneFaehigkeit: a.ohneFaehigkeit });
   };
 
   const blaetter = { uebung: blatt(raw.uebungsblatt, "uebung"), test: blatt(raw.test, "test"), vorbereitung: blatt(raw.vorbereitungstest, "vorbereitung") };

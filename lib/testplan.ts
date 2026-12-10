@@ -15,7 +15,7 @@ import { einheitenFuerWoche, slotDatum, wochenStatus } from "./planung/repo";
 import { datumLabel, tagAddieren, wienerDatum, wienerMinuten, wochenstartVon } from "./planung/zeit";
 import * as repo from "./repo";
 import { getStoffpaket as getPaket, paketBlaetter, type PaketBlatt, type Stoffpaket } from "./stoffpaket";
-import { ampelVon, FARBE_WORT, schwaechsteZuerst, tageBis, type Ampel, type Farbe, type ThemaStand } from "./testpaket";
+import { ampelVon, FARBE_WORT, schwaechsteZuerst, tageBis, testpaketZu, zeit, type Ampel, type Farbe, type ThemaStand } from "./testpaket";
 
 // ---------- Einheiten bis zum Test ----------
 
@@ -167,9 +167,9 @@ export type Schritt =
   /** etwas liegt beim Schüler und ist noch nicht fertig */
   | { art: "laeuft"; blattId: number; assignmentId: number; angekommen: boolean; text: string }
   /** Übungen zum schwächsten Thema: ein Blatt, das er noch nicht hat */
-  | { art: "thema"; thema: string; farbe: Farbe; blattId: number; text: string; knopf: string }
+  | { art: "thema"; thema: string; farbe: Farbe; blattId: number; text: string; knopf: string; wiederholen?: boolean }
   /** zum schwächsten Thema sind alle Übungen gemacht: erst erklären, dann neue Aufgaben (KI) */
-  | { art: "nachschub"; thema: string; farbe: Farbe; text: string; knopf: string }
+  | { art: "nachschub"; thema: string; farbe: Farbe; text: string; knopf: string; wiederholen?: boolean }
   | { art: "probetest"; blattId: number; text: string; knopf: string }
   | { art: "fertig"; text: string };
 
@@ -213,7 +213,16 @@ export function schrittVon(p: Stoffpaket, o: { ampel?: Ampel; blaetter?: BlattSt
   // ein Paket ganz ohne Aufgaben (die KI gab keine brauchbaren zurück): nichts ist „sicher“, es gibt nur nichts zu senden
   if (!ampel.themen.length && !blaetter.some((b) => b.aufgaben > 0)) return { art: "fertig", text: "Zu diesem Test-Paket gibt es keine Aufgaben. Den Lernzettel gemeinsam durchgehen, oder mit „Ein anderer Test steht an“ ein neues Test-Paket bauen." };
   if (probeOffen && probe) return { art: "probetest", blattId: probe.id, text: "Alle Themen sind sicher. Jetzt der Probetest: so aufgebaut wie der echte Test, ein Versuch, keine Hilfen.", knopf: "Probetest senden" };
-  return { art: "fertig", text: probe?.fertig ? "Alle Themen sind sicher und der Probetest ist gemacht. Bis zum Test nur noch kurz wiederholen." : "Alle Themen sind sicher." };
+  // Alles sicher (und der Probetest gemacht), aber die Einheit geht weiter: wiederholen, das Thema zuerst, das am längsten
+  // nicht geübt wurde. Erst die Übungen, die noch niemand gemacht hat, dann neue Aufgaben. So steht in jeder Einheit ein Schritt da.
+  const stand = probe?.fertig ? "Alle Themen sind sicher und der Probetest ist gemacht." : "Alle Themen sind sicher.";
+  const alt = [...ampel.themen].sort((x, y) => (x.zuletzt ? zeit(x.zuletzt) : 0) - (y.zuletzt ? zeit(y.zuletzt) : 0));
+  for (const t of alt) {
+    const frei = blaetter.find((b) => b.rolle === "uebung" && b.thema === t.thema && !b.assignmentId && b.aufgaben > 0);
+    if (frei) return { art: "thema", thema: t.thema, farbe: t.farbe, blattId: frei.id, wiederholen: true, text: `${stand} Zum Wiederholen: die Übungen zu „${t.thema}“, die noch nicht gemacht sind.`, knopf: "Übungen dazu senden" };
+  }
+  if (alt[0]) return { art: "nachschub", thema: alt[0].thema, farbe: alt[0].farbe, wiederholen: true, text: `${stand} Zum Wiederholen: neue Aufgaben zu „${alt[0].thema}“, das wurde am längsten nicht geübt.`, knopf: "Neue Aufgaben dazu" };
+  return { art: "fertig", text: stand };
 }
 
 /** Wie ein Blatt des Pakets für die Lehrkraft heißt. */
@@ -286,6 +295,16 @@ export function aktiveFahrplaene(studentId: number, now: Date = new Date()): Fah
   return out;
 }
 
+/**
+ * Der Fahrplan für eine Einheit in diesem Fach: der nächste Test in diesem Fach; gibt es dort keinen, der nächste Test überhaupt
+ * (ein Schüler kommt oft für ein anderes Fach als im Stundenplan). `andere`: seine übrigen Tests mit Test-Paket, für eine Zeile
+ * darunter. Ohne das stand in einer Mathe-Einheit der Vokabeltest von übermorgen oben und die Mathe-Schularbeit nirgends.
+ */
+export function fahrplanFuerEinheit(studentId: number, fach: string | null, now: Date = new Date()): { fahrplan: Fahrplan | null; andere: Fahrplan[] } {
+  const alle = aktiveFahrplaene(studentId, now);
+  const fahrplan = alle.find((f) => fach && f.paket.fach === fach) ?? alle[0] ?? null;
+  return { fahrplan, andere: alle.filter((f) => f !== fahrplan) };
+}
 
 // ---------- „Heute“: Tests in den nächsten 14 Tagen ----------
 
@@ -319,8 +338,7 @@ export function testsInSicht(teacherId: number, now: Date = new Date(), tage = S
   const out: TestInSicht[] = [];
   for (const t of repo.upcomingTests(heute)) {
     if (t.date > bis || (!alle && !eigene.has(t.student_id))) continue;
-    const r = db().prepare("SELECT id FROM stoffpakete WHERE pruefung_id = ? AND art = 'test' AND status IN ('laeuft', 'fertig', 'uebernommen') ORDER BY id DESC LIMIT 1").get(t.id) as { id: number } | undefined;
-    const paket = r ? getPaket(r.id) : null;
+    const paket = testpaketZu(t.id);
     const ampel = paket && paket.status === "uebernommen" ? ampelVon(paket) : null;
     const einheiten = einheitenBisTest(t.student_id, t.date, now);
     const tageBisTest = tageBis(t.date, heute);

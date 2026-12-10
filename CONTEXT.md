@@ -129,7 +129,7 @@ _Avoid_: Einstufung, Vortest. Nicht verwechseln mit dem **Minitest** (zum Stoff 
 
 **Ampel je Thema**:
 Je Thema eines **Test-Pakets**, wo der Schüler steht: noch offen, fehlt, wackelt oder sicher. Gerechnet nur aus
-seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, sicher ab 85 %), immer mit Wort und
+seinen Antworten auf die Aufgaben des Pakets (die letzten 6 je Thema, sicher ab 80 %), immer mit Wort und
 Zeichen (`lib/testpaket.ts` `ampelVon`, `components/TestAmpel.tsx`).
 _Avoid_: Fortschritt, Lernstand (das ist der Stand je **Fähigkeit** über alle Übungen)
 
@@ -141,7 +141,7 @@ _Avoid_: Lernplan (das ist der Plan der Schüler-App), Prüfungsplan
 
 **Nächster Schritt**:
 Der eine Schritt, den der **Test-Fahrplan** der Lehrkraft gerade vorschlägt (`schrittVon`): Kurzcheck, das
-schwächste Thema üben, neue Aufgaben zu einem Thema, Probetest oder fertig. Nie eine Liste zum Auswählen.
+schwächste Thema üben, neue Aufgaben zu einem Thema, Probetest, danach Wiederholen. Nie eine Liste zum Auswählen.
 _Avoid_: Empfehlung, To-do
 
 **Mündlich eingeschätzt**:

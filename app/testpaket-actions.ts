@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { resendAction } from "@/app/device-actions";
 import { requireTeacher } from "@/lib/auth";
-import { getStoffpaket, setzeNachschub } from "@/lib/stoffpaket";
+import { datumLabel } from "@/lib/planung/zeit";
+import { getStoffpaket, setzeNachschub, verschiebeTest } from "@/lib/stoffpaket";
 import { nimmEinschaetzungZurueck, schaetzeEin } from "@/lib/testpaket";
-import { gibMit, starteNachschub } from "@/lib/testpaket-nachschub";
+import { gibMit, nachschubLaeuft, starteNachschub } from "@/lib/testpaket-nachschub";
 import { runningUnitForStudent } from "@/lib/units";
 
 /** Wohin es danach zurückgeht: nur eine Seite der App (Einheit oder Schüler), nie eine fremde Adresse. */
@@ -27,6 +28,23 @@ export async function nachschubAction(paketId: number, thema: string, zurueck: s
   const { t, p } = await paketFuer(paketId);
   const out = starteNachschub(paketId, thema ? { art: "thema", thema } : { art: "tage" }, t.id);
   if ("fehler" in out) setzeNachschub(paketId, { status: "fehler", was: thema ? `Neue Aufgaben zu „${thema}“` : "Übungsblätter für zu Hause", seit: new Date().toISOString(), fehler: out.fehler });
+  revalidatePath("/", "layout");
+  redirect(ziel(zurueck, p.student_id, p.id));
+}
+
+/**
+ * „Test verschoben?“ auf der Karte des Test-Fahrplans: nur das Datum der Prüfung ändert sich, Paket, Ampel und Antworten bleiben
+ * (lib/stoffpaket.ts `verschiebeTest`). Was dabei weggeräumt wurde oder warum es nicht ging, steht danach auf der Karte.
+ */
+export async function verschiebeTestAction(paketId: number, zurueck: string, formData: FormData) {
+  const { p } = await paketFuer(paketId);
+  const out = verschiebeTest(paketId, String(formData.get("datum") ?? ""));
+  const seit = new Date().toISOString();
+  // die Zeile für neue Aufgaben trägt auch diese Meldung; läuft dort gerade etwas, bleibt dessen Stand stehen
+  if (!nachschubLaeuft(p)) {
+    if ("fehler" in out) setzeNachschub(paketId, { status: "fehler", was: "Test verschieben", seit, fehler: out.fehler });
+    else if (out.weg) setzeNachschub(paketId, { status: "fertig", was: `Der Test ist jetzt am ${datumLabel(out.datum)}`, seit, hinweis: `${out.weg === 1 ? "Ein Übungsblatt" : `${out.weg} Übungsblätter`} für zu Hause für die Tage ab dem neuen Termin ${out.weg === 1 ? "ist" : "sind"} weg.` });
+  }
   revalidatePath("/", "layout");
   redirect(ziel(zurueck, p.student_id, p.id));
 }

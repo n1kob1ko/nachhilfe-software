@@ -67,7 +67,7 @@ import { kostenSchaetzung, stoffpaketMoeglich, vorschlagFach, type Stoffpaket } 
 import { ampelVon, tageBis, testpaketeVon } from "@/lib/testpaket";
 import { TestAmpel } from "@/components/TestAmpel";
 import { TestAbschluss, TestFahrplan } from "@/components/test/TestFahrplan";
-import { aktiveFahrplaene } from "@/lib/testplan";
+import { fahrplanFuerEinheit } from "@/lib/testplan";
 import { dayOf } from "@/lib/exams";
 import { keinNameBestaetigt } from "@/lib/kein-name";
 import { studentDevice } from "@/lib/live";
@@ -97,7 +97,8 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
   const stufen = stufenFuer(a.weg);
   const jetzt = stufen.indexOf(a.stufe);
   // der nächste Test dieses Schülers mit einem übernommenen Test-Paket
-  const fahrplan = aktiveFahrplaene(student.id)[0] ?? null;
+  // der Test im Fach dieser Einheit zuerst; die anderen Tests des Schülers stehen als Zeile darunter
+  const { fahrplan, andere: andereTests } = fahrplanFuerEinheit(student.id, unit.subject);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-testid="gefuehrt">
       <nav aria-label="Ablauf der Einheit" className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stufen.length}, minmax(0, 1fr))` }} data-testid="ablauf-stufen">
@@ -134,6 +135,16 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
       {/* Test steht an (lib/testplan.ts): der nächste Schritt bis zum Test steht über allem, in jeder Stufe */}
       {fahrplan && a.stufe !== "schluss" && <TestFahrplan f={fahrplan} name={name} unitId={unit.id} zurueck={`/einheiten/${unit.id}`} />}
       {fahrplan && a.stufe === "schluss" && <TestAbschluss f={fahrplan} name={name} zurueck={`/einheiten/${unit.id}`} />}
+      {andereTests.length > 0 && (
+        <p className="-mt-2 flex flex-wrap gap-x-2 gap-y-1 px-1 text-[14px] text-ink-2" data-testid="fahrplan-andere">
+          <span>Auch bald:</span>
+          {andereTests.map((f) => (
+            <Link key={f.paket.id} href={`/schueler/${student.id}/stoff/${f.paket.id}`} className="font-medium text-accent hover:underline">
+              {f.pruefung.subject}: {f.pruefung.kind || "Test"} {f.tage.text}
+            </Link>
+          ))}
+        </p>
+      )}
 
       {a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} mitFahrplan={Boolean(fahrplan)} />}
       {a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}

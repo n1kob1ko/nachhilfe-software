@@ -195,13 +195,16 @@ test("the next step: Kurzcheck first, then the weakest topic with its own sheet,
   s = schrittVon(paket(), { letzteEinheit: true });
   assert.deepEqual([s.art, "blattId" in s && s.blattId], ["probetest", blatt("test").id]);
 
-  // Vergleichen practised and right: with the one wrong answer of the Kurzcheck that is 4 of 5, still wackelt
-  mache(blatt("uebung", "Vergleichen").id, () => true);
+  // Vergleichen practised with one slip: with the Kurzcheck that is 3 of 5, still wackelt, and its sheet is used up
+  mache(blatt("uebung", "Vergleichen").id, (i) => i !== 0);
+  a = tp.ampelVon(paket());
+  assert.deepEqual([a.themen[2].farbe, a.themen[2].richtig, a.themen[2].gezaehlt], ["wackelt", 3, 5]);
   s = schrittVon(paket());
   assert.deepEqual([s.art, "thema" in s && s.thema], ["nachschub", "Vergleichen"]);
-  // the wrong task of the Kurzcheck again, right this time: everything sicher, the Probetest is next; after it: done
+  // the wrong task of the Kurzcheck again, right this time: 4 of 5 is sicher (one slip does not keep a topic yellow), the Probetest is next
   const falsche = k.filter((t) => t.data.thema === "Vergleichen").find((t) => !repo.listAttemptsForAssignment(kurz).some((x) => x.task_id === t.id && x.correct === 1))!;
   antworte(kurz, falsche.id, true);
+  assert.equal(tp.ampelVon(paket()).themen[2].farbe, "sicher");
   s = schrittVon(paket());
   assert.equal(s.art, "probetest");
   mache(blatt("test").id, () => true);
@@ -209,11 +212,17 @@ test("the next step: Kurzcheck first, then the weakest topic with its own sheet,
   a = tp.ampelVon(paket());
   assert.deepEqual([a.themen[1].muendlich, a.themen[1].farbe, a.themen[1].richtig, a.themen[1].gezaehlt], [false, "wackelt", 3, 6]);
   assert.deepEqual([schrittVon(paket()).art], ["nachschub"]);
-  // talked through once more and tapped again: everything is sicher and the Probetest is done
+  // talked through once more and tapped again: everything is sicher and the Probetest is done. The lesson goes on, so the step is
+  // repetition: first a sheet nobody has done yet (Kürzen was sicher from the Kurzcheck, its sheet was never sent) …
   tp.schaetzeEin(paket().id, "Erweitern", "sicher", { now: jetzt() });
   f = fahrplanVon(paket(), um(0))!;
-  assert.equal(f.schritt.art, "fertig");
-  assert.match(f.schritt.text, /Probetest ist gemacht/);
+  assert.deepEqual([f.schritt.art, "thema" in f.schritt && f.schritt.thema, "blattId" in f.schritt && f.schritt.blattId, "wiederholen" in f.schritt && f.schritt.wiederholen], ["thema", "Kürzen", blatt("uebung", "Kürzen").id, true]);
+  assert.match(f.schritt.text, /Alle Themen sind sicher und der Probetest ist gemacht\. Zum Wiederholen: die Übungen zu „Kürzen“/);
+  // … and when every sheet is done, new tasks for a topic (never „nothing to do“ while there is a lesson)
+  mache(blatt("uebung", "Kürzen").id, () => true);
+  s = schrittVon(paket());
+  assert.deepEqual([s.art, "wiederholen" in s && s.wiederholen, "knopf" in s && s.knopf], ["nachschub", true, "Neue Aufgaben dazu"]);
+  assert.match(s.text, /Zum Wiederholen: neue Aufgaben zu „(Kürzen|Erweitern|Vergleichen)“/);
   tp.nimmEinschaetzungZurueck(paket().id, "Erweitern");
 });
 

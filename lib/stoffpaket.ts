@@ -32,7 +32,7 @@ import { db, json } from "./db";
 import { dayOf } from "./exams";
 import { listErkenntnisse } from "./erkenntnisse";
 import { fachNamen } from "./faecher";
-import { skillsForPrompt } from "./lehrplan";
+import { fachHatFaehigkeiten, skillsForPrompt } from "./lehrplan";
 import { archiviereLernpaket, getLernpaket, importiereLernpaket, markiereGeprueft } from "./lernpakete";
 import { getMaterial, hatDatei, materialFile, MAX_ANALYSIS_IMAGE_BYTES, MAX_ANALYSIS_PDF_BYTES, sniffType } from "./materials";
 import { wienerDatum } from "./planung/zeit";
@@ -243,6 +243,36 @@ export type StartEingabe = {
   test?: { pruefungId?: number | null; datum: string; art?: string };
 };
 
+/** Der Test ist auf `datum` verschoben: Übungsblätter für zu Hause, die für diesen Tag oder später gedacht waren, braucht niemand mehr. */
+export function raeumeNachVerschieben(testId: number, datum: string): number {
+  const rows = db().prepare("SELECT id FROM stoffpakete WHERE pruefung_id = ? AND art = 'test' AND status IN ('fertig', 'uebernommen')").all(testId) as { id: number }[];
+  let weg = 0;
+  for (const r of rows) {
+    const p = getStoffpaket(r.id);
+    if (p) weg += raeumeTagblaetter(p, datum);
+  }
+  return weg;
+}
+
+/**
+ * „Der Test ist verschoben“ auf der Karte des Test-Fahrplans: nur das Datum der Prüfung ändert sich, das Test-Paket mit Ampel und
+ * allen Antworten bleibt. Plan, Warnung und die Tage für die Übungsblätter rechnen danach mit dem neuen Datum. Oder ein Satz.
+ */
+export function verschiebeTest(paketId: number, datumRoh: string, heute = wienerDatum()): { ok: true; datum: string; weg: number } | { fehler: string } {
+  const p = getStoffpaket(paketId);
+  const t = p?.art === "test" && p.pruefung_id ? repo.getTest(p.pruefung_id) : null;
+  if (!p || !t) return { fehler: "Die Prüfung zu diesem Test-Paket gibt es nicht mehr." };
+  const datum = datumRoh.trim();
+  if (!echtesDatum(datum)) return { fehler: "Bitte das neue Datum des Tests wählen." };
+  if (datum < heute) return { fehler: "Das Datum liegt in der Vergangenheit. Bitte den Tag wählen, an dem der Test ist." };
+  const grenze = new Date(`${heute}T12:00:00Z`);
+  grenze.setUTCFullYear(grenze.getUTCFullYear() + 1);
+  if (datum > grenze.toISOString().slice(0, 10)) return { fehler: "Das Datum liegt mehr als ein Jahr voraus. Bitte prüfen." };
+  if (t.date === datum) return { ok: true, datum, weg: 0 };
+  db().prepare("UPDATE tests SET date = ? WHERE id = ?").run(datum, t.id);
+  return { ok: true, datum, weg: raeumeNachVerschieben(t.id, datum) };
+}
+
 const echtesDatum = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
 
 /**
@@ -261,7 +291,10 @@ function pruefungFuerTest(student: repo.Student, fach: string, teacherId: number
     const p = repo.getTest(t.pruefungId);
     if (!p || p.student_id !== student.id || p.status !== "geplant") return { fehler: "Diese Prüfung gibt es nicht mehr. Bitte die Seite neu laden." };
     if (p.subject === fach) {
-      if (p.date !== datum) db().prepare("UPDATE tests SET date = ? WHERE id = ?").run(datum, p.id);
+      if (p.date !== datum) {
+        db().prepare("UPDATE tests SET date = ? WHERE id = ?").run(datum, p.id);
+        raeumeNachVerschieben(p.id, datum);
+      }
       return { id: p.id };
     }
   }
@@ -473,7 +506,7 @@ async function fuehreAus(id: number): Promise<void> {
   if (!out.ok) return setze(id, { status: "fehler", schritt: "", fehler: out.message, call_ids: JSON.stringify(calls) });
 
   // Themen gibt es nur im Test-Paket, auch wenn eine Antwort sonst welche mitbringt
-  const entwurf = stoffpaketAusAntwort(eigene ? out.data : { ...out.data, themen: [] }, { fach: p.fach, teile: p.teile, faehigkeiten, schulart: student.school_type, klasse: student.klasse, ...(eigene ? { anzahl: ANZAHL_TEST } : {}) });
+  const entwurf = stoffpaketAusAntwort(eigene ? out.data : { ...out.data, themen: [] }, { fach: p.fach, teile: p.teile, faehigkeiten, schulart: student.school_type, klasse: student.klasse, ohneFaehigkeit: !fachHatFaehigkeiten(p.fach), ...(eigene ? { anzahl: ANZAHL_TEST } : {}) });
   if (eigene) {
     setze(id, { schritt: "Aufgaben ein zweites Mal prüfen", call_ids: JSON.stringify(calls) });
     const z2 = await zweitePruefung(entwurf, { fach: p.fach, stufe, titel, meta: { teacherId: p.teacher_id, studentId: student.id, unitId: p.unit_id } });
@@ -632,13 +665,48 @@ export function uebernimmStoffpaket(id: number, teacherId: number): { ok: true; 
   // die Spielkarten kommen ins Spiel: „Dein Stoff“ und Blockwerk in der Schüler-App
   for (const s of spielkartenVon(id)) setzeAktiv(s.id, true);
   setze(id, { status: "uebernommen", uebernommen_at: new Date().toISOString() });
+  // Ein zweites Test-Paket für denselben Test löst das erste ab (die Einheit und „Heute“ zeigen ab jetzt das neue): seine noch
+  // ungelösten Übungsblätter für zu Hause ab heute fallen weg, sonst lägen zwei Blätter für denselben Tag beim Schüler.
+  if (p.art === "test" && p.pruefung_id) {
+    const alte = db().prepare("SELECT id FROM stoffpakete WHERE pruefung_id = ? AND art = 'test' AND status = 'uebernommen' AND id <> ?").all(p.pruefung_id, id) as { id: number }[];
+    for (const a of alte) {
+      const alt = getStoffpaket(a.id);
+      if (alt) raeumeTagblaetter(alt, wienerDatum());
+    }
+  }
   return { ok: true, ziel };
 }
 
-/** „Verwerfen“: Blätter ohne Zuweisung werden gelöscht, das Lernpaket archiviert, die Präsentation verworfen. */
+/**
+ * Räumt die Übungsblätter für zu Hause eines Test-Pakets weg, die niemand mehr braucht: alle (`ab` = null, das Paket wird
+ * verworfen) oder die für den Tag `ab` und später (der Test wurde vorverlegt, an diesen Tagen ist er schon vorbei). Ein Blatt, zu
+ * dem es schon eine Antwort gibt (am Gerät gelöst oder vom Foto eingelesen), bleibt mit seiner Hausübung stehen: Daten gehen nie
+ * verloren. Gibt zurück, wie viele Blätter weg sind.
+ */
+export function raeumeTagblaetter(p: Pick<Stoffpaket, "id" | "student_id" | "themen" | "uebung_id" | "test_id" | "vorbereitung_id">, ab: string | null): number {
+  let weg = 0;
+  for (const b of paketBlaetter(p)) {
+    if (b.rolle !== "tag" || (ab !== null && (!b.datum || b.datum < ab))) continue;
+    const zuweisungen = repo.listAssignmentsForWorksheet(b.id);
+    if (zuweisungen.some((a) => repo.listAttemptsForAssignment(a.id).length > 0)) continue;
+    for (const a of zuweisungen) {
+      db().prepare("DELETE FROM homework WHERE assignment_id = ?").run(a.id);
+      repo.deleteAssignment(a.id);
+    }
+    repo.deleteWorksheet(b.id);
+    weg++;
+  }
+  return weg;
+}
+
+/**
+ * „Verwerfen“: Blätter ohne Zuweisung werden gelöscht, das Lernpaket archiviert, die Präsentation verworfen. Bei einem Test-Paket
+ * auch die Übungsblätter für zu Hause, die schon mitgegeben, aber noch nicht gelöst sind: sonst blieben sie als Hausübung stehen.
+ */
 export function verwirfStoffpaket(id: number): boolean {
   const p = getStoffpaket(id);
   if (!p || p.status === "laeuft" || p.status === "verworfen") return false;
+  if (p.art === "test") raeumeTagblaetter(p, null);
   for (const w of new Set([p.uebung_id, p.test_id, p.vorbereitung_id, ...paketBlaetter(p).map((b) => b.id)])) {
     if (w && !repo.listAssignmentsForWorksheet(w).length && repo.getWorksheet(w)?.status === "entwurf") repo.deleteWorksheet(w);
   }

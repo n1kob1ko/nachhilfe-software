@@ -13,7 +13,8 @@
  * - je Aufgabe zählt die letzte Antwort (eine Aufgabe, die zweimal gesendet wurde, zählt einmal, mit dem neueren Stand);
  * - je Thema zählen die letzten 6 bearbeiteten Aufgaben, damit ein schlechter Kurzcheck nach gutem Üben nicht ewig nachhängt;
  * - richtig ist eine Antwort nur ohne angesehene Lösung;
- * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 85 % richtig · **wackelt**: mindestens
+ * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 80 % richtig (von 6 also 5,
+ *   ein einzelner Flüchtigkeitsfehler macht ein Thema nicht wieder gelb) · **wackelt**: mindestens
  *   die Hälfte richtig (oder erst eine einzige Aufgabe, und die richtig) · **fehlt**: weniger als die Hälfte.
  * - „Weiß ich nicht“ im Kurzcheck ist eine Antwort wie jede falsche, steht aber eigens da: dort fehlt Wissen, kein Flüchtigkeitsfehler.
  * - Gezählt werden alle Blätter des Pakets: Kurzcheck, die Übungen je Thema, neue Aufgaben, die später dazukamen, der Probetest
@@ -32,7 +33,7 @@ export const FARBE_WORT: Record<Farbe, string> = { offen: "noch offen", fehlt: "
 
 /** So viele zuletzt bearbeitete Aufgaben zählen je Thema. */
 export const FENSTER = 6;
-export const SICHER_AB = 0.85;
+export const SICHER_AB = 0.8;
 export const WACKELT_AB = 0.5;
 
 export type ThemaStand = {
@@ -80,7 +81,7 @@ export function farbeAus(gezaehlt: number, richtig: number): Farbe {
 type Antwort = { task_id: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number; error_label: string | null };
 
 /** Ein gespeicherter Zeitpunkt in ms: SQLite „JJJJ-MM-TT HH:MM:SS“ ist UTC ohne Zone, sonst ISO. */
-const zeit = (s: string) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? Date.parse(`${s.replace(" ", "T")}Z`) : Date.parse(s));
+export const zeit = (s: string) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? Date.parse(`${s.replace(" ", "T")}Z`) : Date.parse(s));
 
 export type Einschaetzung = { thema: string; farbe: Exclude<Farbe, "offen">; created_at: string; unit_id: number | null };
 const MUENDLICH: Einschaetzung["farbe"][] = ["sicher", "wackelt", "fehlt"];
@@ -199,9 +200,12 @@ export function naechsterSchritt(a: Ampel): string {
   return `Als Nächstes: „${t.thema}“ (${FARBE_WORT[t.farbe]}, ${t.richtig} von ${t.gezaehlt} richtig).`;
 }
 
-/** Das Test-Paket einer Prüfung: das neueste, das nicht verworfen und nicht gescheitert ist. */
+/**
+ * Das Test-Paket einer Prüfung: das, mit dem gearbeitet wird (übernommen, das neueste), sonst das neueste, das gebaut ist oder
+ * gerade entsteht. So zeigen „Heute“, die Prüfung und die Einheit dasselbe Paket, auch wenn ein zweites daneben gebaut wurde.
+ */
 export function testpaketZu(testId: number): Stoffpaket | null {
-  const r = db().prepare("SELECT id FROM stoffpakete WHERE pruefung_id = ? AND art = 'test' AND status IN ('laeuft', 'fertig', 'uebernommen') ORDER BY id DESC LIMIT 1").get(testId) as { id: number } | undefined;
+  const r = db().prepare("SELECT id FROM stoffpakete WHERE pruefung_id = ? AND art = 'test' AND status IN ('laeuft', 'fertig', 'uebernommen') ORDER BY (status = 'uebernommen') DESC, id DESC LIMIT 1").get(testId) as { id: number } | undefined;
   return r ? getStoffpaket(r.id) : null;
 }
 

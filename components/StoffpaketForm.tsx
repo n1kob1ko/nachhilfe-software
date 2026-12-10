@@ -270,7 +270,7 @@ export function StoffpaketForm({
                 ? `${datumInWorten(datum, test.heute)}. Der Test wird bei den Prüfungen eingetragen.`
                 : "Jedes Datum geht. Ist im Fach schon ein Test eingetragen, steht sein Datum hier von selbst."}
           </p>
-          {gewaehlteP?.hatPaket && <p className="text-[13.5px] text-amber">Für diesen Test gibt es schon ein Test-Paket. Ein neues ersetzt es nicht, beide bleiben beim Schüler.</p>}
+          {gewaehlteP?.hatPaket && <p className="text-[13.5px] text-amber">Für diesen Test gibt es schon ein Test-Paket. Ist nur das Datum anders, geht das dort unter „Test verschoben?“. Ein neues Paket fängt bei der Ampel von vorn an; das alte bleibt beim Schüler zum Nachsehen.</p>}
         </div>
       )}
       <div className="grid min-w-0 gap-2">

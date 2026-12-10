@@ -128,6 +128,9 @@ export const CATEGORIES: Record<string, Category[]> = {
 };
 export const DEFAULT_CATEGORIES: Category[] = [
   c("kurz", "Kurzantwort", ["grammar"], "Kurze, eindeutige Antwort."),
+  // Physik, Chemie, Rechnungswesen …: ohne das gab es außerhalb von Mathematik keine Aufgabe mit einer Zahl als Ergebnis, und ein
+  // Test-Paket zu „Geschwindigkeit berechnen“ bestand nur aus Wissensfragen (Simulation 10.12.2026)
+  c("rechnung", "Rechnung", ["calc"], "Rechnung mit einer Zahl als Ergebnis; die verlangte Einheit steht in der Angabe."),
   c("lueckentext", "Lückentext", ["cloze"], "Text mit Lücken."),
   c("mc", "Multiple Choice", ["mc"], "3–4 Antworten, eine richtig."),
   c("korrigieren", "Fehler korrigieren", ["fix"], "Text mit Fehlern; der Schüler schreibt ihn verbessert."),

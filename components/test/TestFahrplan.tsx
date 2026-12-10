@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { CalendarClock, Camera, Check, FileText, Home, Loader2, Printer, Sparkles, TriangleAlert } from "lucide-react";
-import { einschaetzenAction, einschaetzungWegAction, erneutSendenAction, gibMitAction, nachschubAction, nachschubGelesenAction } from "@/app/testpaket-actions";
+import { einschaetzenAction, einschaetzungWegAction, erneutSendenAction, gibMitAction, nachschubAction, nachschubGelesenAction, verschiebeTestAction } from "@/app/testpaket-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { TabletSend } from "@/components/device/TabletSend";
 import { FormKnopf } from "@/components/FormKnopf";
 import { AmpelMarke, TestAmpel } from "@/components/TestAmpel";
-import { NACHSCHUB_TAG, NACHSCHUB_THEMA } from "@/lib/ai/nachschub";
-import { datumLabel } from "@/lib/planung/zeit";
+import { NACHSCHUB_TAG, NACHSCHUB_THEMA, TAGE_MAX } from "@/lib/ai/nachschub";
+import { datumLabel, tagAddieren, wienerDatum } from "@/lib/planung/zeit";
 import { FARBE_WORT, type Farbe } from "@/lib/testpaket";
-import { blaetterFuer, nachschubKosten, nachschubLaeuft, nachschubMoeglich, zumMitgeben } from "@/lib/testpaket-nachschub";
+import { blaetterFuer, nachschubKosten, nachschubLaeuft, nachschubMoeglich, spaeterMehr, zumMitgeben } from "@/lib/testpaket-nachschub";
 import type { Fahrplan } from "@/lib/testplan";
 
 const tagKurz = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
@@ -69,6 +69,21 @@ export function TestFahrplan({ f, name, unitId, zurueck, voll = false, stand = t
         </span>
       </div>
 
+      {/* Tests werden oft verschoben: das Datum lässt sich hier ändern, ohne ein neues Test-Paket zu bauen */}
+      <details className="group/ver -mt-2 text-[14px]" data-testid="fahrplan-verschieben">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-ink-2 underline decoration-line-strong underline-offset-4 [&::-webkit-details-marker]:hidden">Test verschoben?</summary>
+        <form action={verschiebeTestAction.bind(null, p.id, zurueck)} className="mt-1 flex flex-wrap items-end gap-3">
+          <label className="grid gap-1">
+            <span className="text-[13.5px] font-medium">Neues Datum des Tests</span>
+            <input type="date" name="datum" required defaultValue={pruefung.date} min={wienerDatum()} max={tagAddieren(wienerDatum(), 365)} className="input" data-testid="fahrplan-neues-datum" />
+          </label>
+          <FormKnopf className="btn btn-secondary" data-testid="fahrplan-datum-speichern">
+            Datum speichern
+          </FormKnopf>
+          <span className="basis-full text-[13.5px] text-ink-3">Das Test-Paket, die Ampel und alle Antworten bleiben. Der Plan rechnet danach mit dem neuen Datum.</span>
+        </form>
+      </details>
+
       {f.warnung && (
         <p role="alert" className={`flex items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] ${f.warnung.stufe === "rot" ? "bg-red-wash text-red" : "bg-amber-wash"}`} data-testid="fahrplan-warnung">
           <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>{f.warnung.text}</span>
@@ -118,7 +133,8 @@ export function TestFahrplan({ f, name, unitId, zurueck, voll = false, stand = t
               </span>
             </div>
             {!kann.ok && <p className="text-[14px] text-ink-2">{kann.grund}</p>}
-            <SchnellEinschaetzen paketId={p.id} thema={schritt.thema} zurueck={zurueck} />
+            {/* beim Wiederholen ist das Thema schon sicher: da gibt es nichts einzuschätzen */}
+            {!schritt.wiederholen && <SchnellEinschaetzen paketId={p.id} thema={schritt.thema} zurueck={zurueck} />}
           </div>
         )}
       </div>
@@ -281,6 +297,11 @@ export function TestAbschluss({ f, name, zurueck }: { f: Fahrplan; name: string;
         </div>
         {mitgeben.length > 0 && <p className="text-[13.5px] text-ink-3">„Mitgegeben“ trägt jedes Blatt als Hausübung für seinen Tag ein. Wer ein Handy hat, kann es auch in der Schüler-App lösen.</p>}
         {fehlen.length > 0 && !kann.ok && <p className="text-[14px] text-ink-2">{kann.grund}</p>}
+        {!fehlen.length && tage.length > 0 && spaeterMehr(f.pruefung.date) && (
+          <p className="text-[13.5px] text-ink-3" data-testid="tagblaetter-spaeter">
+            Blätter entstehen immer für die nächsten {TAGE_MAX} Tage. Für die Tage danach kannst du sie in einer späteren Einheit erstellen, dann passen sie zum Stand von dann.
+          </p>
+        )}
         {!fehlen.length && !tage.length && <p className="text-[14.5px] text-ink-2">{f.tage.tage <= 0 ? "Der Test ist heute oder vorbei: keine Blätter mehr." : "Für alle Tage bis zum Test gibt es ein Blatt."}</p>}
         <NachschubStand f={f} zurueck={zurueck} />
       </div>
