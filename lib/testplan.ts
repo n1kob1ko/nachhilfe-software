@@ -15,7 +15,7 @@ import { einheitenFuerWoche, slotDatum, wochenStatus } from "./planung/repo";
 import { datumLabel, tagAddieren, wienerDatum, wienerMinuten, wochenstartVon } from "./planung/zeit";
 import * as repo from "./repo";
 import { getStoffpaket as getPaket, paketBlaetter, type PaketBlatt, type Stoffpaket } from "./stoffpaket";
-import { ampelVon, FARBE_WORT, schwaechsteZuerst, tageBis, testpaketZu, zeit, type Ampel, type Farbe, type ThemaStand } from "./testpaket";
+import { ampelVon, schwaechsteZuerst, standWort, tageBis, testpaketZu, zeit, type Ampel, type Farbe } from "./testpaket";
 
 // ---------- Einheiten bis zum Test ----------
 
@@ -173,7 +173,7 @@ export type Schritt =
   | { art: "probetest"; blattId: number; text: string; knopf: string }
   | { art: "fertig"; text: string };
 
-const standSatz = (t: ThemaStand) => (t.farbe === "offen" ? "noch keine Antwort" : t.muendlich ? `${FARBE_WORT[t.farbe]}, mündlich eingeschätzt` : `${FARBE_WORT[t.farbe]}, ${t.richtig} von ${t.gezaehlt} richtig`);
+const standSatz = standWort;
 
 /**
  * Der eine nächste Schritt für die Lehrkraft. Reihenfolge: was beim Schüler liegt, zuerst fertig machen; dann der Kurzcheck;
@@ -215,7 +215,8 @@ export function schrittVon(p: Stoffpaket, o: { ampel?: Ampel; blaetter?: BlattSt
   if (probeOffen && probe) return { art: "probetest", blattId: probe.id, text: "Alle Themen sind sicher. Jetzt der Probetest: so aufgebaut wie der echte Test, ein Versuch, keine Hilfen.", knopf: "Probetest senden" };
   // Alles sicher (und der Probetest gemacht), aber die Einheit geht weiter: wiederholen, das Thema zuerst, das am längsten
   // nicht geübt wurde. Erst die Übungen, die noch niemand gemacht hat, dann neue Aufgaben. So steht in jeder Einheit ein Schritt da.
-  const stand = probe?.fertig ? "Alle Themen sind sicher und der Probetest ist gemacht." : "Alle Themen sind sicher.";
+  // das Ergebnis des Probetests steht dabei: „gemacht“ allein sagt nicht, ob er gut war (niko 10.12.2026, Note 3 und „alles sicher“)
+  const stand = probe?.fertig ? `Alle Themen sind sicher und der Probetest ist gemacht (${probe.richtig} von ${probe.aufgaben} richtig).` : "Alle Themen sind sicher.";
   const alt = [...ampel.themen].sort((x, y) => (x.zuletzt ? zeit(x.zuletzt) : 0) - (y.zuletzt ? zeit(y.zuletzt) : 0));
   for (const t of alt) {
     const frei = blaetter.find((b) => b.rolle === "uebung" && b.thema === t.thema && !b.assignmentId && b.aufgaben > 0);

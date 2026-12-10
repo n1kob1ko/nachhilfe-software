@@ -298,12 +298,16 @@ test("verdicts: only an explicit „falsch“ or „mehrdeutig“ removes a task
   assert.match(text, /Angegebene Lösung: B\) Graz/);
 });
 
-test("the Ampel rule: offen without answers, sicher from 80 % with at least two, wackelt from half, else fehlt", async () => {
-  const { farbeAus } = await import("./testpaket");
+test("the Ampel rule: offen without answers, sicher from 80 % with at least four, wackelt from half, else fehlt", async () => {
+  const { farbeAus, MIN_SICHER } = await import("./testpaket");
+  assert.equal(MIN_SICHER, 4);
   assert.equal(farbeAus(0, 0), "offen");
   assert.equal(farbeAus(1, 1), "wackelt", "one right answer alone is not yet sicher");
   assert.equal(farbeAus(1, 0), "fehlt");
-  assert.equal(farbeAus(2, 2), "sicher");
+  // niko 10.12.2026 (Coco): two right answers of the Kurzcheck made every topic sicher, the Probetest came at once and was a 3
+  assert.equal(farbeAus(2, 2), "wackelt", "two questions of the Kurzcheck are too few for sicher");
+  assert.equal(farbeAus(3, 3), "wackelt");
+  assert.equal(farbeAus(4, 4), "sicher");
   assert.equal(farbeAus(6, 5), "sicher", "one slip in six does not turn a topic yellow again");
   assert.equal(farbeAus(5, 4), "sicher");
   assert.equal(farbeAus(6, 4), "wackelt", "4 of 6 is 67 %");
@@ -313,7 +317,60 @@ test("the Ampel rule: offen without answers, sicher from 80 % with at least two,
   assert.equal(farbeAus(5, 2), "fehlt");
 });
 
-test("the Ampel per topic counts what the student really did: last answer per task, the last six per topic, no credit after the solution", async () => {
+test("the Ampel is strict: a perfect Kurzcheck alone is not sicher, a corrected second try does not count, the Probetest stays visible per topic", async () => {
+  const { repo, sid, teacher, tag } = await setup();
+  const ki = await mitKi();
+  const sp = await import("./stoffpaket");
+  const tp = await import("./testpaket");
+  const { schrittVon } = await import("./testplan");
+  const r = sp.starteStoffpaket({ studentId: sid, teacherId: teacher.id, fach: "Mathematik", anweisung: "Brüche", materialIds: [], teile: [], keinName: false, test: { datum: tag(8) } });
+  assert.ok("id" in r, JSON.stringify(r));
+  await sp.warteAuf(r.id);
+  ki.aus();
+  const p = sp.getStoffpaket(r.id)!;
+  let uhr = Date.now() - 5 * 86_400_000;
+  const antworte = (zuweisung: number, taskId: number, richtig: boolean, o: { nr?: number; final?: boolean } = {}) => {
+    uhr += 60_000;
+    repo.recordAttempt({ assignment_id: zuweisung, task_id: taskId, student_id: sid, skill_id: KUE, attempt_no: o.nr ?? 1, answer: richtig ? "2/3" : "1/3", correct: richtig ? 1 : 0, final: o.final === false ? 0 : 1, time_ms: 30_000, hints_used: 0, solution_viewed: 0, error_label: null, feedback: "", created_at: new Date(uhr).toISOString().slice(0, 19).replace("T", " ") });
+  };
+  const stand = (thema: string) => tp.ampelVon(p).themen.find((t) => t.thema === thema)!;
+
+  // the Kurzcheck, every answer right: two or three questions per topic are not enough for sicher, so practice comes before the Probetest
+  const kurz = repo.assignWorksheet(p.vorbereitung_id!, sid);
+  for (const t of repo.listTasks(p.vorbereitung_id!)) antworte(kurz, t.id, true);
+  assert.deepEqual(tp.ampelVon(p).themen.map((t) => [t.farbe, t.richtig, t.gezaehlt]), [["wackelt", 2, 2], ["wackelt", 3, 3], ["wackelt", 2, 2]]);
+  const s = schrittVon(p);
+  assert.equal(s.art, "thema", "practice first, not the Probetest");
+  assert.match(tp.naechsterSchritt(tp.ampelVon(p)), /Als Nächstes: „Kürzen“ \(wackelt, 2 von 2 richtig, noch zu wenige Aufgaben für sicher\)/);
+
+  // the Übungen to Kürzen: every task wrong at first, right at the second try. The first try counts: 2 of 6, fehlt
+  const blatt = sp.paketBlaetter(p).find((b) => b.rolle === "uebung" && b.thema === "Kürzen")!;
+  const u = repo.listTasks(blatt.id);
+  assert.equal(u.length, 4);
+  const erste = repo.assignWorksheet(blatt.id, sid);
+  for (const t of u) {
+    antworte(erste, t.id, false, { nr: 1, final: false });
+    antworte(erste, t.id, true, { nr: 2 });
+  }
+  assert.deepEqual([stand("Kürzen").farbe, stand("Kürzen").richtig, stand("Kürzen").gezaehlt], ["fehlt", 2, 6]);
+  // the same sheet again in a later lesson, right at once: the newer round counts, with its first try
+  const zweite = repo.assignWorksheet(blatt.id, sid);
+  for (const t of u) antworte(zweite, t.id, true);
+  assert.deepEqual([stand("Kürzen").farbe, stand("Kürzen").richtig, stand("Kürzen").gezaehlt, stand("Kürzen").probetest], ["sicher", 6, 6, null]);
+
+  // the Probetest: Kürzen wrong, the rest right. It stands at its topic, also when later practice pushes it out of the last six
+  const probe = repo.assignWorksheet(p.test_id!, sid);
+  for (const t of repo.listTasks(p.test_id!)) antworte(probe, t.id, t.data.thema !== "Kürzen");
+  assert.deepEqual([stand("Kürzen").farbe, stand("Kürzen").richtig, stand("Kürzen").gezaehlt], ["wackelt", 3, 6]);
+  assert.deepEqual(stand("Kürzen").probetest, { bearbeitet: 3, richtig: 0 });
+  assert.deepEqual(stand("Erweitern").probetest, { bearbeitet: 3, richtig: 3 });
+  const dritte = repo.assignWorksheet(blatt.id, sid);
+  for (const t of u) antworte(dritte, t.id, true);
+  const k = stand("Kürzen");
+  assert.deepEqual([k.richtig, k.gezaehlt, k.probetest], [4, 6, { bearbeitet: 3, richtig: 0 }]);
+});
+
+test("the Ampel per topic counts what the student really did: the newest round of a task, the last six per topic, no credit after the solution", async () => {
   const { repo, sid, teacher, tag } = await setup();
   const ki = await mitKi();
   const sp = await import("./stoffpaket");
@@ -353,7 +410,7 @@ test("the Ampel per topic counts what the student really did: last answer per ta
 
   a = tp.ampelVon(p);
   const stand = (thema: string) => a.themen.find((t) => t.thema === thema)!;
-  assert.deepEqual([stand("Kürzen").farbe, stand("Kürzen").richtig, stand("Kürzen").gezaehlt], ["sicher", 2, 2]);
+  assert.deepEqual([stand("Kürzen").farbe, stand("Kürzen").richtig, stand("Kürzen").gezaehlt], ["wackelt", 2, 2], "two right answers are too few for sicher");
   assert.deepEqual([stand("Erweitern").farbe, stand("Erweitern").richtig, stand("Erweitern").gezaehlt], ["fehlt", 1, 3]);
   assert.deepEqual([stand("Erweitern").hilfen, stand("Erweitern").ms], [2, 150_000]);
   assert.deepEqual([stand("Vergleichen").farbe, stand("Vergleichen").richtig], ["wackelt", 1]);
@@ -372,7 +429,7 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   for (const t of je("Erweitern", u)) antworte(ueben(t), t.id, true);
   a = tp.ampelVon(p);
   assert.deepEqual([stand("Erweitern").farbe, stand("Erweitern").richtig, stand("Erweitern").gezaehlt, stand("Erweitern").bearbeitet], ["wackelt", 4, 6, 7]);
-  // the two wrong ones again, right this time: the last answer of a task counts, the task counts once
+  // the two wrong ones again in a new round, right this time: the newest round of a task counts, the task counts once
   const nochmal = repo.assignWorksheet(p.vorbereitung_id!, sid);
   antworte(nochmal, e2.id, true);
   antworte(nochmal, e3.id, true);
@@ -402,7 +459,8 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   uhr = Date.now() + 60_000;
   antworte(nochmal, v1.id, true);
 
-  // everything sicher: the Probetest is next
+  // everything sicher (Kürzen needs its Übungen too: the two of the Kurzcheck and one more are too few): the Probetest is next
+  for (const t of je("Kürzen", u)) antworte(ueben(t), t.id, true);
   for (const t of je("Vergleichen", u)) antworte(ueben(t), t.id, true);
   antworte(nochmal, v2.id, true);
   a = tp.ampelVon(p);

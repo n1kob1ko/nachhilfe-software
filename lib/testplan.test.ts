@@ -171,7 +171,8 @@ test("the next step: Kurzcheck first, then the weakest topic with its own sheet,
   assert.match(s.text, /Lena arbeitet an „Kurzcheck“: 3 von 6 beantwortet/);
   // done: Kürzen 2 of 2, Erweitern 0 of 2, Vergleichen 1 of 2
   k.slice(3).forEach((t, i) => antworte(kurz, t.id, t.data.thema === "Kürzen" || (t.data.thema === "Vergleichen" && i === 2)));
-  assert.deepEqual(tp.ampelVon(paket()).themen.map((t) => t.farbe), ["sicher", "fehlt", "wackelt"]);
+  // Kürzen is right twice, but two questions are too few for sicher
+  assert.deepEqual(tp.ampelVon(paket()).themen.map((t) => t.farbe), ["wackelt", "fehlt", "wackelt"]);
   s = schrittVon(paket());
   assert.deepEqual([s.art, "thema" in s && s.thema, "blattId" in s && s.blattId], ["thema", "Erweitern", blatt("uebung", "Erweitern").id]);
   assert.match(s.text, /Als Nächstes „Erweitern“ \(fehlt, 0 von 2 richtig\)\. Erst kurz am Lernzettel erklären/);
@@ -201,23 +202,29 @@ test("the next step: Kurzcheck first, then the weakest topic with its own sheet,
   assert.deepEqual([a.themen[2].farbe, a.themen[2].richtig, a.themen[2].gezaehlt], ["wackelt", 3, 5]);
   s = schrittVon(paket());
   assert.deepEqual([s.art, "thema" in s && s.thema], ["nachschub", "Vergleichen"]);
-  // the wrong task of the Kurzcheck again, right this time: 4 of 5 is sicher (one slip does not keep a topic yellow), the Probetest is next
-  const falsche = k.filter((t) => t.data.thema === "Vergleichen").find((t) => !repo.listAttemptsForAssignment(kurz).some((x) => x.task_id === t.id && x.correct === 1))!;
-  antworte(kurz, falsche.id, true);
-  assert.equal(tp.ampelVon(paket()).themen[2].farbe, "sicher");
+  // talked through and tapped: Vergleichen is sicher. Kürzen has only its two right answers of the Kurzcheck: that is too
+  // little for sicher, so its Übungen come before the Probetest (niko 10.12.2026: the Probetest came right after a perfect Kurzcheck)
+  tp.schaetzeEin(paket().id, "Vergleichen", "sicher", { now: jetzt() });
+  s = schrittVon(paket());
+  assert.deepEqual([s.art, "thema" in s && s.thema, "blattId" in s && s.blattId], ["thema", "Kürzen", blatt("uebung", "Kürzen").id]);
+  assert.match(s.text, /Als Nächstes „Kürzen“ \(wackelt, 2 von 2 richtig, noch zu wenige Aufgaben für sicher\)/);
+  // asked orally and tapped as well: everything is sicher, the Probetest is next
+  tp.schaetzeEin(paket().id, "Kürzen", "sicher", { now: jetzt() });
   s = schrittVon(paket());
   assert.equal(s.art, "probetest");
   mache(blatt("test").id, () => true);
-  // new answers to a topic beat the oral rating: with the two right ones of the Probetest Erweitern is 3 of 6, wackelt
+  // new answers to a topic beat the oral rating: with the two right ones of the Probetest Erweitern is 3 of 6, wackelt;
+  // Kürzen (4 of 4) and Vergleichen (5 of the last 6) are sicher from their answers now
   a = tp.ampelVon(paket());
   assert.deepEqual([a.themen[1].muendlich, a.themen[1].farbe, a.themen[1].richtig, a.themen[1].gezaehlt], [false, "wackelt", 3, 6]);
+  assert.deepEqual(a.themen.map((t) => [t.muendlich, t.farbe, t.richtig, t.gezaehlt, t.probetest]), [[false, "sicher", 4, 4, { bearbeitet: 2, richtig: 2 }], [false, "wackelt", 3, 6, { bearbeitet: 2, richtig: 2 }], [false, "sicher", 5, 6, { bearbeitet: 2, richtig: 2 }]]);
   assert.deepEqual([schrittVon(paket()).art], ["nachschub"]);
   // talked through once more and tapped again: everything is sicher and the Probetest is done. The lesson goes on, so the step is
-  // repetition: first a sheet nobody has done yet (Kürzen was sicher from the Kurzcheck, its sheet was never sent) …
+  // repetition: first a sheet nobody has done yet (Kürzen was rated orally, its sheet was never sent) …
   tp.schaetzeEin(paket().id, "Erweitern", "sicher", { now: jetzt() });
   f = fahrplanVon(paket(), um(0))!;
   assert.deepEqual([f.schritt.art, "thema" in f.schritt && f.schritt.thema, "blattId" in f.schritt && f.schritt.blattId, "wiederholen" in f.schritt && f.schritt.wiederholen], ["thema", "Kürzen", blatt("uebung", "Kürzen").id, true]);
-  assert.match(f.schritt.text, /Alle Themen sind sicher und der Probetest ist gemacht\. Zum Wiederholen: die Übungen zu „Kürzen“/);
+  assert.match(f.schritt.text, /Alle Themen sind sicher und der Probetest ist gemacht \(6 von 6 richtig\)\. Zum Wiederholen: die Übungen zu „Kürzen“/);
   // … and when every sheet is done, new tasks for a topic (never „nothing to do“ while there is a lesson)
   mache(blatt("uebung", "Kürzen").id, () => true);
   s = schrittVon(paket());
@@ -252,7 +259,7 @@ test("new tasks for one topic: one request without photos and without the name, 
   assert.equal((ki.gefragt[0].content as { type: string }[]).every((c) => c.type === "text"), true, "no photos go along");
   assert.match(anfrage, /Wofür: Schularbeit am /);
   assert.match(anfrage, /- Erweitern: fehlt, 0 von 5 richtig/);
-  assert.match(anfrage, /- Kürzen: sicher, 2 von 2 richtig/);
+  assert.match(anfrage, /- Kürzen: wackelt, 2 von 2 richtig/, "two right answers are too few for sicher");
   assert.match(anfrage, /Der Lernzettel zum Stoff:\nBrüche/);
   assert.match(anfrage, /\[Erweitern\] Kürze 6\/9 so weit wie möglich\. → 2\/3/);
   assert.match(anfrage, /1\. Neue Aufgaben zu Erweitern: 6 Aufgaben, zum Üben in der Einheit am Tablet/);
@@ -311,6 +318,8 @@ test("practice sheets for home: one per day until the test, weak topics in turn,
   assert.deepEqual(ns.tageBisZumTest(tag(9), tag(9)), []);
 
   mache(blatt("vorbereitung").id, (_, thema) => thema === "Kürzen");
+  // Kürzen: right twice in the Kurzcheck (too few for sicher by itself) and asked orally, the teacher taps sicher
+  assert.equal(tp.schaetzeEin(paket().id, "Kürzen", "sicher"), true);
   // Saturday before the test (M+5): sheets for Sunday, Monday, Tuesday; Tuesday is the day before the test
   const jetzt = um(5);
   const wunsch = ns.blaetterFuer(paket(), { art: "tage" }, { ampel: tp.ampelVon(paket()), testDatum: tag(9), heute: tag(5) });
