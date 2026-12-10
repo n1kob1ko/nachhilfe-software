@@ -245,3 +245,77 @@ test("two tests of one student: a lesson shows the test of its own subject, the 
   assert.deepEqual(fahrplanFuerEinheit(w.sid, null, new Date(Date.now() + 30 * 86_400_000)), { fahrplan: null, andere: [] });
   w.aus();
 });
+
+test("a lesson that only practised for a Geografie test is documented as Geografie with its topics, not as the subject of the timetable", async () => {
+  // found in the click-through with the real KI: the documentation said „Mathematik“ and „arbeitete in dieser Einheit an .“
+  const w = await welt("Geografie", ["Klima", "Bevölkerung"]);
+  w.db().prepare("UPDATE students SET subjects = ? WHERE id = ?").run(JSON.stringify(["Mathematik"]), w.sid);
+  const units = await import("./units");
+  const learning = await import("./learning");
+  const { unit } = units.startUnit(w.teacher.id, w.sid, { subject: "Mathematik" });
+  const id = await w.baue({ in: 4 });
+  const { releaseWorksheet } = await import("./builder");
+  const r = releaseWorksheet(w.sp.paketBlaetter(w.P(id))[0].id, w.sid);
+  assert.equal(w.repo.getAssignment(r.assignmentId!)!.unit_id, unit.id);
+  await w.loese(r.assignmentId!, (i) => i % 2 === 0);
+  const lesson = w.repo.getLesson(learning.endUnit(unit.id, { byTeacherId: w.teacher.id })!)!;
+  assert.equal(lesson.subject, "Geografie");
+  assert.equal(units.getUnit(unit.id)!.subject, "Geografie");
+  assert.equal(lesson.topic, "Klima, Bevölkerung");
+  assert.match(lesson.summary, /arbeitete in dieser Einheit an Klima und Bevölkerung\./);
+  w.aus();
+});
+
+test("Physik: a calculation the KI sends as „rechenweg“ stays a calculation task instead of falling away; Mathematik is as strict as before", async () => {
+  // found with the real KI: 11 of 34 tasks of a Physik Test-Paket fell away („rechenweg passt nicht zum Typ rechnung“), the Probetest kept 2 of 8
+  const { aiTaskToDraft, formatGrenzen } = await import("./ai/features");
+  const { categoriesFor } = await import("./curriculum");
+  const { kiKategorien } = await import("./ai/lernpaket");
+  const { stoffpaketText } = await import("./ai/stoffpaket");
+  const { checkAnswer } = await import("./tasks");
+  const ki = (o: Record<string, unknown>) => basis({ category: "rechnung", format: "rechenweg", prompt: "Ein Zug fährt 180 km in 2 Stunden. Berechne die Geschwindigkeit. Schreib den Rechenweg Zeile für Zeile.", solution: "v = s : t = 90 km/h", solution_steps: ["v = 180 : 2", "v = 90"], ...o }) as never;
+  const physik = { skills: [], categories: kiKategorien("Physik"), subject: "Physik", wortarten: null };
+  const rechnung = categoriesFor("Physik").find((c) => c.key === "rechnung")!;
+  const gruende: string[] = [];
+  const d = aiTaskToDraft(ki({ accepted_answers: ["90 km/h"], result_unit: "km/h" }), physik, Math.random, rechnung, (r) => gruende.push(r))!;
+  assert.deepEqual(gruende, []);
+  assert.equal(d.type, "calc");
+  assert.deepEqual(d.answer.accepted, ["90"]);
+  assert.match(d.prompt, /Ergebnis in km\/h, nur die Zahl\./);
+  assert.equal(checkAnswer(d, "90").correct, true);
+  assert.equal(checkAnswer(d, "45").correct, false);
+  // the result only as the last line of the working, a unit only inside the result, an equation to start from
+  assert.deepEqual(aiTaskToDraft(ki({ accepted_answers: null }), physik, Math.random, rechnung)!.answer.accepted, ["90"]);
+  assert.match(aiTaskToDraft(ki({ accepted_answers: ["2,5 g/cm³"] }), physik, Math.random, rechnung)!.prompt, /Ergebnis in g\/cm³, nur die Zahl\./);
+  assert.match(aiTaskToDraft(ki({ accepted_answers: ["4"], math_start: "3 · x = 12", prompt: "Löse die Gleichung." }), physik, Math.random, rechnung)!.prompt, /Löse die Gleichung\.\n3 · x = 12/);
+  // two results or parts are no single number: such a task still falls away, with its reason
+  const warum: string[] = [];
+  assert.equal(aiTaskToDraft(ki({ accepted_answers: ["2; 3"] }), physik, Math.random, rechnung, (r) => warum.push(r)), null);
+  assert.equal(aiTaskToDraft(ki({ format: "sachaufgabe", accepted_answers: ["90"] }), physik, Math.random, rechnung, (r) => warum.push(r)), null);
+  assert.deepEqual(warum, ["rechenweg passt nicht zum Typ rechnung", "sachaufgabe passt nicht zum Typ rechnung"]);
+  // the request says so beforehand, in every subject without these two formats
+  assert.match(formatGrenzen(kiKategorien("Physik")), /rechenweg und sachaufgabe nicht/);
+  assert.equal(formatGrenzen(kiKategorien("Mathematik")), "");
+  const anfrage = stoffpaketText({ fach: "Physik", stufe: "3. Klasse AHS", anweisung: "Geschwindigkeit", schueler: "", fehlermuster: [], pruefung: "", faehigkeiten: [], teile: ["uebung"], dateien: 0 });
+  assert.match(anfrage, /In diesem Fach gibt es die Formate rechenweg und sachaufgabe nicht/);
+  // Mathematik has real Rechenweg tasks: there a rechenweg under „Textaufgabe“ is not turned into something else
+  const mathe = { skills: [{ id: "mathe.gleichungen.linear", name: "x", area: "y", difficulty: "mittel" as const }], categories: kiKategorien("Mathematik"), subject: "Mathematik", wortarten: null };
+  const textaufgabe = categoriesFor("Mathematik").find((c) => c.key === "textaufgabe")!;
+  assert.equal(aiTaskToDraft(ki({ category: "textaufgabe", accepted_answers: ["90"] }), mathe, Math.random, textaufgabe), null);
+});
+
+test("a calculation answered with its unit („20 km/h“ for 20) is right; a wrong number, two numbers or a gap text are as before", async () => {
+  // found with the real KI: in the Kurzcheck (one try) „20 km/h“ counted as wrong and the topic stood as not known
+  const { checkAnswer, zahlVorEinheit } = await import("./tasks");
+  const calc = (accepted: string[]) => ({ type: "calc" as const, data: {}, answer: { accepted, mode: "value" as const }, errorMap: [], prompt: "Berechne v in km/h." });
+  for (const g of ["20", "20 km/h", "20km/h", "20,0 km/h", "20 Kilometer"]) assert.equal(checkAnswer(calc(["20"]), g).correct, true, g);
+  assert.equal(checkAnswer(calc(["4"]), "4 g/cm^3").correct, true);
+  assert.equal(checkAnswer(calc(["12,8"]), "12,8 °C").correct, true);
+  assert.equal(checkAnswer(calc(["70"]), "70N").correct, true);
+  assert.equal(checkAnswer(calc(["1,5"]), "1 1/2").correct, true, "a mixed number is still a number");
+  for (const g of ["21 km/h", "km/h", "20 30", "20 + 1", "20 km pro Stunde ungefähr", "2 0 km/h"]) assert.equal(checkAnswer(calc(["20"]), g).correct, false, g);
+  assert.equal(zahlVorEinheit("3/4 kg"), "3/4");
+  assert.equal(zahlVorEinheit("20"), null);
+  // only calculations: a short text answer or a gap keeps its exact check
+  assert.equal(checkAnswer({ type: "grammar", data: {}, answer: { accepted: ["20"], mode: "text" }, errorMap: [] }, "20 km/h").correct, false);
+});

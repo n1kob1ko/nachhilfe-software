@@ -488,7 +488,13 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
   }
   if (a.term && a.accepted?.length) return checkTerm(task, given, a.term);
   if (a.accepted && a.accepted.length > 0) {
-    const correct = a.accepted.some((exp) => sameAnswer(given, exp, a.mode ?? "text", a.contractions, a.satzzeichen));
+    let correct = a.accepted.some((exp) => sameAnswer(given, exp, a.mode ?? "text", a.contractions, a.satzzeichen));
+    // eine Rechnung, deren Ergebnis eine Zahl ist: „20 km/h“ statt „20“ ist richtig gerechnet. Vorher war das falsch („keine Zahl“),
+    // und im Kurzcheck mit einem Versuch stand das Thema dann als nicht gekonnt da (Physik-Test mit echter KI, 10.12.2026).
+    if (!correct && task.type === "calc" && a.mode === "value") {
+      const zahl = zahlVorEinheit(given);
+      correct = zahl !== null && a.accepted.some((exp) => parseNumber(exp) !== null && sameAnswer(zahl, exp, "value"));
+    }
     if (correct && kuerzen && nichtGekuerzt(given)) return NICHT_GEKUERZT;
     let feedback = correct ? "Richtig!" : "Leider nicht richtig.";
     if (!correct && a.mode === "value" && parseNumber(given) === null && given.trim()) {
@@ -497,6 +503,14 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
     return { correct, errorLabel: correct ? null : labelFor(task, given), feedback };
   }
   return { correct: null, errorLabel: null, feedback: "Wird bewertet." };
+}
+
+/**
+ * „20 km/h“, „4 g/cm^3“, „70N“, „12,8 °C“: die Zahl vor einer dazugeschriebenen Einheit (ein Wort ohne Leerzeichen, höchstens
+ * 10 Zeichen). Null, wenn da keine Einheit steht oder mehr als eine Zahl („20 30“, „1 1/2“, „3 + 4“).
+ */
+export function zahlVorEinheit(given: string): string | null {
+  return /^\s*(-?\d+(?:[.,]\d+)?(?:\/\d+)?)\s*(?![\d\s;=+*·:,.\-−/])[^\s;=]{1,10}\s*$/u.exec(given.replace(/−/g, "-"))?.[1] ?? null;
 }
 
 /**

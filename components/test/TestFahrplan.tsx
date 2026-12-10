@@ -7,6 +7,7 @@ import { FormKnopf } from "@/components/FormKnopf";
 import { AmpelMarke, TestAmpel } from "@/components/TestAmpel";
 import { NACHSCHUB_TAG, NACHSCHUB_THEMA, TAGE_MAX } from "@/lib/ai/nachschub";
 import { datumLabel, tagAddieren, wienerDatum } from "@/lib/planung/zeit";
+import { fuerPruefung } from "@/lib/pruefungsarten";
 import { FARBE_WORT, type Farbe } from "@/lib/testpaket";
 import { blaetterFuer, nachschubKosten, nachschubLaeuft, nachschubMoeglich, spaeterMehr, zumMitgeben } from "@/lib/testpaket-nachschub";
 import type { Fahrplan } from "@/lib/testplan";
@@ -38,10 +39,16 @@ function NachschubStand({ f, zurueck }: { f: Fahrplan; zurueck: string }) {
       </div>
     );
   }
+  // ein Satz mit Punkt steht für sich („Der Test ist jetzt am …“), sonst ist `was` das, was entstanden ist
   return n.hinweis ? (
-    <p className="rounded-2xl bg-amber-wash px-4 py-3 text-[14.5px]" data-testid="nachschub-hinweis">
-      {n.was}: fertig. {n.hinweis}
-    </p>
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-wash px-4 py-3 text-[14.5px]" data-testid="nachschub-hinweis">
+      <span className="min-w-0 flex-1">
+        {/[.!?]$/.test(n.was) ? n.was : `${n.was}: fertig.`} {n.hinweis}
+      </span>
+      <form action={nachschubGelesenAction.bind(null, f.paket.id, zurueck)}>
+        <button className="btn btn-ghost btn-sm">Ausblenden</button>
+      </form>
+    </div>
   ) : null;
 }
 
@@ -203,7 +210,7 @@ export function TestAbschluss({ f, name, zurueck }: { f: Fahrplan; name: string;
     <section className="panel grid grid-cols-1 gap-5 px-5 py-5 sm:px-7 sm:py-6" aria-label="Abschluss vor dem Test" data-testid="test-abschluss">
       <div className="grid gap-3">
         <h2 className="text-[19px] leading-tight font-semibold">
-          Nach der Stunde: wo {name} für {f.pruefung.kind ? `die ${f.pruefung.kind}` : "den Test"} am {datumLabel(f.pruefung.date)} steht
+          Nach der Stunde: wo {name} für {fuerPruefung(f.pruefung.kind)} am {datumLabel(f.pruefung.date)} steht
         </h2>
         <p className="text-[14.5px] text-ink-2">Die Farbe kommt aus den Antworten am Tablet und auf den Blättern. Was ihr nur besprochen habt, tippst du hier an. Das gilt, bis {name} zu dem Thema wieder Aufgaben beantwortet.</p>
         <ul className="grid gap-2">

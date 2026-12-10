@@ -106,11 +106,36 @@ export function Heft({
   );
 
   // laufend speichern: kurz nach dem letzten Strich
+  const ungesichert = useRef<HeftFeld[] | null>(null);
   useEffect(() => {
     if (!geaendert.current || !offen) return;
-    const t = setTimeout(() => sichern(felder), 1200);
+    ungesichert.current = felder;
+    const t = setTimeout(() => {
+      ungesichert.current = null;
+      sichern(felder);
+    }, 1200);
     return () => clearTimeout(t);
   }, [felder, offen, sichern]);
+
+  // Das Tablet wird zugeklappt oder die Seite verlassen, bevor die 1,2 Sekunden um sind: die letzten Striche gehen trotzdem mit
+  // (beim Durchspielen am 10.12.2026 waren sie sonst weg). keepalive lässt die Anfrage das Schließen der Seite überleben.
+  useEffect(() => {
+    const jetzt = () => {
+      const f = ungesichert.current;
+      if (!f) return;
+      ungesichert.current = null;
+      fetch(`/geraet/heft/${assignmentId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ felder: f }), keepalive: true }).catch(() => {});
+    };
+    const versteckt = () => {
+      if (document.visibilityState === "hidden") jetzt();
+    };
+    window.addEventListener("pagehide", jetzt);
+    document.addEventListener("visibilitychange", versteckt);
+    return () => {
+      window.removeEventListener("pagehide", jetzt);
+      document.removeEventListener("visibilitychange", versteckt);
+    };
+  }, [assignmentId]);
 
   // Zeit je Aufgabe (niko, 9.12.2026: „es sollte alles getracket werden“): was seit der letzten Bewegung im Heft vergangen ist, zählt
   // zu der Aufgabe, in der jetzt geschrieben wird (Lesen und Überlegen davor gehören dazu), höchstens PAUSE_MS je Strich.
@@ -212,7 +237,8 @@ export function Heft({
                 </span>
               )}
             </div>
-            {a.weg?.falsch && (a.urteil === "falsch" || a.urteil === "teilweise") && (
+            {/* auch solange die Lehrkraft noch bewertet („teilweise oder falsch?“): die Zeile mit dem Fehler steht fest, wenn sie klar lesbar war */}
+            {a.weg?.falsch && (a.urteil === "falsch" || a.urteil === "teilweise" || (a.urteil === "offen" && !a.weg.unsicher)) && (
               <p className="mx-4 mb-2 rounded-xl bg-red-wash px-3.5 py-2.5 text-[16px] leading-relaxed text-[#16213a]" data-testid="heft-fehlerzeile">
                 <span className="font-semibold">Schau dir Zeile {a.weg.falsch} an:</span> <MathText text={a.weg.zeilen[a.weg.falsch - 1]} />
                 {a.weg.grund && <span className="block text-[15px] text-ink-2">{a.weg.grund}</span>}

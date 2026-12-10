@@ -148,6 +148,16 @@ Die typischen Fehler beschreiben echte Denkfehler, die Schülerinnen und Schüle
 Halte das verlangte Format jeder Aufgabe genau ein: ein Lückentext ist ein Text mit Lücken zum Selbst-Eintragen, keine Auswahlaufgabe; eine Korrekturaufgabe ist ein Text mit Fehlern, den der Schüler selbst verbessert.
 Wenn du etwas über den Schüler erfährst, richte die Aufgaben gezielt darauf aus: übe, was er falsch macht, und baue auf dem auf, was er kann.`;
 
+/**
+ * Für ein Fach ohne Rechenweg- und Sachaufgaben (alle außer Mathematik): ein Satz für die Anfrage, damit die KI diese zwei
+ * Formate nicht nimmt. FORMAT_RULES beschreibt sie für alle, und bei „im Test wird mit Rechenweg gerechnet“ griff die KI danach.
+ */
+export function formatGrenzen(kategorien: Pick<Category, "formats">[]): string {
+  const hat = new Set(kategorien.flatMap((c) => c.formats));
+  if (hat.has("rechenweg") || hat.has("sachaufgabe")) return "";
+  return `In diesem Fach gibt es die Formate rechenweg und sachaufgabe nicht: verwende sie nie.${hat.has("calc") ? " Eine Rechnung ist immer format calc: genau eine Zahl als Ergebnis in accepted_answers (ohne Einheit; welche Einheit verlangt ist, steht in der Angabe), der Rechenweg steht in solution_steps." : ""} Mehrere Teilfragen sind mehrere einzelne Aufgaben.`;
+}
+
 export const FORMAT_RULES = `Formate:
 - mc: options + correct_option
 - calc: accepted_answers, numeric=true bei Zahlen/Brüchen
@@ -401,9 +411,29 @@ function aiTaskToDraftRaw(t: AITask, req: Pick<AIGenerateRequest, "skills" | "ca
     }
   };
 
+  /** A `rechenweg` task as a plain calculation: one number, its unit said in the task, the equation (if any) kept in the task. */
+  const alsRechnung = (): TaskDraft | null => {
+    const roh = clean(t.accepted_answers);
+    const last = clean(t.solution_steps).at(-1)?.replace(/^.*=\s*/, "") ?? "";
+    // genau eine Zahl (auch ein Bruch); ihre Einheit fällt weg, wenn sie dabeisteht: die Angabe nennt sie
+    const teile = (roh.length ? roh : last ? [last] : []).map((a) => /^\s*(-?\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)\s*([^\d\s;=+*·:,.\-][^;=]{0,14})?\s*$/.exec(a));
+    if (!teile.length || teile.some((x) => !x)) return null;
+    const unit = t.result_unit?.trim() || teile[0]![2]?.trim() || "";
+    const start = (t.math_start ?? "").trim();
+    const mitStart = start && !base.prompt.includes(start) ? `${base.prompt}\n${start}` : base.prompt;
+    const prompt = unit && !/nur die zahl/i.test(mitStart) ? `${mitStart}\nErgebnis in ${unit}, nur die Zahl.` : mitStart;
+    return { ...base, prompt, type: "calc", data: {}, answer: { accepted: teile.map((x) => x![1].replace(/\s+/g, "")), mode: "value" } };
+  };
+
   if (wanted) {
     // a maths task with working or parts is only that: as a bare calculation it would lose its equation or parts
-    if ((t.format === "rechenweg" || t.format === "sachaufgabe") && !wanted.formats.includes(t.format)) return no(`${t.format} passt nicht zum Typ ${wanted.key}`);
+    if ((t.format === "rechenweg" || t.format === "sachaufgabe") && !wanted.formats.includes(t.format)) {
+      // … except in a subject that has no such tasks at all (Physik, Chemie, Geografie …): there a calculation with one number as
+      // its result stays a calculation, with the working in the solution. Before, a Physik Test-Paket lost 11 of 34 tasks this
+      // way and its Probetest had 2 tasks left (run with the real KI, 10.12.2026).
+      const d = t.format === "rechenweg" && wanted.formats.includes("calc") && !allowed.some((c) => c.formats.includes("rechenweg")) ? alsRechnung() : null;
+      return d ? withCriteria(d) : no(`${t.format} passt nicht zum Typ ${wanted.key}`);
+    }
     // the format the AI named first, then the others of the type; nothing outside the type
     const order = [...wanted.formats].sort((a, b) => Number(b === t.format) - Number(a === t.format));
     for (const f of order) {

@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { Skill } from "../repo";
 import { maskText, namePattern } from "../text-correction-core";
 import { beispielNamenZeile } from "./beispielnamen";
-import { FORMAT_RULES } from "./features";
+import { FORMAT_RULES, formatGrenzen } from "./features";
 import { kiKategorien } from "./lernpaket";
 import { AufgabeMitThema, type Lernzettel } from "./stoffpaket";
 
@@ -123,5 +123,7 @@ export function nachschubText(a: NachschubAuftrag, namen: string[] = []): string
   z.push("", "Aufgaben: category aus dieser Liste, skill_ids aus der Liste der Fähigkeiten (sonst leer):");
   for (const c of kiKategorien(a.fach)) z.push(`- ${c.key}: ${c.label} – ${c.hint} (Format: ${c.formats.join(" oder ")})`);
   z.push("", FORMAT_RULES);
+  const grenzen = formatGrenzen(kiKategorien(a.fach));
+  if (grenzen) z.push(grenzen);
   return z.join("\n");
 }

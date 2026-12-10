@@ -390,7 +390,7 @@ export function gelesenerWeg(l: LesungZeile | undefined, task: Pick<TaskDraft, "
     }
   }
   if (falsch !== null && (falsch < 1 || falsch > l.weg.length)) falsch = null;
-  return { zeilen: l.weg, falsch, grund: l.bewertung === "teilweise" || l.bewertung === "falsch" ? l.grund : "" };
+  return { zeilen: l.weg, falsch, grund: l.bewertung === "teilweise" || l.bewertung === "falsch" ? l.grund : "", ...(l.unsicher ? { unsicher: true } : {}) };
 }
 
 /** Die Lesung, aus der eine Papierarbeit (auch ein Heft) übernommen wurde, je Aufgabe. */

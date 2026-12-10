@@ -17,7 +17,13 @@ export const istBewertung = (x: unknown): x is Bewertung => BEWERTUNGEN.includes
 
 /** Eine Aufgabe des Blatts, wie sie die Vorschau zeigt und der Lehrer sie übernimmt. */
 /** Der gelesene Rechenweg einer Aufgabe mit der ersten falschen Zeile (ab 1; lib/papier-einheit.ts `gelesenerWeg`). */
-export type GelesenerWeg = { zeilen: string[]; falsch: number | null; grund: string };
+export type GelesenerWeg = {
+  zeilen: string[];
+  falsch: number | null;
+  grund: string;
+  /** die Lesung selbst war unsicher (schwer lesbar): dann zeigt das Tablet die Zeile erst, wenn die Lehrkraft bewertet hat */
+  unsicher?: boolean;
+};
 
 export type BlattZeile = {
   nr: string;

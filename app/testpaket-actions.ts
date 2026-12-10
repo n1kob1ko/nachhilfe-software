@@ -43,7 +43,7 @@ export async function verschiebeTestAction(paketId: number, zurueck: string, for
   // die Zeile für neue Aufgaben trägt auch diese Meldung; läuft dort gerade etwas, bleibt dessen Stand stehen
   if (!nachschubLaeuft(p)) {
     if ("fehler" in out) setzeNachschub(paketId, { status: "fehler", was: "Test verschieben", seit, fehler: out.fehler });
-    else if (out.weg) setzeNachschub(paketId, { status: "fertig", was: `Der Test ist jetzt am ${datumLabel(out.datum)}`, seit, hinweis: `${out.weg === 1 ? "Ein Übungsblatt" : `${out.weg} Übungsblätter`} für zu Hause für die Tage ab dem neuen Termin ${out.weg === 1 ? "ist" : "sind"} weg.` });
+    else if (out.weg) setzeNachschub(paketId, { status: "fertig", was: `Der Test ist jetzt am ${datumLabel(out.datum)}.`, seit, hinweis: `${out.weg === 1 ? "Ein Übungsblatt für zu Hause war für einen Tag, an dem der Test schon vorbei ist. Es ist weg" : `${out.weg} Übungsblätter für zu Hause waren für Tage, an denen der Test schon vorbei ist. Sie sind weg`}, auch als Hausübung.` });
   }
   revalidatePath("/", "layout");
   redirect(ziel(zurueck, p.student_id, p.id));

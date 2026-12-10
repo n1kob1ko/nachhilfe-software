@@ -21,7 +21,7 @@ import { ohneReihenfolge } from "../math-text";
 import { maskText, namePattern } from "../text-correction-core";
 import type { TaskDraft } from "../tasks";
 import { beispielNamenZeile } from "./beispielnamen";
-import { aiTaskToDraft, FORMAT_RULES, TaskSchema } from "./features";
+import { aiTaskToDraft, FORMAT_RULES, formatGrenzen, TaskSchema } from "./features";
 import { dateiFelder, kiKategorien } from "./lernpaket";
 import { kartenAlsText, leseKarten, type EigeneKarte } from "../spielkarten-text";
 
@@ -182,9 +182,13 @@ export function einfacherGrund(grund: string): string {
     ? "Die Lösung der KI passt nicht zur Angabe"
     : /nicht lesen/.test(grund)
       ? "Die App kann das Ergebnis der KI nicht lesen"
-      : /fehlt|fehlen/.test(grund)
-        ? "Der KI-Aufgabe fehlt ein Teil (Angabe oder Lösung)"
-        : "Die App kann die Lösung der KI nicht sicher prüfen";
+      : /Lücken im Text/.test(grund)
+        ? "Im Lückentext der KI passen Lücken und Lösungen nicht zusammen"
+        : /fehlt|fehlen/.test(grund)
+          ? "Der KI-Aufgabe fehlt ein Teil (Angabe oder Lösung)"
+          : /passt nicht zum Typ|passt in keines der Formate/.test(grund)
+            ? "Die KI hat eine Aufgabenform gewählt, die es in diesem Fach in der App nicht gibt"
+            : "Die App kann die Lösung der KI nicht sicher prüfen";
   return `${warum}, darum hat die App die Aufgabe weggelassen.`;
 }
 
@@ -232,6 +236,8 @@ export function stoffpaketText(a: StoffpaketAuftrag, namen: string[] = []): stri
     z.push("", "Aufgaben: category aus dieser Liste, skill_ids aus der Liste der Fähigkeiten (sonst leer):");
     for (const c of kiKategorien(a.fach)) z.push(`- ${c.key}: ${c.label} – ${c.hint} (Format: ${c.formats.join(" oder ")})`);
     z.push("", FORMAT_RULES);
+    const grenzen = formatGrenzen(kiKategorien(a.fach));
+    if (grenzen) z.push(grenzen);
   }
   return z.join("\n");
 }
@@ -367,6 +373,8 @@ export function aufgabenAusKi(
     const d = aiTaskToDraft({ ...k, skill_ids: skills.map((s) => s.id) }, req, rng, typ, (r) => (grund ||= r));
     if (!d) {
       o.weggelassen.push(`${wo} fehlt: ${einfacherGrund(grund)}`);
+      // der genaue Grund fürs Protokoll des Servers (keine Namen: Fach, Platz der Aufgabe, Prüfregel)
+      console.info(`[ki-aufgabe] weggelassen (${o.fach}, ${wo}, ${k.category}/${k.format}): ${einzeilig(grund || "ohne Grund", 300)}`);
       return;
     }
     let t: TaskDraft;

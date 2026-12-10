@@ -150,7 +150,7 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
       {a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}
       {a.stufe === "stoff" && <StoffKarte unit={unit} student={student} name={name} hand={stoffHand} />}
       {a.stufe === "erklaeren" && <ErklaerenKarte unit={unit} a={a} name={name} folien={folien} />}
-      {a.stufe === "ueben" && <UebenKarte unit={unit} a={a} name={name} />}
+      {a.stufe === "ueben" && <UebenKarte unit={unit} a={a} name={name} mitFahrplan={Boolean(fahrplan)} />}
       {a.stufe === "schluss" && <SchlussKarte unit={unit} name={name} />}
 
       <form action={ansichtAction.bind(null, unit.id, true)} className="border-t border-line pt-2">
@@ -890,7 +890,7 @@ function PaketErklaeren({ unit, a, name, folien, paket, thema }: { unit: UnitVie
 
 // ---------- Üben ----------
 
-function UebenKarte({ unit, a, name }: { unit: UnitView; a: Ablauf; name: string }) {
+function UebenKarte({ unit, a, name, mitFahrplan = false }: { unit: UnitView; a: Ablauf; name: string; mitFahrplan?: boolean }) {
   const u = uebenStand(unit.id);
   const k = kurztestStand(unit.id);
   const schreiben = SCHREIB_FAECHER.has(unit.subject ?? "");
@@ -974,6 +974,16 @@ function UebenKarte({ unit, a, name }: { unit: UnitView; a: Ablauf; name: string
               Weiter zur Hausübung
             </Klein>
           </div>
+        </>
+      ) : mitFahrplan ? (
+        // Test steht an, in einem Fach ohne eigene Übungen der App: geübt wird mit den Blättern des Test-Pakets (Karte oben)
+        <>
+          <p className="text-[15px] text-ink-2" data-testid="ueben-fahrplan">
+            Was {name} als Nächstes übt, steht oben beim Test. Wenn ihr für heute fertig seid:
+          </p>
+          <Gross action={stufeAction.bind(null, unit.id, "schluss")} icon={<ArrowRight size={19} aria-hidden />} testid="weiter-schluss">
+            Weiter zum Schluss der Stunde
+          </Gross>
         </>
       ) : (
         <>

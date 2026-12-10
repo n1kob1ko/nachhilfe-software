@@ -73,7 +73,22 @@ der Kurzcheck, dann das schwächste Thema, am Ende der Probetest. Die Farbe steh
 - **Ein Test-Paket je Test.** Wird für denselben Test ein zweites gebaut, zeigen Heute, die Prüfung und die
   Einheit weiter das übernommene (`testpaketZu`). Erst wenn das neue übernommen ist, löst es das alte ab; dessen
   ungelöste Blätter für zu Hause fallen dann weg.
-- Kosten: die Schätzung im Formular rechnet beide Anfragen. Gemessen ist sie noch nicht.
+- **Rechnungen außerhalb von Mathematik.** Rechenweg- und Sachaufgaben (jede Zeile wird von der App geprüft) gibt
+  es nur in Mathematik. In jedem anderen Fach sagt die Anfrage das der KI (`formatGrenzen` in
+  `lib/ai/features.ts`), und eine Rechnung, die sie trotzdem als Rechenweg schickt, bleibt als Rechnung mit einer
+  Zahl als Ergebnis erhalten (Einheit in der Angabe, Weg in der Lösung). Vorher fielen solche Aufgaben weg: ein
+  Physik-Paket verlor 11 von 34 Aufgaben, der Probetest hatte noch 2 von 8 (Lauf mit echter KI, 10.12.2026).
+  Den genauen Grund jeder weggelassenen Aufgabe schreibt der Server ins Protokoll (`[ki-aufgabe] weggelassen …`).
+- **Ergebnis mit Einheit.** Bei einer Rechnung ist „20 km/h“ statt „20“ richtig (`zahlVorEinheit` in
+  `lib/tasks.ts`); die App prüft die Zahl, nicht die Einheit. „m/s“ steht in der Angabe wie „km/h“ in der Zeile,
+  nicht mit Bruchstrich.
+- **Dokumentation.** Eine Einheit, in der nur mit dem Test-Paket geübt wurde, steht mit dem Fach des Pakets und
+  seinen Themen in der Dokumentation, auch wenn im Stundenplan ein anderes Fach steht (`buildUnitReport` in
+  `lib/learning.ts`: Fach vom Blatt, Thema von der Aufgabe, wenn es keine Fähigkeit gibt).
+- Kosten, gemessen am 10.12.2026 mit claude-sonnet-5-5 (drei Test-Pakete, Geografie und Physik): ein Test-Paket
+  0,29 bis 0,34 $ mit der zweiten Prüfung und 2,5 bis 3 Minuten; 6 neue Aufgaben zu einem Thema 0,07 $ und etwa
+  30 Sekunden; Übungsblätter für 2 Tage 0,09 $ und etwa 40 Sekunden; ein Heft mit 5 Aufgaben lesen 0,02 $ und
+  9 Sekunden. Eine ganze Stunde mit allem lag bei 0,45 bis 0,50 $.
 
 ## Der Test-Fahrplan: von der ersten Stunde bis zum Test
 
@@ -127,6 +142,10 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
   (Rechenweg mit Angabe), gilt ihre Zeile. Der Schüler sieht „Schau dir Zeile 2 an“, die Lehrkraft den ganzen
   gelesenen Weg mit der markierten Zeile (auch bei einem fotografierten Blatt). Das Tablet zählt je Aufgabe die
   Zeit (Pausen über 2 Minuten nicht) und wie oft radiert wurde; die Zeit steht an der Antwort.
+  Solange die Lehrkraft eine Aufgabe noch bewertet („teilweise oder falsch?“), sieht der Schüler die Zeile
+  schon, wenn die Lesung klar war. Die letzten Striche werden auch gespeichert, wenn das Tablet zugeklappt wird.
+- **Üben ohne eigene Aufgaben der App.** In einem Fach ohne Lehrplan zeigt die Stufe „Üben“ auf den Test-Fahrplan
+  darüber und führt mit einem Knopf zum Schluss der Stunde (vorher stand dort „Es gibt noch kein Thema“).
 - **Kurzcheck: „Weiß ich nicht“.** Statt zu raten; zählt als nicht gekonnt und steht in der Ampel eigens da.
 
 ## Noch nicht gebaut
@@ -134,4 +153,5 @@ Begriffe in [CONTEXT.md](../CONTEXT.md): **Test-Fahrplan**, **Nächster Schritt*
 Mehrere Tests desselben Schülers teilen sich die Einheiten noch nicht untereinander auf (jeder Test rechnet mit
 allen Einheiten bis zu seinem Tag). Eine eigene Seite „Nutzung“ gibt es nicht. Wird die Prüfung gelöscht, bleibt
 das Test-Paket beim Schüler stehen, aber ohne Fahrplan. Die Schwellen der Ampel (sicher ab 80 %) und die
-Zahlen (5 Aufgaben je Tag, höchstens 6 Tage) sind Annahmen und noch an keinem echten Test gemessen.
+Zahlen (5 Aufgaben je Tag, höchstens 6 Tage) sind Annahmen und noch an keinem echten Test gemessen. Gibt ein
+Schüler ein leeres Heft ab, gilt das Übungsblatt als gemacht, ohne dass eine Antwort zählt.
