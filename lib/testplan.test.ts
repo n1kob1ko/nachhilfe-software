@@ -344,6 +344,20 @@ test("practice sheets for home: one per day until the test, weak topics in turn,
   assert.deepEqual(ns.zumMitgeben(paket(), tag(5)), [], "nothing is given twice");
   assert.ok("fehler" in ns.gibMit(paket().id, { heute: tag(5) }));
 
+  // every sheet for home can be photographed („Hausübung zurück“), also when the student has four other open homeworks:
+  // only those are cut to the newest three
+  const pe = await import("./papier-einheit");
+  const andere = [1, 2, 3, 4].map((i) => {
+    const ws = repo.createWorksheet(
+      { title: `Hausübung ${i}`, subject: "Mathematik", grade: 6, school_type: "Mittelschule", klasse: 2, topic: "Brüche", difficulty: "mittel", task_type: "calc", kind: "uebung", source: "manuell", skill_ids: [KUE], status: "freigegeben", student_id: sid },
+      [{ type: "calc" as const, skillId: KUE, difficulty: "mittel" as const, prompt: `Kürze: ${i * 2}/${i * 4}`, data: {}, answer: { accepted: ["1/2"], mode: "value" as const }, solution: "", hints: [], errorMap: [] }],
+    );
+    return repo.addHomework({ student_id: sid, subject: "Mathematik", description: `Hausübung ${i}`, due_date: tag(6), status: "offen", notes: "", assignment_id: repo.assignWorksheet(ws, sid, "", null) });
+  });
+  const zumFoto = pe.blaetterOhneEinheit(sid).filter((b) => b.homeworkId);
+  assert.deepEqual(hu.map((h) => zumFoto.some((b) => b.homeworkId === h.id)), [true, true], "both sheets for home can be read from a photo");
+  assert.equal(zumFoto.filter((b) => andere.includes(b.homeworkId!)).length, 3);
+
   // solved at home (in the app or read from a photo, both write answers to this assignment): the Ampel counts them
   const erstes = hu.find((h) => h.due_date === tag(6))!;
   const blattId = repo.getAssignment(erstes.assignment_id!)!.worksheet_id;

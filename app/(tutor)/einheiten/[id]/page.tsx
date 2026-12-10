@@ -54,6 +54,8 @@ import { MinitestKarte } from "@/components/MinitestKarte";
 import { SchuelerNotizAnzeige } from "@/components/SchuelerNotiz";
 import { hatInhalt, notizZuEinheit } from "@/lib/schueler-notiz";
 import * as repo from "@/lib/repo";
+import { TestAbschluss } from "@/components/test/TestFahrplan";
+import { aktiveFahrplaene } from "@/lib/testplan";
 import { requireTeacher } from "@/lib/auth";
 import { zeitfenster } from "@/lib/planung/heute";
 import { dayOf, pruefungsHinweise } from "@/lib/exams";
@@ -342,6 +344,8 @@ export default async function UnitPage({ params, searchParams }: { params: Promi
   // Hausübung vorbereitet (lib/hausuebung.ts): der Vorschlag aus den Ergebnissen, nur für die Lehrkraft der Einheit; fehlen Aufgaben und
   // reicht das KI-Budget der Einheit, erstellt die KI sie nach dem Zeigen (immer erst als Vorschau „ungeprüft“)
   const hu = lesson && mayManage && unit.status === "beendet" ? hausuebungDerEinheit(unit.id) : null;
+  // der nächste Test dieses Schülers mit übernommenem Test-Paket: sein Abschluss steht beim Abschluss der Einheit
+  const fahrplanNach = lesson && mayManage && unit.status === "beendet" ? (aktiveFahrplaene(student.id)[0] ?? null) : null;
   const huZeigen = hu !== null && vorschlagZeigen(hu, unit.ended_at);
   if (hu && huZeigen && hu.status === "vorschlag" && hu.ki.erlaubt && hu.ki.automatisch) after(() => kiAutomatisch(unit.id));
   // Audit 2026-11-07: zu früh auf „Einheit beenden“ getippt? Bis FORTSETZEN_MINUTEN danach läuft die Einheit weiter (lib/units.ts)
@@ -450,6 +454,12 @@ export default async function UnitPage({ params, searchParams }: { params: Promi
                   </p>
                 </div>
                 <ZuBewertenListe zeilen={offen} bewerten={mayManage} />
+              </div>
+            )}
+            {/* Test steht an (lib/testplan.ts): die Ampel nach der Stunde, mündlich Geübtes und die Übungsblätter bis zum Test */}
+            {fahrplanNach && (
+              <div className="mt-6" data-testid="abschluss-test">
+                <TestAbschluss f={fahrplanNach} name={first(student.name)} zurueck={`/einheiten/${unit.id}`} />
               </div>
             )}
             {hu && huZeigen && <HausuebungKarte v={hu} name={first(student.name)} fehler={sp.hausuebung ?? null} eigenerKnopf={Boolean(lesson.reviewed_at)} />}

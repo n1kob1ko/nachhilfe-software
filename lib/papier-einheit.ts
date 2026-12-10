@@ -170,6 +170,12 @@ function probenDes(student: repo.Student, gesehen = new Set<number>()): PapierBl
 const HAUSUEBUNGEN = 3;
 
 /**
+ * Ein Übungsblatt für zu Hause aus einem Test-Paket (`settings.stoffpaket.rolle = "tag"`, lib/testpaket-nachschub.ts): bis zu sechs
+ * davon gehen auf einmal mit, eines je Tag bis zum Test. Jedes muss fotografiert werden können, also zählen sie nicht zur Grenze.
+ */
+const istTagblatt = (w: repo.Worksheet) => json<{ stoffpaket?: { rolle?: string } }>(w.settings ?? "", {}).stoffpaket?.rolle === "tag";
+
+/**
  * Hausübung zurück (E2, lib/hausuebung-zurueck.ts): die Hausübungen dieses Schülers mit Übung und noch offenen Aufgaben, die neuesten
  * zuerst. Auf Papier gemacht, wird das Blatt fotografiert und gegen seine Aufgaben gelesen wie jedes andere.
  */
@@ -177,16 +183,20 @@ function hausuebungenDes(student: repo.Student, gesehen = new Set<number>()): Pa
   const rows = db()
     .prepare(
       `SELECT h.id AS homework_id, a.id AS assignment_id, a.worksheet_id, a.assigned_at FROM homework h JOIN assignments a ON a.id = h.assignment_id
-       WHERE h.student_id = ? AND a.student_id = h.student_id AND a.archived_at IS NULL AND a.completed_at IS NULL ORDER BY a.assigned_at DESC, h.id DESC LIMIT 10`,
+       WHERE h.student_id = ? AND a.student_id = h.student_id AND a.archived_at IS NULL AND a.completed_at IS NULL ORDER BY a.assigned_at DESC, h.id DESC LIMIT 30`,
     )
     .all(student.id) as { homework_id: number; assignment_id: number; worksheet_id: number; assigned_at: string }[];
   const out: PapierBlatt[] = [];
+  let andere = 0;
   for (const r of rows) {
-    if (out.length >= HAUSUEBUNGEN || gesehen.has(r.worksheet_id)) continue;
+    if (gesehen.has(r.worksheet_id)) continue;
     const w = repo.getWorksheet(r.worksheet_id);
+    const tag = !!w && istTagblatt(w);
+    if (!tag && andere >= HAUSUEBUNGEN) continue;
     const b = w ? blattAus(w, student, "hausuebung", r.assigned_at, r.assignment_id) : null;
     if (!b) continue;
     gesehen.add(r.worksheet_id);
+    if (!tag) andere++;
     out.push({ ...b, homeworkId: r.homework_id });
   }
   return out;
