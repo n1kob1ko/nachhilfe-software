@@ -15,7 +15,9 @@
  * - richtig ist eine Antwort nur ohne angesehene Lösung;
  * - **offen**: noch nichts bearbeitet · **sicher**: mindestens 2 Aufgaben und mindestens 85 % richtig · **wackelt**: mindestens
  *   die Hälfte richtig (oder erst eine einzige Aufgabe, und die richtig) · **fehlt**: weniger als die Hälfte.
+ * - „Weiß ich nicht“ im Kurzcheck ist eine Antwort wie jede falsche, steht aber eigens da: dort fehlt Wissen, kein Flüchtigkeitsfehler.
  */
+import { WEISS_NICHT } from "./blatt";
 import { db } from "./db";
 import * as repo from "./repo";
 import { getStoffpaket, listStoffpakete, type Stoffpaket } from "./stoffpaket";
@@ -43,6 +45,8 @@ export type ThemaStand = {
   ms: number;
   /** wie oft eine Hilfe geholt wurde */
   hilfen: number;
+  /** bei so vielen Aufgaben war die letzte Antwort „Weiß ich nicht“ (Kurzcheck, lib/blatt.ts) */
+  weissNicht: number;
   /** wann zuletzt geantwortet wurde (UTC, wie in der Datenbank) */
   zuletzt: string | null;
 };
@@ -63,7 +67,7 @@ export function farbeAus(gezaehlt: number, richtig: number): Farbe {
   return quote >= WACKELT_AB ? "wackelt" : "fehlt";
 }
 
-type Antwort = { task_id: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number };
+type Antwort = { task_id: number; correct: number; solution_viewed: number; time_ms: number; hints_used: number; created_at: string; id: number; error_label: string | null };
 
 /** Die Ampel eines Test-Pakets. Ohne Themen der KI steht der ganze Stoff als ein Thema da. */
 export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" | "fach" | "uebung_id" | "test_id" | "vorbereitung_id">): Ampel {
@@ -77,7 +81,7 @@ export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" |
   const ids = aufgaben.map((a) => a.id);
   const antworten = ids.length
     ? (db()
-        .prepare(`SELECT id, task_id, correct, solution_viewed, time_ms, hints_used, created_at FROM attempts WHERE student_id = ? AND task_id IN (${ids.map(() => "?").join(",")}) AND ${repo.COUNTED} ORDER BY created_at, id`)
+        .prepare(`SELECT id, task_id, correct, solution_viewed, time_ms, hints_used, created_at, error_label FROM attempts WHERE student_id = ? AND task_id IN (${ids.map(() => "?").join(",")}) AND ${repo.COUNTED} ORDER BY created_at, id`)
         .all(p.student_id, ...ids) as Antwort[])
     : [];
   // je Aufgabe: die letzte Antwort entscheidet, Zeit und Hilfen zählen von allen
@@ -104,6 +108,7 @@ export function ampelVon(p: Pick<Stoffpaket, "student_id" | "themen" | "thema" |
       richtig,
       ms: getan.reduce((s, x) => s + x.ms, 0),
       hilfen: getan.reduce((s, x) => s + x.hilfen, 0),
+      weissNicht: getan.filter((x) => x.letzte.error_label === WEISS_NICHT).length,
       zuletzt: letzte[0]?.letzte.created_at ?? null,
     };
   });

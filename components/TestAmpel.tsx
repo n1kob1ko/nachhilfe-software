@@ -57,7 +57,7 @@ export function TestAmpel({ ampel, kurz }: { ampel: Ampel; kurz?: boolean }) {
             </div>
             <p className="num text-[13px] text-ink-2">
               {t.gezaehlt
-                ? `${t.richtig} von ${t.gezaehlt} richtig${t.bearbeitet > t.gezaehlt ? ` (die letzten ${t.gezaehlt} von ${t.bearbeitet})` : ""} · ${minuten(t.ms)}${t.hilfen ? ` · ${t.hilfen} ${t.hilfen === 1 ? "Hilfe" : "Hilfen"}` : ""} · ${t.aufgaben - t.bearbeitet} noch offen`
+                ? `${t.richtig} von ${t.gezaehlt} richtig${t.bearbeitet > t.gezaehlt ? ` (die letzten ${t.gezaehlt} von ${t.bearbeitet})` : ""} · ${minuten(t.ms)}${t.hilfen ? ` · ${t.hilfen} ${t.hilfen === 1 ? "Hilfe" : "Hilfen"}` : ""}${t.weissNicht ? ` · ${t.weissNicht}× „Weiß ich nicht“` : ""} · ${t.aufgaben - t.bearbeitet} noch offen`
                 : t.aufgaben
                   ? `${t.aufgaben} Aufgaben, noch keine beantwortet`
                   : "dazu gibt es in diesem Paket keine Aufgabe"}

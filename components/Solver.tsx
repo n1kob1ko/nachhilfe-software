@@ -95,7 +95,7 @@ export type ClientTask = {
   finished: { correct: boolean | null; solution: string; review?: string | null; sample?: string | null; given?: string | null; expected?: string | null; math?: MathView | null } | null;
 };
 
-type AnswerInput = { assignmentId: number; taskId: number; answer: string; timeMs: number; activeMs: number; hintsUsed: number; giveUp?: boolean; leer?: boolean; submissionId: string };
+type AnswerInput = { assignmentId: number; taskId: number; answer: string; timeMs: number; activeMs: number; hintsUsed: number; giveUp?: boolean; leer?: boolean; weissNicht?: boolean; submissionId: string };
 
 /** Ganzes Blatt im Test: so gibt das Blatt eine Aufgabe mit „Blatt abgeben“ ab (lib/blatt.ts). */
 type BlattAufgabe = { bereit: () => boolean; senden: (leer: boolean) => void };
@@ -916,7 +916,7 @@ function TaskCard({
     [via, token, test],
   );
 
-  const send = (extra: { giveUp?: boolean; leer?: boolean } = {}) => {
+  const send = (extra: { giveUp?: boolean; leer?: boolean; weissNicht?: boolean } = {}) => {
     // still waiting to be sent: the same submission again, not a second attempt
     if (unsent && unsent.input.answer === answer && Boolean(unsent.input.giveUp) === Boolean(extra.giveUp)) {
       deliver(unsent.input);
@@ -934,13 +934,17 @@ function TaskCard({
   // ganzes Blatt im Test: das Blatt gibt diese Aufgabe mit „Blatt abgeben“ ab
   const sendRef = useRef(send);
   sendRef.current = send;
+  // „Weiß ich nicht“ (lib/blatt.ts): gewählt statt geraten; die Aufgabe gilt dann als bereit und wird so abgegeben
+  const [weissNicht, setWeissNicht] = useState(false);
+  const weissRef = useRef(weissNicht);
+  weissRef.current = weissNicht;
   const bereitRef = useRef(ausgefuellt);
-  bereitRef.current = ausgefuellt;
+  bereitRef.current = ausgefuellt || weissNicht;
   const melde = blatt?.melde;
   useEffect(() => {
     if (!melde) return;
     if (final) return melde(task.id, null);
-    melde(task.id, { bereit: () => bereitRef.current, senden: (leer) => sendRef.current(leer ? { leer: true } : {}) });
+    melde(task.id, { bereit: () => bereitRef.current, senden: (leer) => sendRef.current(weissRef.current ? { weissNicht: true } : leer ? { leer: true } : {}) });
     return () => melde(task.id, null);
   }, [melde, final, task.id]);
 
@@ -1599,6 +1603,21 @@ function TaskCard({
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => deliver(unsent.input)}>
               Nochmal senden
             </button>
+          </div>
+        )}
+
+        {blatt && test && !final && (
+          <div className="mt-4">
+            <button
+              type="button"
+              aria-pressed={weissNicht}
+              onClick={() => setWeissNicht((w) => !w)}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-[15px] font-semibold ${weissNicht ? "border-accent bg-accent-wash text-accent" : "border-line-strong bg-surface text-ink-2"}`}
+              data-testid="weiss-nicht"
+            >
+              {weissNicht ? <Check size={16} aria-hidden /> : null} Weiß ich nicht
+            </button>
+            {weissNicht && <span className="ml-3 text-[14px] text-ink-2">Das ist in Ordnung. Du kannst es noch ändern.</span>}
           </div>
         )}
 

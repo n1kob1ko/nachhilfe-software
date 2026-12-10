@@ -323,7 +323,8 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   assert.equal(a.aufgaben, 28);
   assert.match(tp.naechsterSchritt(a), /Zuerst der Kurzcheck/);
 
-  let uhr = Date.parse("2026-12-10T10:00:00Z");
+  // the invented answers lie in the past, so that a real submit further down is the newest
+  let uhr = Date.now() - 5 * 86_400_000;
   const antworte = (zuweisung: number, taskId: number, richtig: boolean, o: { loesung?: boolean; ms?: number; hilfen?: number } = {}) => {
     uhr += 60_000;
     repo.recordAttempt({ assignment_id: zuweisung, task_id: taskId, student_id: sid, skill_id: KUE, attempt_no: 1, answer: richtig ? "2/3" : "1/3", correct: richtig ? 1 : 0, final: 1, time_ms: o.ms ?? 30_000, hints_used: o.hilfen ?? 0, solution_viewed: o.loesung ? 1 : 0, error_label: null, feedback: "", created_at: new Date(uhr).toISOString().slice(0, 19).replace("T", " ") });
@@ -372,6 +373,24 @@ test("the Ampel per topic counts what the student really did: last answer per ta
   uhr += 60_000;
   repo.recordAttempt({ assignment_id: ueben, task_id: offen.id, student_id: sid, skill_id: KUE, attempt_no: 1, answer: "?", correct: 0, final: 1, time_ms: 1000, hints_used: 0, solution_viewed: 0, error_label: null, feedback: "", review: "offen" });
   assert.equal(tp.ampelVon(p).themen.find((t) => t.thema === "Vergleichen")!.bearbeitet, 2);
+
+  // „Weiß ich nicht“ in the Kurzcheck (lib/blatt.ts): through the real submit, in a test on the whole sheet
+  const { submitAnswer } = await import("./service");
+  const dritter = repo.assignWorksheet(p.vorbereitung_id!, sid);
+  assert.equal(repo.getAssignment(dritter)!.mode, "test");
+  const token = repo.getStudent(sid)!.access_token;
+  const res = await submitAnswer({ token, assignmentId: dritter, taskId: v1.id, answer: "", timeMs: 4000, hintsUsed: 0, weissNicht: true, submissionId: "weiss-1-xxxxxxxxxxxxxxxx" });
+  assert.deepEqual([res.correct, res.final], [false, true]);
+  const gespeichert = repo.listAttemptsForAssignment(dritter).at(-1)!;
+  assert.deepEqual([gespeichert.answer, gespeichert.error_label, gespeichert.correct, gespeichert.final], ["(weiß ich nicht)", "weiß ich nicht", 0, 1]);
+  a = tp.ampelVon(p);
+  assert.equal(stand("Vergleichen").weissNicht, 1, "it is the last answer of that task now, and it is not right");
+  assert.equal(stand("Vergleichen").richtig, 0);
+  // outside a test the flag does nothing: the answer is checked as usual
+  const normal = await submitAnswer({ token, assignmentId: ueben, taskId: je("Kürzen", u)[0].id, answer: "2/3", timeMs: 4000, hintsUsed: 0, weissNicht: true, submissionId: "weiss-2-xxxxxxxxxxxxxxxx" });
+  assert.equal(normal.correct, true);
+  uhr = Date.now() + 60_000;
+  antworte(nochmal, v1.id, true);
 
   // everything sicher: the Probetest is next
   for (const t of je("Vergleichen", u)) antworte(ueben, t.id, true);
