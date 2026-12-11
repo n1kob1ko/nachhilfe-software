@@ -79,6 +79,8 @@ import { ROLLE_SATZ } from "@/lib/pruefungsstoff";
 import { tagMonat } from "@/lib/vorbereitung-auto";
 import { druckLinkZumFotografieren } from "@/lib/arbeitsblatt";
 import { KiGrenzeHinweis } from "@/components/cockpit/Cockpit";
+import { BikoKarte } from "@/components/einheit/BikoKarte";
+import { lese as leseBiko } from "@/lib/biko-unterricht";
 
 const first = (n: string) => n.split(" ")[0];
 const skillName = (id: string | null) => (id ? (repo.getSkill(id)?.name ?? id) : "");
@@ -91,8 +93,12 @@ const SCHREIB_FAECHER = new Set(["Deutsch", "Englisch"]);
  *   Start ─┬─ Weiter mit dem Stoff vom letzten Mal → Kurztest → Üben → Hausübung
  *          └─ Neues Thema → Stoff (Fotos) → Erklären (Sprechtext, Präsentation, Fragen) → Üben → Hausübung
  */
-export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { unit: UnitView; student: repo.Student; folien: number | null; stoffHand?: boolean }) {
+export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko = false }: { unit: UnitView; student: repo.Student; folien: number | null; stoffHand?: boolean; biko?: boolean }) {
   const a = leseAblauf(unit.id);
+  // „Biko unterrichtet“ (lib/biko-unterricht.ts): ist Biko an, steht seine Karte oben, und die Karte der Stufe kommt nur, wenn
+  // Biko die Lehrkraft braucht (Weg wählen, Stoff hochladen). Den Schalter sieht vorerst nur die Verwaltung (`biko`).
+  const b = leseBiko(unit.id);
+  const bikoFuehrt = b.an && !b.daten.braucht;
   const name = first(student.name);
   const stufen = stufenFuer(a.weg);
   const jetzt = stufen.indexOf(a.stufe);
@@ -146,12 +152,16 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false }: { u
         </p>
       )}
 
-      {a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} mitFahrplan={Boolean(fahrplan)} />}
-      {a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}
-      {a.stufe === "stoff" && <StoffKarte unit={unit} student={student} name={name} hand={stoffHand} />}
-      {a.stufe === "erklaeren" && <ErklaerenKarte unit={unit} a={a} name={name} folien={folien} />}
-      {a.stufe === "ueben" && <UebenKarte unit={unit} a={a} name={name} mitFahrplan={Boolean(fahrplan)} />}
-      {a.stufe === "schluss" && <SchlussKarte unit={unit} name={name} />}
+      {b.an && <BikoKarte unit={unit} />}
+
+      {!bikoFuehrt && a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} mitFahrplan={Boolean(fahrplan)} />}
+      {!bikoFuehrt && a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}
+      {!bikoFuehrt && a.stufe === "stoff" && <StoffKarte unit={unit} student={student} name={name} hand={stoffHand} />}
+      {!bikoFuehrt && a.stufe === "erklaeren" && <ErklaerenKarte unit={unit} a={a} name={name} folien={folien} />}
+      {!bikoFuehrt && a.stufe === "ueben" && <UebenKarte unit={unit} a={a} name={name} mitFahrplan={Boolean(fahrplan)} />}
+      {!bikoFuehrt && a.stufe === "schluss" && <SchlussKarte unit={unit} name={name} />}
+
+      {!b.an && (biko || b.anSeit) && <BikoKarte unit={unit} />}
 
       <form action={ansichtAction.bind(null, unit.id, true)} className="border-t border-line pt-2">
         <button className="treffer mx-auto flex min-h-[44px] items-center gap-2 text-[14.5px] text-ink-2 hover:text-ink" data-testid="mehr-werkzeuge">

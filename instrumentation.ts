@@ -21,6 +21,18 @@ export async function register() {
   sweep();
   setInterval(sweep, 5 * 60_000).unref();
 
+  // „Biko unterrichtet“ (lib/biko-unterricht.ts): Einheiten, in denen Biko gerade führt, alle paar Sekunden einen Takt weiter
+  // (Stoff fertig, Übung fertig, Zeit um), auch wenn gerade niemand eine Seite offen hat. Ohne solche Einheit: eine Abfrage.
+  const { bikoTick } = await import("./lib/biko-unterricht");
+  let bikoLaeuft = false;
+  setInterval(() => {
+    if (bikoLaeuft) return;
+    bikoLaeuft = true;
+    bikoTick()
+      .catch((e) => console.error("Biko unterrichtet, Takt fehlgeschlagen:", e))
+      .finally(() => (bikoLaeuft = false));
+  }, 5_000).unref();
+
   if (process.env.NODE_ENV !== "production") return;
   const { accountsOnPublicDefault } = await import("./lib/db");
   const { defaultPasswordBlocked } = await import("./lib/password");
