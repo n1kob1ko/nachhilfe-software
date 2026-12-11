@@ -5,6 +5,7 @@ import { WortSchloss } from "@/components/lernen/WortSchloss";
 import { PhantomSpiel } from "@/components/lernen/PhantomSpiel";
 import { BlattSpiel } from "@/components/lernen/BlattSpiel";
 import { EuropaSpiel } from "@/components/lernen/EuropaSpiel";
+import { FederWacht } from "@/components/lernen/FederWacht";
 import { BioLabor } from "@/components/lernen/BioLabor";
 import { BioTest } from "@/components/lernen/BioTest";
 import { OesterreichSpiel } from "@/components/lernen/OesterreichSpiel";
@@ -14,6 +15,7 @@ import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
 import { Reported } from "@/components/lernen/reported/Reported";
 import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
+import { federGeloescht, federSchluessel, federStand } from "@/lib/federwacht";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
@@ -30,6 +32,10 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
   const { art: gewuenscht, von, modus, thema, teil, weiter } = await searchParams;
   const student = repo.getStudentByToken(token);
   if (!student) notFound();
+  // Federwacht (lib/federwacht.ts): nikos Vogel-Spiel, nur zum Spielen; es braucht weder Stoff noch Lernstand
+  if (modus === "feder" || gewuenscht === "feder") {
+    return <FederWacht token={token} schluessel={federSchluessel(student.id)} stand={federStand(student.id)} geloescht={federGeloescht(student.id)} zurueck={von === "start" ? `/lernen/${token}` : `/lernen/${token}/spiele`} />;
+  }
   const heute = wienerDatum();
   const analyse = analyzeStudent(student.id);
   const lernstand = new Map((analyse?.skills ?? []).map((s) => [s.skill.id, s.mastery]));

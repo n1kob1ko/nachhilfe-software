@@ -591,6 +591,7 @@ export const SPIEL_SEIT: Record<string, string> = {
   satzglieder: "2026-11-27",
   nomen: "2026-11-27",
   lernwoerter: "2026-11-27",
+  feder: "2026-12-11",
 };
 
 /** Steht das Spiel seit höchstens 14 Tagen in der App? `heute` als JJJJ-MM-TT (Wien). */

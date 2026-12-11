@@ -116,6 +116,8 @@ export function NeueVersion({ version }: { version: string }) {
     document.addEventListener("input", eingabe, true);
     document.addEventListener("pointerdown", aktiv, true);
     document.addEventListener("keydown", aktiv, true);
+    // ein Spiel in einem Rahmen (components/lernen/FederWacht.tsx) meldet sein Tippen so: es kommt hier sonst nicht an
+    window.addEventListener("dreamstudy-aktiv", aktiv);
     document.addEventListener("click", klick, true);
     window.addEventListener("unhandledrejection", onRejection);
     window.addEventListener("error", onError);
@@ -127,6 +129,7 @@ export function NeueVersion({ version }: { version: string }) {
       document.removeEventListener("input", eingabe, true);
       document.removeEventListener("pointerdown", aktiv, true);
       document.removeEventListener("keydown", aktiv, true);
+      window.removeEventListener("dreamstudy-aktiv", aktiv);
       document.removeEventListener("click", klick, true);
       window.removeEventListener("unhandledrejection", onRejection);
       window.removeEventListener("error", onError);

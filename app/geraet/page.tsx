@@ -15,7 +15,9 @@ import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
 import { Funktionen } from "@/components/lernen/funktionen/Funktionen";
 import { Reported } from "@/components/lernen/reported/Reported";
 import { EuropaSpiel } from "@/components/lernen/EuropaSpiel";
-import { SpieleListe } from "@/components/lernen/SpieleListe";
+import { FederWacht } from "@/components/lernen/FederWacht";
+import { FederKachel, SpieleListe } from "@/components/lernen/SpieleListe";
+import { federGeloescht, federKurz, federSchluessel, federStand } from "@/lib/federwacht";
 import { Duell } from "@/components/lernen/Duell";
 import { TabletDuellRuf, TabletDuellStart } from "@/components/device/TabletDuell";
 import { duellSicht, duellTeilnehmer, wartendesLiveDuell } from "@/lib/duelle";
@@ -130,7 +132,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
   // a Textarbeit of this student: written here, saved continuously
   const text = view.kind === "text" && !onLaptop ? unitText(unit, view.textId) : null;
 
-  const aufAufgaben = view.kind !== "tafel" && view.kind !== "praesentation" && view.kind !== "spiele" && view.kind !== "spiel" && view.kind !== "glas" && view.kind !== "wort" && view.kind !== "phantom" && view.kind !== "blatt" && view.kind !== "europa" && view.kind !== "bio" && view.kind !== "biotest" && view.kind !== "verstehen" && view.kind !== "duell";
+  const aufAufgaben = view.kind !== "tafel" && view.kind !== "praesentation" && view.kind !== "spiele" && view.kind !== "spiel" && view.kind !== "glas" && view.kind !== "wort" && view.kind !== "phantom" && view.kind !== "blatt" && view.kind !== "europa" && view.kind !== "bio" && view.kind !== "biotest" && view.kind !== "feder" && view.kind !== "verstehen" && view.kind !== "duell";
   let content: React.ReactNode;
   if (onLaptop) {
     content = (
@@ -275,6 +277,9 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
     ) : (
       <p className="panel px-5 py-5 text-[16px] text-ink-2">Das gibt es für diesen Schüler gerade nicht.</p>
     );
+  } else if (view.kind === "feder") {
+    // Federwacht am Tablet: der Spielstand gehört dem Schüler der Einheit, nicht dem Gerät
+    content = <FederWacht key={student.id} token="" amTablet schluessel={federSchluessel(student.id)} stand={federStand(student.id)} geloescht={federGeloescht(student.id)} zurueck="/geraet/ansicht?zu=spiele" />;
   } else if (view.kind === "europa") {
     // Europa am Tablet: gezählt für den Schüler der Einheit
     const heute = wienerDatum();
@@ -373,12 +378,14 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
               const w = biotestWahl(student, heute);
               return w ? { href: "/geraet/ansicht?zu=biotest", grund: w.grund, sicher: biotestStand(student.id).sicher.length } : undefined;
             })()} europa={{ href: "/geraet/ansicht?zu=europa", grund: europaWahl(student, heute).grund, erobert: Object.values(europaSitzt(student.id)).filter((t) => t.length === 3).length }}
+            feder={{ href: "/geraet/ansicht?zu=feder", ...federKurz(federStand(student.id)) }}
           />
         </div>
       ) : (
         <>
           {duellStart}
           <p className="panel px-5 py-5 text-[16px] text-ink-2">Für deine Fächer gibt es noch kein Spiel.</p>
+          <FederKachel href="/geraet/ansicht?zu=feder" {...federKurz(federStand(student.id))} heute={heute} className="mt-3" />
         </>
       );
   } else if (view.kind === "praesentation") {
@@ -499,8 +506,8 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
             {!onLaptop && (
               <a
                 href="/geraet/ansicht?zu=spiele"
-                aria-current={view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "verstehen" ? "page" : undefined}
-                className={`flex min-h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "verstehen" ? "bg-surface shadow-[var(--shadow-card)]" : "text-ink-2"}`}
+                aria-current={view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "feder" || view.kind === "verstehen" ? "page" : undefined}
+                className={`flex min-h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${view.kind === "spiele" || view.kind === "spiel" || view.kind === "duell" || view.kind === "glas" || view.kind === "wort" || view.kind === "phantom" || view.kind === "blatt" || view.kind === "europa" || view.kind === "bio" || view.kind === "biotest" || view.kind === "feder" || view.kind === "verstehen" ? "bg-surface shadow-[var(--shadow-card)]" : "text-ink-2"}`}
                 data-testid="geraet-spiele"
               >
                 <Gamepad2 size={18} aria-hidden /> Spiele

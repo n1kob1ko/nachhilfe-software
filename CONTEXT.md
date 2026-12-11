@@ -372,6 +372,11 @@ verschwinden. Neue Teile gibt es für eine Karte aus einem Spiel des Stoffs; dre
 Blitz (räumt 3 × 3 Felder frei). Gezählt wird wie im **Endlos-Modus**, dazu Punkte und ein Rekord über alle Spiele.
 _Avoid_: Block Blast, Tetris, Puzzle
 
+**Federwacht**:
+Nikos Vogel-Spiel in der Schüler-App und am Schüler-Tablet: Vögel verschmelzen und das Nest verteidigen. Das einzige
+Spiel ohne Stoff: keine Fragen, kein Lernstand, keine Bestenliste. Der Spielstand hängt am Schüler, nicht am Gerät.
+_Avoid_: Lernspiel (für Federwacht), Tower Defense
+
 **Spielkarten**:
 Eigener Stoff eines Schülers für die **Lernspiele**, in jedem Fach: Fragen mit einer richtigen und falschen Antworten
 oder eine Reihenfolge, als Text geschrieben oder bei „Stoff vorbereiten“ von der KI vorgeschlagen. In der Schüler-App
