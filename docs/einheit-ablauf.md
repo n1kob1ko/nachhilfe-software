@@ -2,6 +2,8 @@
 
 niko, 26.11.2026: „Es ist gerade zu viel drauf. Die Lehrer sind nicht wirklich gut mit der Technik. Der Ablauf soll klar und einfach sein.“
 
+Dieselben Schritte kann Biko für die Lehrkraft tippen („Biko starten“ in der Einheit): docs/biko-unterricht.md.
+
 Eine laufende Einheit zeigt oben die Stufen und darunter **eine** Karte mit **einem** großen Knopf:
 
 ```
