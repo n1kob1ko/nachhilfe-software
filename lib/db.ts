@@ -1649,6 +1649,27 @@ CREATE TABLE IF NOT EXISTS einheit_ablauf (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- „Biko unterrichtet“ (lib/biko-unterricht.ts, niko 11.12.2026: „es soll wie ein eigener Lehrer funktionieren, ich bin dann nur
+-- Zuschauer“): je laufender Einheit ein Schalter. an = 1: Biko führt den geführten Ablauf selbst (erklärt am Tablet, fragt,
+-- beurteilt, schickt Übungen, beendet). daten: JSON, was Biko gerade am Tablet zeigt und worauf es wartet.
+CREATE TABLE IF NOT EXISTS biko_unterricht (
+  unit_id INTEGER PRIMARY KEY REFERENCES units(id) ON DELETE CASCADE,
+  an INTEGER NOT NULL DEFAULT 0,
+  daten TEXT NOT NULL DEFAULT '{}',
+  an_seit TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Das Protokoll dazu, das die Lehrkraft live mitliest. art: biko (was Biko getan oder gesagt hat) | kind (was das Kind
+-- geantwortet oder getippt hat) | braucht (Biko kommt ohne die Lehrkraft nicht weiter) | lehrer (ein- und ausgeschaltet).
+CREATE TABLE IF NOT EXISTS biko_protokoll (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  art TEXT NOT NULL,
+  text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_biko_protokoll ON biko_protokoll(unit_id, id);
+
 -- Heft am Tablet (lib/heft.ts, niko 26.11.2026: Mathe mit Stift „frei wie im Heft“, geprüft wird alles auf einmal): eine Übung,
 -- die am Schüler-Tablet als karierte Seite kommt. felder: je Aufgabe die Höhe und die Striche (JSON). status: schreibt | pruefen |
 -- geprueft | fehler. material_ids: die Seiten als Bilder (Material des Schülers), papier_id: die übernommene Papierarbeit.

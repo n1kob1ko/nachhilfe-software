@@ -251,7 +251,7 @@ export default async function UnitPage({ params, searchParams }: { params: Promi
           <>
             <LiveStatus unitId={unit.id} initial={liveSnapshot(unit.id)!} join={await joinInfo()} kompakt kiNeu={kiNeuImLiveHinweis(unit.id, first(student.name))} />
             <div className="mt-5">
-              <Gefuehrt unit={unit} student={student} folien={sp.folien ? Number(sp.folien) : null} stoffHand={sp.stoff === "hand"} />
+              <Gefuehrt unit={unit} student={student} folien={sp.folien ? Number(sp.folien) : null} stoffHand={sp.stoff === "hand"} biko={Boolean(teacher.is_admin)} />
             </div>
             <div className="mt-4">
               <KiKostenZeile unitId={unit.id} admin={Boolean(teacher.is_admin)} />

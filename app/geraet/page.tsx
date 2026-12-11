@@ -27,6 +27,10 @@ import { PairForm } from "@/components/device/PairForm";
 import { PraesentationAmGeraet } from "@/components/praesentation/AmGeraet";
 import { Solver } from "@/components/Solver";
 import { Heft } from "@/components/device/Heft";
+import { Lernschritt } from "@/components/device/Lernschritt";
+import { tabletSicht } from "@/lib/biko-unterricht";
+import { dateienDa, getPraesentation } from "@/lib/praesentationen";
+import { deckUrl, praesentationsOrigin } from "@/lib/praesentation-host";
 import { getHeft } from "@/lib/heft";
 import { alsBlatt } from "@/lib/blatt";
 import { StudentQuickRound } from "@/components/StudentQuickRound";
@@ -132,6 +136,8 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
   // a Textarbeit of this student: written here, saved continuously
   const text = view.kind === "text" && !onLaptop ? unitText(unit, view.textId) : null;
 
+  const biko = onLaptop ? null : tabletSicht(unit.id);
+
   const aufAufgaben = view.kind !== "tafel" && view.kind !== "praesentation" && view.kind !== "spiele" && view.kind !== "spiel" && view.kind !== "glas" && view.kind !== "wort" && view.kind !== "phantom" && view.kind !== "blatt" && view.kind !== "europa" && view.kind !== "bio" && view.kind !== "biotest" && view.kind !== "feder" && view.kind !== "verstehen" && view.kind !== "duell";
   let content: React.ReactNode;
   if (onLaptop) {
@@ -142,6 +148,13 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
         <p className="mt-1 text-[15px] text-ink-2">Übungen und Texte erscheinen dort. Das Whiteboard geht weiterhin hier.</p>
       </div>
     );
+  } else if (biko && view.kind === "start") {
+    // „Biko unterrichtet“ (lib/biko-unterricht.ts): statt der Liste der Aufgaben der Schritt der Erklärung mit seiner Frage.
+    // Am Tablet steht nichts von Biko (niko, 11.12.2026): die Seite sieht aus wie jede andere der App.
+    const praes = biko.art === "schritt" && biko.folie ? getPraesentation(biko.folie.praesId) : null;
+    const src = praes && dateienDa(praes) ? deckUrl(praes.token, praes.start_pfad) : null;
+    const deck = praes && src && biko.art === "schritt" && biko.folie ? { praesId: praes.id, title: praes.title, src, origin: praesentationsOrigin(), folie: biko.folie.folie } : null;
+    content = <Lernschritt sicht={biko} deck={deck} />;
   } else if (text) {
     const story = storyForEditor(text.id, "/geraet/bild");
     const roh = auftragFor(text.id);
