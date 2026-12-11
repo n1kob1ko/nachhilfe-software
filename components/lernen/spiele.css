@@ -345,6 +345,22 @@
   background: linear-gradient(180deg, #eef5ff, #d6e5fc);
 }
 
+/* Federwacht (components/lernen/FederWacht.tsx): das Zeichen des Spiels */
+.sp-feder-bild {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px -6px rgba(10, 25, 60, 0.55);
+}
+.sp-feder-bild img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* Blätter bestimmen (components/lernen/BlattSpiel.tsx): ein Blatt auf einem kleinen Herbarbogen */
 .sp-blatt-bild {
   flex-shrink: 0;

@@ -1,0 +1,18 @@
+/* Federwacht (components/lernen/FederWacht.tsx): das Spiel in seinem Rahmen, über der ganzen Seite wie die Lernspiele (.ls). */
+.fw-rahmen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  /* die Farbe des Spiels, bis es geladen ist und hinter Kerbe und Home-Balken */
+  background: #1d3f86;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior: none;
+  touch-action: none;
+}
+.fw-rahmen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #1d3f86;
+}

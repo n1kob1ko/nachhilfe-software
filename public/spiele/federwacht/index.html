@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Federwacht</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1d3f86">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- Spiel-Anzeige oben -->
+<div id="hudTop" class="hud">
+  <div class="pill" id="coinPill"><span id="coinIco" class="coinIco"></span><b id="coins">0</b></div>
+  <div class="wavebox">
+    <div class="wavelbl" id="waveLbl">Welle 1</div>
+    <div class="wavebar"><i id="waveFill"></i><span id="waveBoss" class="bossmark"></span></div>
+  </div>
+  <div class="pill lives"><span class="heart"></span><b id="lives">20</b></div>
+  <button class="iconbtn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+</div>
+
+<!-- Steuerung unten -->
+<div id="hudBot" class="hud">
+  <div class="midrow">
+    <button class="hchip" id="autoBtn"><svg viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M20 6l-6 6 6 6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Auto</b><i class="dot"></i></button>
+    <button class="hchip nest" id="nestBtn"><span class="eggIco sm"></span><b id="nestLvl">Brutstufe 2</b><span class="cost" id="nestCostW"><span class="coinIco sm"></span><i id="nestCost">45</i></span></button>
+  </div>
+  <button class="sqbtn" id="undo" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 7H15a5 5 0 0 1 0 10H8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M10 3L5 7.5 10 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="roundbtn" id="wind" aria-label="Windstoß"><span id="windFill" class="ring"></span><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  <button class="buybtn" id="buy"><span class="eggIco"></span><span class="buytxt"><b id="buyLbl">Ei kaufen</b><span class="cost"><span class="coinIco sm"></span><i id="eggCost">10</i></span></span></button>
+  <button class="sqbtn" id="speed">1×</button>
+</div>
+
+<div id="fade"></div>
+<div id="banner"><b></b><span></span></div>
+<div id="toast"></div>
+<div id="tip" class="tip"></div>
+<div id="hand"><svg viewBox="0 0 64 72"><path d="M22 6c3 0 5 2 5 5v20l3-1c2-1 4 0 5 1l1 1 2-1c2-1 4 0 5 2l2-1c2 0 4 1 5 3v14c0 9-6 17-15 17h-4c-6 0-10-3-13-8L8 41c-1-2 0-5 2-6 2-1 4-1 6 1l1 2V11c0-3 2-5 5-5z" fill="#fff" stroke="#1a2b4c" stroke-width="3.5" stroke-linejoin="round"/><path d="M27 34v10M35 35v9M43 37v8" stroke="#1a2b4c" stroke-width="2.5" stroke-linecap="round" opacity=".35"/></svg></div>
+
+<div id="evo" class="screen evo">
+  <div class="evo-bg"></div><div class="evo-rays"></div><div class="evo-glow"></div>
+  <div class="evo-spark"></div>
+  <div class="evo-in">
+    <div class="evo-title"></div>
+    <div class="evo-stage"><img class="evo-old" alt=""><img class="evo-new" alt=""><div class="evo-flash"></div></div>
+    <div class="evo-name"></div>
+    <div class="evo-sub"></div>
+    <div class="evo-stats">
+      <div class="chip"><span class="up"></span><i class="ci dmg"></i><b></b><small>Schaden</small></div>
+      <div class="chip"><span class="up"></span><i class="ci spd"></i><b></b><small>Angriffe/s</small></div>
+      <div class="chip"><span class="up"></span><i class="ci rng"></i><b></b><small>Reichweite</small></div>
+    </div>
+    <div class="evo-skill"><div class="evo-skillhead">Fähigkeit</div><span></span></div>
+    <button class="btn big" id="evoOk">Weiter</button>
+  </div>
+</div>
+
+<!-- Glückskugel -->
+<div id="plinko" class="screen plinko">
+  <div class="pl-head"><div class="pl-title">Glückskugel</div><div class="pill"><span class="ballIco"></span><b id="plLeft">3</b></div></div>
+  <div class="pl-sub">Gewinne neue Vogelarten und Karten. Doppelte Karten leveln deine Vögel für immer auf.</div>
+  <canvas id="plCv"></canvas>
+  <div class="pl-loot" id="plLoot"></div>
+  <button class="btn big alt" id="plDone">Zurück</button>
+</div>
+
+<!-- Hauptmenü -->
+<div id="menu" class="screen">
+  <a class="ketoback" id="ketoBack" href="/#tier" style="display:none" aria-label="Zurück zur Keto-App"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Keto-App</a>
+  <div class="menucard">
+    <div class="logo"><span>Feder</span><span>wacht</span></div>
+    <div class="tag">Verschmelze Vögel. Beschütze das Nest.</div>
+    <div class="hero"><div class="heroglow"></div><img id="menuBird" alt=""><div class="mteam" id="mTeam"></div></div>
+    <div class="stats">
+      <div><small>Rekord</small><b>Welle <span id="mBest">0</span></b></div>
+      <div><small>Federn</small><b><span class="fico"></span><span id="mFeathers">0</span></b></div>
+    </div>
+    <div class="kbonus" id="kBonus" style="display:none"></div>
+    <div class="daily" id="mDaily"></div>
+    <button class="btn big" id="btnCont">Weiterspielen <small></small></button>
+    <button class="btn big" id="btnPlay">Neues Spiel</button>
+    <button class="btn ball" id="btnBall"><span class="ballIco"></span>Glückskugel <span class="bcount" id="mBalls">0</span></button>
+    <div class="row2">
+      <button class="btn alt" id="btnAlbum">Vögel &amp; Team</button>
+      <button class="btn alt" id="btnUp">Nest &amp; Upgrades</button>
+    </div>
+    <div class="row2">
+      <button class="btn alt" id="btnRec">Rekorde</button>
+      <button class="btn alt" id="btnStil">Stil</button>
+    </div>
+    <div class="toggles">
+      <button class="tog" data-set="sound">Töne</button>
+      <button class="tog" data-set="music">Musik</button>
+      <button class="tog" data-set="haptic">Vibration</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen dim">
+  <div class="panel">
+    <h2>Pause</h2>
+    <div class="parea" id="pArea"></div>
+    <button class="btn big" id="pResume">Weiter</button>
+    <button class="btn alt" id="pRestart">Neu starten</button>
+    <button class="btn alt" id="pMenu">Hauptmenü</button>
+    <div class="toggles">
+      <button class="tog" data-set="sound">Töne</button>
+      <button class="tog" data-set="music">Musik</button>
+      <button class="tog" data-set="haptic">Vibration</button>
+    </div>
+  </div>
+</div>
+
+<!-- Spielende -->
+<div id="over" class="screen dim">
+  <div class="panel">
+    <h2>Der Nestbaum ist gefallen</h2>
+    <div class="recbadge" id="oRec">Neuer Rekord!</div>
+    <div class="ostat"><small>Erreicht</small><b>Welle <span id="oWave">0</span></b></div>
+    <div class="orow">
+      <div><small>Besiegt</small><b id="oKills">0</b></div>
+      <div><small>Federn</small><b><span class="fico"></span><span id="oFeathers">+0</span></b></div>
+    </div>
+    <div class="oweek" id="oWeek"></div>
+    <div class="orow1"><small>Glückskugeln</small><b><span class="ballIco"></span><span id="oBalls">+0</span></b></div>
+    <div class="obest"><img id="oTier" alt=""><div><small>Stärkster Vogel</small><b id="oTierName"></b></div></div>
+    <button class="btn big" id="oAgain">Nochmal</button>
+    <div class="row2">
+      <button class="btn alt" id="oUp">Upgrades</button>
+      <button class="btn alt" id="oMenu">Menü</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upgrades -->
+<div id="upgrades" class="screen sheet">
+  <div class="sheethead"><h2>Nest &amp; Upgrades</h2><div class="pill light"><span class="fico"></span><b id="uFeathers">0</b></div><button class="iconbtn" id="upClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  <div class="nestcard" id="nestCard"></div>
+  <p class="sheetsub">Federn bekommst du am Ende jeder Runde. Upgrades bleiben für immer.</p>
+  <div id="upList"></div>
+</div>
+
+<!-- Rekorde -->
+<div id="records" class="screen sheet">
+  <div class="sheethead"><h2>Rekorde</h2><button class="iconbtn" id="recClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  <div id="recBody"></div>
+</div>
+
+<!-- Stil -->
+<div id="stil" class="screen sheet">
+  <div class="sheethead"><h2>Stil</h2><button class="iconbtn" id="stilClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  <div id="stilBody"></div>
+</div>
+
+<!-- Album -->
+<div id="album" class="screen sheet">
+  <div class="sheethead"><h2>Vögel &amp; Team</h2><div class="pill light"><span class="fico"></span><b id="aFeathers">0</b></div><button class="iconbtn" id="albClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  <p class="sheetsub" id="teamInfo"></p>
+  <div id="albumGrid"></div>
+  <div id="detail" class="detail">
+    <div class="dt-card">
+      <button class="iconbtn dt-x" id="dtClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <img class="dt-img" alt="">
+      <div class="dt-name"></div>
+      <div class="dt-sub"></div>
+      <div class="dt-skill"></div>
+      <div class="dt-stats"></div>
+      <div class="dt-rlbl">Rangstufen im Kampf (durch Verschmelzen)</div>
+      <div class="dt-ranks"></div>
+      <div class="dt-gear" id="dtGear"></div>
+      <button class="btn dt-lvl"></button>
+      <button class="btn alt dt-team"></button>
+    </div>
+  </div>
+</div>
+
+<script src="art.js?v=6"></script>
+<script src="sfx.js?v=6"></script>
+<script src="plinko.js?v=6"></script>
+<script src="host.js?v=6"></script>
+<script src="game.js?v=6"></script>
+</body>
+</html>

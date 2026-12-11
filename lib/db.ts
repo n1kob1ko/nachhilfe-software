@@ -1413,6 +1413,25 @@ CREATE TABLE IF NOT EXISTS spielstaende (
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (student_id, spiel)
 );
+-- Federwacht (lib/federwacht.ts, niko 2026-12-11: „ich will es in die App implementieren als Spiel“): das Spiel selbst
+-- liegt unter public/spiele/federwacht und zählt alles am Gerät. Hier steht je Schüler sein Spielstand als JSON
+-- ({ meta, run }: Federn, Vögel, Upgrades, Rekorde und eine angefangene Runde), at = wann das Spiel ihn gemacht hat (ms).
+CREATE TABLE IF NOT EXISTS federwacht_staende (
+  student_id INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+  stand TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Wann Federwacht gespielt wurde (für „Was … gemacht hat“ in der Einheit, lib/einheit-aktivitaeten.ts): eine Zeile je
+-- Spielzeit am Stück, aus den Speicherungen einer laufenden Runde; welle = die höchste erreichte Welle.
+CREATE TABLE IF NOT EXISTS federwacht_zeiten (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  start_at TEXT NOT NULL DEFAULT (datetime('now')),
+  ende_at TEXT NOT NULL DEFAULT (datetime('now')),
+  welle INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_federwacht_zeiten ON federwacht_zeiten(student_id, start_at);
 -- Ranking und Duelle (lib/spielprofil.ts, lib/liga.ts, lib/duelle.ts; niko 2026-11-11). Ein Spielprofil je Schüler:
 -- Spitzname aus zwei Wortlisten (nie der echte Name), Bild (Tier), liga/duelle 1 = macht mit. Erlaubt der Lehrer es
 -- nicht (students.wettspiel), zählt das Profil nicht.

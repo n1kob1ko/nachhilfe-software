@@ -21,6 +21,7 @@ import { kapitelVon } from "@/lib/funktionen";
 import { kapitelVon as gvKapitelVon } from "@/lib/geometrie";
 import { kapitelVon as rsKapitelVon } from "@/lib/reported";
 import { setzeStoffWahl } from "@/lib/spielkarten";
+import { federKurz, federSchluessel, federStand, merkeFederStand } from "@/lib/federwacht";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
 import { analyzeStudent } from "@/lib/service";
@@ -183,6 +184,21 @@ export async function spielstandHolenAction(token: string, spiel: string, kandid
 export async function spielstandVergessenAction(token: string, spiel: string): Promise<void> {
   const student = await standSchueler(token);
   if (student) vergissSpielstand(student.id, String(spiel));
+}
+
+/**
+ * Federwacht (lib/federwacht.ts): den Spielstand merken, den das Spiel schickt. `token` leer: am Tablet (der Schüler der
+ * laufenden Einheit). `schluessel` sagt, für wen das Spiel geladen wurde: Sitzt am Tablet inzwischen ein anderes Kind, wird
+ * nichts gespeichert. Ändert sich, was auf der Kachel steht (Rekord, „Weiterspielen“), wird der Tab „Spiele“ neu gerechnet.
+ */
+export async function federwachtMerkenAction(token: string, schluessel: string, wert: unknown): Promise<boolean> {
+  const student = await standSchueler(token);
+  if (!student || schluessel !== federSchluessel(student.id)) return false;
+  const vorher = federKurz(federStand(student.id));
+  if (!merkeFederStand(student.id, wert)) return false;
+  const nachher = federKurz(federStand(student.id));
+  if (token && (vorher.rekord !== nachher.rekord || vorher.weiter !== nachher.weiter)) revalidatePath(`/lernen/${token}`, "layout");
+  return true;
 }
 
 /**

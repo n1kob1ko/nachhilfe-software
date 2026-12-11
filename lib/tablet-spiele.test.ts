@@ -24,6 +24,8 @@ test("Tablet-Ansicht Spiele: hin und zurück gelesen, Live-Status zeigt das Spie
   const unit = units.startUnit(niko.id, mia, { subject: "Deutsch" }).unit;
 
   assert.deepEqual(live.parseView("spiele"), { kind: "spiele" });
+  // Federwacht (lib/federwacht.ts): nikos Spiel ohne Fragen, auch am Tablet
+  assert.deepEqual(live.parseView("feder"), { kind: "feder" });
   assert.deepEqual(live.parseView("spiel:wortschatz"), { kind: "spiel", art: "wortschatz" });
   // ein Spiel, das es nicht gibt, ist die Startansicht
   assert.deepEqual(live.parseView("spiel:schach"), { kind: "start" });

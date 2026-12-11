@@ -1287,6 +1287,42 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
   Fähigkeit). Die Liste der Spielkarten zeigt je Satz Runden, Anteil richtig und was oft falsch war.
 - Kein Duell mit „Dein Stoff“: die Karten hat nur dieser Schüler.
 
+## Federwacht (nur zum Spielen)
+
+niko 2026-12-11: „da gibts ein spiel federwacht. ich will es in die app implementieren als spiel“ (sein eigenes Spiel
+aus dem Repo `n1kob1ko/NNN`, Ordner `federwacht`). Auf die Frage, wie es mit dem Lernen verbunden sein soll, wählte
+er **„Nur das Spiel“**: unverändert, ohne Fragen, ohne Wirkung auf den Lernstand. Es ist damit das einzige Spiel ohne
+Stoff und heißt nirgends „Lernspiel“.
+
+- **Das Spiel selbst** liegt als Kopie unter `public/spiele/federwacht/` (`index.html`, `style.css`, `art.js`,
+  `sfx.js`, `plinko.js`, `game.js`, das Zeichen). Es zählt und rechnet alles am Gerät und lädt nichts von außen. Es
+  läuft in einem Rahmen über der ganzen Seite (`components/lernen/FederWacht.tsx`), mit eigenem Menü, eigener Pause
+  und eigenen Tönen. Für diesen Ordner gilt `X-Frame-Options: SAMEORIGIN` (`next.config.ts`), sonst überall `DENY`.
+- **Die Brücke** `host.js` (neu, nicht aus dem Original): liest `window.parent.__federwacht` =
+  `{ schluessel, stand, geloescht, merken, schliessen }` und gibt dem Spiel `window.FWHost`. Ohne die App läuft das
+  Spiel für sich.
+- **Geändert gegenüber dem Original** (wenige, mit `HOST` markierte Stellen in `game.js`): der Speicher ist
+  `HOST.speicher` statt `localStorage` (je Schüler eigene Schlüssel `fw:s<id>:…`, mehrere Kinder teilen sich ein
+  Tablet), `syncNow` schickt den Stand an die App, im Menü steht „Zurück“ (führt zu den Spielen), kein Service
+  Worker. In `index.html`: kein Manifest, `host.js` vor `game.js`. Kein `sw.js`, kein `manifest`.
+- **Neue Fassung aus NNN einspielen**: die Dateien neu kopieren, dieselben Stellen wieder einsetzen
+  (`git diff` dieser Dateien zeigt sie; `lib/federwacht.test.ts` prüft, dass nichts am Speicher vorbei geht), die
+  Nummer `DATEIEN` in `FederWacht.tsx` und `?v=` in `index.html` erhöhen.
+- **Spielstand** (`lib/federwacht.ts`, Tabelle `federwacht_staende`): `{ meta, run, t }` je Schüler, so wie das Spiel
+  ihn schickt (nach jeder Welle, bei Käufen, beim Verlassen). Der zuletzt geschickte gilt; das Gerät behält eine Kopie
+  und nimmt beim Öffnen den neueren von beiden (offline gespielt: geht beim nächsten Öffnen hoch). Der Server prüft
+  nur Form und Größe, es ist kein Lernbeleg. `federwachtMerkenAction` speichert nur für den Schüler, für den das
+  Spiel geladen wurde (am Tablet sitzt vielleicht schon das nächste Kind).
+- **Wo es steht**: eine breite Kachel im Tab „Spiele“, offen, aber unter den Lernspielen (`FederKachel`), mit
+  „Weiter bei Welle n“ und „Rekord: Welle n“. Am Schüler-Tablet dieselbe Kachel (Ansicht `feder`); die Lehrkraft
+  sieht im Live-Status „Federwacht“. Für alle Schüler, auch den Test-Schüler („Spielstand löschen“ löscht auch
+  diesen Stand; `federGeloescht` sorgt dafür, dass eine alte Kopie am Gerät ihn nicht zurückbringt).
+- **Gezählt** wird nichts fürs Lernen: keine `spielrunden`, keine Serie, keine Wochenliga, kein Duell. Nur die
+  **Spielzeit** (`federwacht_zeiten`, aus den Speicherungen einer laufenden Runde), damit in der Einheit steht, was
+  war: „Spiel Federwacht: bis Welle 9, ca. 8 min“ (`lib/einheit-aktivitaeten.ts`, unter 30 Sekunden keine Zeile).
+- **Updates**: Tippen im Rahmen zählt als Tätigkeit (`dreamstudy-aktiv`), damit die Seite nach einem Update nicht
+  mitten in der Runde neu lädt (`components/NeueVersion.tsx`). Der Schüler-Bildschirm zeigt den Rahmen nicht mit.
+
 ## Welches Spiel dran ist
 
 `spielVorschlaege` (lib/lernspiele.ts), das wichtigste zuerst:

@@ -12,6 +12,7 @@
  * - Sein Lernstand ist nur seiner; „Spielstand löschen“ setzt Rekorde und Serie zurück.
  */
 import { db } from "./db";
+import { loescheFederwacht } from "./federwacht";
 import * as repo from "./repo";
 import { SCHOOL_TYPES, schoolType, schulstufe } from "./school";
 
@@ -68,6 +69,7 @@ export function testSpielstandLoeschen(teacherId: number): number {
   return conn.transaction(() => {
     const n = conn.prepare("DELETE FROM spielrunden WHERE student_id = ?").run(s.id).changes;
     conn.prepare("DELETE FROM spielprofile WHERE student_id = ?").run(s.id);
+    loescheFederwacht(s.id);
     return n;
   })();
 }

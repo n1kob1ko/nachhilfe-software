@@ -11,12 +11,15 @@
  * - **Lernspiele** und **Duelle** (lib/lernspiele.ts, `spielrunden`) und **Vokabeln üben** (lib/vokabel-training.ts): die
  *   beendeten Runden des Schülers zwischen Beginn und Ende der Einheit, am Tablet oder in der Schüler-App; abgebrochene Runden
  *   zählen nicht (wie beim Lernstand). Dauer = Start bis Ende jeder Runde.
+ * - **Federwacht** (lib/federwacht.ts): nikos Vogel-Spiel, nur zum Spielen; eine Zeile „Spiel Federwacht: bis Welle 9, ca. 8 min“,
+ *   aus den Speicherungen des Spiels zwischen Beginn und Ende der Einheit (unter einer halben Minute: keine Zeile).
  * - **Textarbeit**: Wörter dazu; Dauer ungefähr: erstes bis letztes Speichern in dieser Einheit (`text_units`).
  *
  * Nur Gespeichertes, keine KI, nichts geschätzt außer dem, was als „ca.“ dasteht.
  */
 import { parseTime } from "./analysis";
 import { db } from "./db";
+import { federZeiten } from "./federwacht";
 import { SPIEL_SKILL } from "./lernspiele";
 import { istSpielArt, SPIEL_TITEL } from "./lernspiele-typen";
 import { wienerZeitstempel } from "./planung/zeit";
@@ -56,7 +59,12 @@ export type Aktivitaet = {
   woerter?: number;
   /** Whiteboard ohne Aufgaben: beschriebene Seiten */
   seiten?: number;
+  /** art „spiel“: Federwacht, ein Spiel ohne Fragen (lib/federwacht.ts): die höchste Welle in dieser Zeit */
+  welle?: number;
 };
+
+/** Federwacht kürzer als das: keine Zeile (nur kurz hineingeschaut). */
+export const FEDER_MIN_MS = 30_000;
 
 /** Eine Runde, die so lang dauert, lag offen herum: sie zählt höchstens so lang. */
 export const RUNDE_MAX_MS = 30 * 60_000;
@@ -71,7 +79,7 @@ export function dauerText(ms: number): string {
 const zahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
 /** Wie die Tätigkeit heißt: „Übung „Brüche kürzen““, „Lernspiel Wortschatz (Endlos)“, „Minitest“. */
-export function aktivitaetName(a: Pick<Aktivitaet, "art" | "titel" | "endlos" | "heft">): string {
+export function aktivitaetName(a: Pick<Aktivitaet, "art" | "titel" | "endlos" | "heft" | "welle">): string {
   const q = a.titel ? ` „${a.titel}“` : "";
   switch (a.art) {
     case "uebung":
@@ -87,6 +95,8 @@ export function aktivitaetName(a: Pick<Aktivitaet, "art" | "titel" | "endlos" | 
     case "whiteboard":
       return a.titel ? `Am Whiteboard${q}` : "Whiteboard";
     case "spiel":
+      // Federwacht fragt nichts: es heißt nicht „Lernspiel“
+      if (a.welle !== undefined) return `Spiel ${a.titel}`;
       return `Lernspiel ${a.titel}${a.endlos ? " (Endlos)" : ""}`;
     case "duell":
       return `Duell ${a.titel}`;
@@ -101,6 +111,7 @@ export function aktivitaetName(a: Pick<Aktivitaet, "art" | "titel" | "endlos" | 
 export function aktivitaetErgebnis(a: Aktivitaet): string {
   if (a.art === "text") return a.woerter && a.woerter > 0 ? `${a.woerter} Wörter dazu` : "weitergeschrieben";
   if (a.art === "whiteboard" && !a.titel) return zahl(a.seiten ?? 0, "Seite", "Seiten");
+  if (a.welle !== undefined) return a.welle > 0 ? `bis Welle ${a.welle}` : "gespielt";
   if (a.art === "spiel" || a.art === "duell" || a.art === "vokabeln") {
     const was = a.endlos ? zahl(a.richtig, "Punkt", "Punkte") : `${a.richtig} von ${a.anzahl ?? 0} richtig`;
     return a.runden && a.runden > 1 ? `${was} in ${a.runden} Runden` : was;
@@ -257,6 +268,13 @@ export function aktivitaetenDerEinheit(unitId: number, now = Date.now()): Aktivi
     spiele.set(key, { art: duell ? "duell" : "spiel", titel, start, ende, dauerMs: dauer, richtig: r.richtig, anzahl: r.anzahl, runden: 1, ...(r.endlos !== null && !duell ? { endlos: true } : {}) });
   }
   out.push(...spiele.values());
+
+  // ---------- Federwacht: gespielt, ohne Fragen; die Zeit kommt aus den Speicherungen des Spiels ----------
+  const feder = federZeiten(unit.student_id, beginn, schluss);
+  const federMs = feder.reduce((s, z) => s + Math.min(Math.max(0, Math.min(z.ende, schluss) - z.start), RUNDE_MAX_MS), 0);
+  if (federMs >= FEDER_MIN_MS) {
+    out.push({ art: "spiel", titel: "Federwacht", start: feder[0].start, ende: Math.min(schluss, Math.max(...feder.map((z) => z.ende))), dauerMs: federMs, ungefaehr: true, richtig: 0, welle: Math.max(...feder.map((z) => z.welle)) });
+  }
 
   // ---------- Vokabeln üben ----------
   const vok = db()

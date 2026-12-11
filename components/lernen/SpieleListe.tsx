@@ -50,6 +50,7 @@ export function SpieleListe({
   geometrie,
   reported,
   europa,
+  feder,
 }: {
   student: repo.Student;
   heute: string;
@@ -92,6 +93,8 @@ export function SpieleListe({
   reported?: { href: string; grund?: string; verstanden: number; von: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
   europa?: { href: string; grund?: string; erobert: number };
+  /** Federwacht (lib/federwacht.ts): nikos Vogel-Spiel, nur zum Spielen; steht unter den Lernspielen, nie darüber */
+  feder?: { href: string; rekord: number; weiter: number | null };
 }) {
   const erstes = vorschlaege[0];
   const tage = serie(student.id, heute);
@@ -236,6 +239,8 @@ export function SpieleListe({
           {oben.map((art) => kachel(art, SPIEL_FACH[art]))}
         </ul>
       )}
+
+      {feder && <FederKachel {...feder} heute={heute} className="mt-3" />}
 
       {mehr > 0 && (
         <section className="mt-9" data-testid="spiele-mehr">
@@ -605,6 +610,35 @@ export function ReportedKachel({ href, grund, verstanden, von, className = "" }:
           {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
           {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
         </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/**
+ * Die Kachel „Federwacht“ (lib/federwacht.ts; niko 2026-12-11, „Nur das Spiel“): das einzige Spiel ohne Stoff. Es steht
+ * offen da, aber unter den Lernspielen.
+ */
+export function FederKachel({ href, rekord, weiter, heute, className = "" }: { href: string; rekord: number; weiter: number | null; heute: string; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-federwacht">
+      <span className="sp-feder-bild" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/spiele/federwacht/icons/icon-192.png" alt="" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="sp-titel">Federwacht</span>
+          {istNeuesSpiel("feder", heute) && <span className="sp-schild">Neu</span>}
+        </span>
+        <span className="sp-kurz">Vögel verschmelzen und das Nest verteidigen. Ohne Fragen, nur zum Spielen.</span>
+        {(weiter || rekord > 0) && (
+          <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-federwacht-stand">
+            {weiter ? `Weiter bei Welle ${weiter}` : `Rekord: Welle ${rekord}`}
+            {weiter && rekord > 0 ? ` · Rekord: Welle ${rekord}` : ""}
+          </span>
+        )}
       </span>
       <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
     </Link>
