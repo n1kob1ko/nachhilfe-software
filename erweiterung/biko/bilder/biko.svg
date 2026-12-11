@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Biko">
+  <ellipse cx="64" cy="118" rx="30" ry="5" fill="#151f2b" opacity=".12"/>
+  <path d="M40 104c-2 6 2 10 9 10s9-4 8-9zM88 104c2 6-2 10-9 10s-9-4-8-9z" fill="#e7a708"/>
+  <path d="M22 70c-9 2-13 9-10 14 3 4 10 2 15-5zM106 70c9 2 13 9 10 14-3 4-10 2-15-5z" fill="#f2b417"/>
+  <path d="M64 14c27 0 44 20 44 47 0 29-18 48-44 48S20 90 20 61c0-27 17-47 44-47z" fill="#ffca2c"/>
+  <path d="M64 14c27 0 44 20 44 47 0 9-2 17-5 24 1-30-14-58-39-58S24 55 25 85c-3-7-5-15-5-24 0-27 17-47 44-47z" fill="#ffd95a" opacity=".7"/>
+  <ellipse cx="47" cy="58" rx="8.5" ry="10.5" fill="#fff"/>
+  <ellipse cx="81" cy="58" rx="8.5" ry="10.5" fill="#fff"/>
+  <circle cx="49" cy="60" r="5" fill="#151f2b"/>
+  <circle cx="83" cy="60" r="5" fill="#151f2b"/>
+  <circle cx="51" cy="58" r="1.7" fill="#fff"/>
+  <circle cx="85" cy="58" r="1.7" fill="#fff"/>
+  <ellipse cx="35" cy="74" rx="6" ry="3.6" fill="#ff9f6b" opacity=".65"/>
+  <ellipse cx="93" cy="74" rx="6" ry="3.6" fill="#ff9f6b" opacity=".65"/>
+  <path d="M53 77c3 7 19 7 22 0" fill="none" stroke="#151f2b" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M60 14c-1-5 1-9 5-10 1 4 1 7-1 10z" fill="#e7a708"/>
+</svg>
