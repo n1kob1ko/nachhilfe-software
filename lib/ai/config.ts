@@ -77,6 +77,9 @@ export type AIFunction =
   | "echtzeit"
   | "freitext"
   | "antwort_vorschlag"
+  | "biko_antwort"
+  | "biko_erklaeren"
+  | "biko_lesetext"
   | "aufgaben"
   | "neue_aufgabe"
   | "block"
@@ -154,6 +157,13 @@ export const FUNCTIONS: Record<AIFunction, FunctionSpec> = {
   // in the background when the answer is handed in, else by the list. The answer goes without names; the suggestion is kept per answer by the app (never paid twice), so the
   // router keeps nothing. Small and direct: the quick tier, no thinking. Only the teacher's tap counts
   antwort_vorschlag: { label: "Vorschlag für freie Antworten", area: "ANALYSIS", tier: "fast", maxTokens: 1_500, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 0, cache: "aus" },
+  // „Biko unterrichtet“ (lib/biko-unterricht.ts): Biko fragt am Tablet und beurteilt die getippte Antwort an der erwarteten
+  // Antwort des vorbereiteten Stoffs (kurz, ohne Nachdenken, der schnelle Tarif), und erklärt einen Schritt auf „Das habe ich
+  // nicht verstanden“ noch einmal einfacher (Standard-Tarif, nur aus dem Text des Schritts). Beides läuft in der Einheit und
+  // wartet am Tablet: kurze Zeitgrenzen; fällt die KI aus, urteilt die App nach Stichwörtern und zeigt die hinterlegte Hilfe.
+  biko_antwort: { label: "Biko: Antwort beurteilen", area: "REALTIME", tier: "fast", maxTokens: 700, timeoutMs: 15_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
+  biko_erklaeren: { label: "Biko: noch einmal erklären", area: "REALTIME", tier: "standard", maxTokens: 900, timeoutMs: 25_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
+  biko_lesetext: { label: "Biko: Erklärung als Lesetext", area: "REALTIME", tier: "standard", maxTokens: 4_000, timeoutMs: 45_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
   block: { label: "Blockauswertung", area: "ANALYSIS", tier: "standard", maxTokens: 1_200, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 60 * MIN, cache: "1h" },
   neue_aufgabe: { label: "Neue Aufgabe in der Einheit", area: "EXERCISE", tier: "standard", maxTokens: 12_000, timeoutMs: 60_000, thinking: "adaptiv", effort: "low", realtime: false, reuseMs: 0, cache: "1h" },
   einheit: { label: "Zusammenfassung der Einheit", area: "ANALYSIS", tier: "standard", maxTokens: 1_500, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 24 * 60 * MIN, cache: "aus" },
