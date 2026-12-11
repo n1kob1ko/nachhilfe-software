@@ -1615,22 +1615,6 @@ CREATE TABLE IF NOT EXISTS biko_auftraege (
 );
 CREATE INDEX IF NOT EXISTS idx_biko_auftraege ON biko_auftraege(art, teacher_id, datum);
 CREATE INDEX IF NOT EXISTS idx_biko_auftraege_status ON biko_auftraege(status);
--- Biko-Leiste (lib/biko-leiste/, niko 2026-12-11): was Biko erst nach einem Tipp der Lehrkraft tut. art ok (Löschen wartet auf
--- „Ja“) | rueckgaengig (ein erledigter Schritt, der sich zurücknehmen lässt). args: JSON mit allem, was der Schritt braucht
--- (auch der Stand des Platzes, damit ein inzwischen geänderter Platz nicht angefasst wird). status offen | erledigt | abgelehnt.
--- created_at ist ISO-UTC aus der App: nach 15 Minuten gilt ein Eintrag nicht mehr.
-CREATE TABLE IF NOT EXISTS biko_bestaetigungen (
-  id TEXT PRIMARY KEY,
-  teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
-  art TEXT NOT NULL,
-  werkzeug TEXT NOT NULL,
-  args TEXT NOT NULL,
-  text TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'offen',
-  created_at TEXT NOT NULL,
-  erledigt_at TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_biko_bestaetigungen ON biko_bestaetigungen(teacher_id, status);
 -- Geführter Ablauf der Einheit (lib/einheit-ablauf.ts, niko 2026-11-26): Start → (Kurztest | Stoff → Erklären) → Üben → Hausübung.
 -- weg: weiter (gleiches Thema wie letztes Mal) | neu (der Schüler zeigt neuen Stoff); stufe: start | kurztest | stoff | erklaeren |
 -- ueben | schluss; skill_ids: JSON, die Themen von heute; aktuell: das Thema, das gerade erklärt oder geübt wird;
