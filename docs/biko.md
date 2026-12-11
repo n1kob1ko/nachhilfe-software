@@ -6,6 +6,9 @@ niko, 26.11.2026: „Biko soll täglich ein Briefing für die Lehrer schreiben u
 Biko-Chef (Repo `n1kob1ko/Biko-Bot`, `assistent/dreamstudy.py`, Seite `/chef`) läuft auf einem eigenen Server mit
 eigenem Claude-Schlüssel. DreamStudy ruft Biko nie an: Biko fragt alle 2 Minuten nach, ob es etwas zu tun gibt.
 
+„Biko unterrichtet“ (Biko führt eine Einheit, docs/biko-unterricht.md) ist etwas anderes: es läuft ganz in DreamStudy
+und über die KI der App, ohne diesen Server.
+
 ## Was Biko macht
 
 | Auftrag | Wann | Ergebnis in DreamStudy |
