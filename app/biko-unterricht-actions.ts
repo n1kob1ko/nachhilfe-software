@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTeacher } from "@/lib/auth";
-import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
+import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, nimmPraesentation, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
 import { deviceContext } from "@/lib/device-context";
 import { canManageUnit, getUnit } from "@/lib/units";
 
@@ -47,6 +47,19 @@ export async function bikoSchreibAction(unitId: number, formData: FormData) {
   const t = await requireTeacher();
   const text = String(formData.get("kurz") || formData.get("nachricht") || "").trim();
   if (text && bikoAn(unitId)) await schreibBiko(unitId, text, t.id);
+  revalidatePath(`/einheiten/${unitId}`);
+  redirect(`/einheiten/${unitId}`);
+}
+
+/**
+ * „Biko nimmt diese Präsentation“ auf Bikos Karte: eine hochgeladene Präsentation (Mehr › Präsentationen) wird der Stoff dieser
+ * Einheit, Biko geht sie am Tablet Folie für Folie durch.
+ */
+export async function bikoPraesentationAction(unitId: number, formData: FormData) {
+  await meineEinheit(unitId);
+  const t = await requireTeacher();
+  const id = Number(formData.get("praes"));
+  if (Number.isInteger(id) && id > 0 && bikoAn(unitId)) await nimmPraesentation(unitId, id, t.id);
   revalidatePath(`/einheiten/${unitId}`);
   redirect(`/einheiten/${unitId}`);
 }

@@ -44,6 +44,7 @@ import {
   leseAblauf,
   naechsteUebung,
   offenesStoffBlatt,
+  praesentationUebernehmen,
   setzeAktuell,
   setzeAnsicht,
   setzeSchritt,
@@ -133,7 +134,7 @@ export type Daten = {
    * Die Schritte der Erklärung als Lesetext fürs Tablet (lib/biko-unterricht-ki.ts `lesetexte`), je Schritt-Id; einmal je Lernpaket
    * geholt. Fehlt ein Schritt, steht sein Sprechtext da.
    */
-  lesetext: { paketId: number; texte: Record<string, string> } | null;
+  lesetext: { paketId: number; texte: Record<string, string>; bis?: number } | null;
   /** es gibt keine Aufgaben mehr: das Kind spielt die Lernspiele zum Stoff, bis die Zeit um ist */
   spielt: boolean;
   /** Test-Themen, zu denen Biko in dieser Einheit schon neue Aufgaben erstellen ließ (je Thema einmal, höchstens MAX_NEUE_AUFGABEN) */
@@ -460,6 +461,40 @@ function imStoff(l: Lauf): Weiter {
   return "nochmal";
 }
 
+/** So viele Schritte schreibt die KI in einem Lauf zum Lesetext um (eine Präsentation kann 60 Folien haben). */
+const LESE_BLOCK = 8;
+
+/**
+ * Der Lesetext in Blöcken: `bis` Schritte sind schon versucht. Steht der aktuelle Schritt `i` noch nicht am Tablet, muss sein
+ * Text jetzt da sein; steht er schon dort (`gezeigt`), kommt der nächste Block, sobald nur noch zwei Schritte Vorrat sind.
+ * Was die KI nicht liefert, bleibt Sprechtext: eine kaputte Antwort hält die Einheit nie auf.
+ */
+async function leseVor(l: Lauf, paketId: number, schritte: LernpaketSchritt[], i: number, gezeigt: boolean) {
+  if (l.d.lesetext?.paketId !== paketId) {
+    l.d.lesetext = { paketId, texte: {}, bis: 0 };
+    l.geaendert = true;
+  }
+  const t = l.d.lesetext;
+  const bis = t.bis ?? schritte.length;
+  if (bis >= schritte.length || (gezeigt ? i + 2 < bis : i < bis)) return;
+  const r = rahmen(l.unit);
+  l.geaendert = true;
+  if (!r || !aiEnabled("biko_lesetext")) {
+    t.bis = schritte.length;
+    return;
+  }
+  const von = Math.max(bis, i);
+  const block = schritte.slice(von, von + LESE_BLOCK);
+  const texte = await lesetexte(r, block.map((s) => ({ id: s.id, titel: s.titel, sagt: s.lehrer_sagt })));
+  t.texte = { ...t.texte, ...texte };
+  t.bis = von + block.length;
+  const n = Object.keys(texte).length;
+  if (bis === 0 && n) {
+    const alle = t.bis >= schritte.length;
+    sage(l, `Den Sprechtext habe ich für das Tablet zum Lesen umgeschrieben (${alle ? `${n} von ${schritte.length} Schritten` : `die ersten ${n} von ${schritte.length} Schritten, die nächsten folgen unterwegs`}, ohne „ich“). Am Inhalt ist nichts geändert.`);
+  }
+}
+
 async function beimErklaeren(l: Lauf, a: Ablauf): Promise<Weiter> {
   const paket = erklaerPaket(l.unit.id);
   if (!paket) {
@@ -472,17 +507,11 @@ async function beimErklaeren(l: Lauf, a: Ablauf): Promise<Weiter> {
     return "fertig";
   }
   const schritte = erklaerSchritte(paket);
-  // einmal je Stoff: der Sprechtext („Ich zeige dir …“) wird zum Lesetext, denn am Tablet spricht niemand
-  if (l.d.lesetext?.paketId !== paket.id) {
-    const r = rahmen(l.unit);
-    const texte = r && aiEnabled("biko_lesetext") ? await lesetexte(r, schritte.map((s) => ({ id: s.id, titel: s.titel, sagt: s.lehrer_sagt }))) : {};
-    l.d.lesetext = { paketId: paket.id, texte };
-    l.geaendert = true;
-    const n = Object.keys(texte).length;
-    if (n) sage(l, `Den Sprechtext habe ich für das Tablet zum Lesen umgeschrieben (${n} von ${schritte.length} Schritten, ohne „ich“). Am Inhalt ist nichts geändert.`);
-  }
   const i = Math.max(0, schritte.findIndex((s) => s.id === a.schrittId));
   const s = schritte[i];
+  // der Sprechtext („Ich zeige dir …“) wird zum Lesetext, denn am Tablet spricht niemand: vor dem Schritt, der ihn braucht,
+  // und für die nächsten Schritte im Voraus, sobald der aktuelle schon am Tablet steht (dann wartet niemand darauf)
+  await leseVor(l, paket.id, schritte, i, l.d.schritt?.id === s.id);
   if (l.d.schritt?.id !== s.id) {
     if (a.schrittId !== s.id) setzeSchritt(l.unit.id, s.id);
     l.d.schritt = { id: s.id, versuche: [], geloest: !fragt(s), nochmal: [], seit: new Date(l.now).toISOString() };
@@ -931,6 +960,31 @@ export function neuerStoff(unitId: number, now = Date.now()): Promise<void> {
       l.d.pause = null;
       l.d.spielt = false;
       l.geaendert = true;
+    }),
+  );
+}
+
+/**
+ * „Biko nimmt diese Präsentation“ (niko, 12.12.2026): eine hochgeladene Präsentation aus Mehr › Präsentationen wird der Stoff
+ * dieser Einheit, Biko geht sie am Tablet Folie für Folie durch. Am Tablet steht die Folie, der Lesetext und, wo es eine gibt,
+ * die Frage zum Tippen; von Biko steht dort nichts. Ohne KI-Kosten (der Lesetext kostet wie bei jedem Stoff).
+ */
+export function nimmPraesentation(unitId: number, praesId: number, teacherId: number | null, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l) => {
+      const r = praesentationUebernehmen(unitId, praesId, teacherId, { fragenOhneAntwort: aiEnabled("biko_antwort") });
+      if ("fehler" in r) {
+        sage(l, r.fehler);
+        return;
+      }
+      schreibe(unitId, "lehrer", `Du hast die Präsentation „${r.titel}“ gewählt.`, now);
+      l.d.schritt = null;
+      l.d.pause = null;
+      l.d.braucht = null;
+      l.d.warten = null;
+      l.d.spielt = false;
+      l.geaendert = true;
+      sage(l, `Ich nehme die Präsentation „${r.titel}“ und gehe sie am Tablet Folie für Folie durch: ${r.folien} ${r.folien === 1 ? "Folie" : "Folien"}${r.fragen ? `, bei ${r.fragen} davon mit einer Frage zum Tippen` : ""}. Was danach geübt werden soll, kannst du mir hier schreiben.`);
     }),
   );
 }

@@ -43,7 +43,30 @@ Aufgaben dazu erstellen („Neue Aufgaben dazu“, KI, ein paar Cent): je Thema 
 sie entstehen (etwa eine Minute), wartet das Tablet. Hat der Fahrplan nichts, was Biko schicken kann, gilt die Regel des
 Ablaufs.
 
-### Die Lehrkraft schreibt Biko
+### Biko nimmt eine fertige Präsentation
+
+niko, 12.12.2026: „wie startet Biko die Präsentation?“ Gemeint war eine fertige, hochgeladene Präsentation aus
+**Mehr › Präsentationen** (57 Folien mit Vortragstext). In der Biko-Karte steht darum **„Fertige Präsentation zeigen“**: eine
+Präsentation wählen (die des Fachs der Einheit stehen oben) und **„Biko nimmt diese Präsentation“** tippen. Das kostet nichts.
+
+- Aus den Folien wird einmal ein Lernpaket (`lib/praesentation-schritte.ts`): je Folie ein Schritt mit der Nummer der Folie.
+  Der Text des Schritts ist der Vortragstext der Folie; hat sie keinen, sind es die Zeilen der Folie.
+- Zeilen „Erwartete Antwort: …“, „Antwort: …“ oder „Lösung: …“ im Vortragstext sind die erwartete Antwort und stehen **nie**
+  im Text fürs Tablet.
+- Steht auf der Folie eine Frage (eine Zeile mit „?“ am Ende), tippt das Kind die Antwort. Eine Frage ohne hinterlegte Antwort
+  wird nur gestellt, wenn die KI Antworten beurteilen kann; ohne KI bleibt sie nur auf der Folie stehen.
+- Gibt es zur Präsentation schon ein Lernpaket (aus „Stoff vorbereiten“ oder importiert), nimmt Biko dieses.
+- Wird die Präsentation oder ihr Vortragstext später geändert, baut Biko die Schritte beim nächsten Mal neu.
+- Das Tablet zeigt Folie, Lesetext und die Frage, sonst nichts; nach der letzten Folie kommen die Übungen wie immer
+  (Wunsch, Test-Fahrplan, sonst Lernspiele). Die Einheit beendet Biko auch hier nicht.
+- Der Lesetext entsteht bei langen Präsentationen in Blöcken von 8 Schritten: der erste vor der ersten Folie, die nächsten,
+  während das Kind liest (`leseVor`), damit beim Weitertippen niemand wartet.
+
+Grenzen: höchstens 60 Folien; eine Präsentation, deren Folien die App nicht als Text lesen kann (keine Elemente mit der Klasse
+„folie“ und keine `<section>`), kann Biko nicht nehmen und sagt das. Ohne KI steht der Vortragstext unverändert am Tablet,
+auch wenn er für die Lehrkraft geschrieben ist („Ich zeige …“, „dann klicken“).
+
+## Die Lehrkraft schreibt Biko
 
 Auf Bikos Karte steht das Feld **„Schreib Biko, was zu tun ist“**, darunter kurze Aufträge zum Antippen („Wie läuft es?“,
 „Weiter“, „Noch einmal erklären“, „Zu den Übungen“, „Lernspiele“). Die Nachricht und Bikos Antwort stehen im Protokoll der

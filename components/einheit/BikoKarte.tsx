@@ -1,6 +1,6 @@
-import { Camera, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Send, TriangleAlert, User } from "lucide-react";
+import { Camera, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Presentation, Send, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
-import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoSchreibAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
+import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { FormKnopf } from "@/components/FormKnopf";
 import { SchuelerDeck } from "@/components/praesentation/SchuelerDeck";
@@ -8,7 +8,7 @@ import { euroKlein } from "@/lib/ai/einheit-budget";
 import { aiEnabled } from "@/lib/ai";
 import { lehrerSicht, type Eintrag } from "@/lib/biko-unterricht";
 import { deckUrl, praesentationsOrigin } from "@/lib/praesentation-host";
-import { dateienDa, getPraesentation } from "@/lib/praesentationen";
+import { dateienDa, getPraesentation, listPraesentationen } from "@/lib/praesentationen";
 import type { UnitView } from "@/lib/units";
 
 /** Aufträge zum Antippen, ohne zu schreiben (dieselben Worte versteht Biko auch getippt und ohne KI). */
@@ -122,6 +122,7 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
           <span className="min-w-0 flex-1 basis-[220px] text-[13.5px] text-ink-3">Fotos oder ein Satz, was {name} lernen muss. Biko erklärt ihn dann am Tablet und übt dazu.</span>
         </form>
       )}
+      <PraesWahl unit={unit} name={name} laeuft={s.erklaert?.praesId ?? null} />
       {s.wuensche.length > 0 && (
         <p className="text-[14.5px] text-ink-2" data-testid="biko-wunsch-dran">
           Kommt als Nächstes dran: <span className="font-semibold text-ink">{s.wuensche.join(", ")}</span>
@@ -168,6 +169,48 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
  * Was gerade am Tablet steht, während Biko erklärt: die Folie des Schritts (dieselbe wie am Tablet; der Spiegel des Tablets
  * zeigt keine Folien), die Frage und die Antwort, die der Stoff erwartet. Dazu der Weg zur ganzen Präsentation.
  */
+/**
+ * „Biko nimmt diese Präsentation“: eine fertige Präsentation aus Mehr › Präsentationen wählen, Biko geht sie am Tablet Folie für
+ * Folie durch (lib/praesentation-schritte.ts). Die des Fachs dieser Einheit stehen oben. Gibt es keine, steht hier nichts.
+ */
+function PraesWahl({ unit, name, laeuft }: { unit: UnitView; name: string; laeuft: number | null }) {
+  const alle = listPraesentationen().slice(0, 80);
+  if (!alle.length) return null;
+  const vom = alle.filter((p) => p.fach === unit.subject);
+  const andere = alle.filter((p) => p.fach !== unit.subject);
+  const zeile = (p: (typeof alle)[number]) => (
+    <option key={p.id} value={p.id}>
+      {p.title}
+      {p.fach && p.fach !== unit.subject ? ` (${p.fach})` : ""}
+    </option>
+  );
+  return (
+    <form action={bikoPraesentationAction.bind(null, unit.id)} className="grid gap-2" data-testid="biko-praes">
+      <label htmlFor={`biko-praes-${unit.id}`} className="text-[15px] font-semibold">
+        Fertige Präsentation zeigen
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <select id={`biko-praes-${unit.id}`} name="praes" defaultValue={laeuft ?? vom[0]?.id ?? andere[0]?.id} className="input min-h-[48px] min-w-0 flex-1 basis-[240px]" data-testid="biko-praes-wahl">
+          {vom.length > 0 && andere.length > 0 ? (
+            <>
+              <optgroup label={unit.subject}>{vom.map(zeile)}</optgroup>
+              <optgroup label="Andere Fächer">{andere.map(zeile)}</optgroup>
+            </>
+          ) : (
+            alle.map(zeile)
+          )}
+        </select>
+        <FormKnopf icon={<Presentation size={17} aria-hidden />} className="btn btn-secondary min-h-[48px]" data-testid="biko-praes-nehmen">
+          Biko nimmt diese Präsentation
+        </FormKnopf>
+      </div>
+      <p className="text-[13.5px] text-ink-3">
+        Aus Mehr › Präsentationen. {name} sieht am Tablet Folie für Folie mit dem Vortragstext zum Lesen; steht auf einer Folie eine Frage, tippt {name} die Antwort. Das Tablet beginnt bei der ersten Folie.
+      </p>
+    </form>
+  );
+}
+
 function AmTablet({ e, name }: { e: NonNullable<ReturnType<typeof lehrerSicht>["erklaert"]>; name: string }) {
   const praes = e.folie ? getPraesentation(e.folie.praesId) : null;
   const src = praes && dateienDa(praes) ? deckUrl(praes.token, praes.start_pfad) : null;
