@@ -158,6 +158,13 @@ darunter das Protokoll als Gespräch, das Neueste oben (was Biko gezeigt und ges
 es beurteilt wurde, gelb: wo es hängt, umrandet: was die Lehrkraft geschrieben hat), bis wann Biko arbeitet und was die KI in
 dieser Einheit bisher gekostet hat. Sie lädt sich alle paar Sekunden neu.
 
+**Das Heft zum Mitlesen (12.12.2026).** Rechnet das Kind im Heft, steht in der Karte „Gerade am Tablet: Heft“: jede Aufgabe
+mit dem, was bisher mit dem Stift dasteht (components/einheit/HeftLive.tsx, lib/heft-bild.ts), auf demselben karierten oder
+linierten Papier wie am Tablet, ein paar Sekunden nach dem Stift. Bis dahin war das Heft erst nach „Fertig“ zu sehen, und
+auch „Bildschirm von …“ zeigt keine Stiftstriche (der Spiegel überträgt keine Zeichenflächen). Das Tablet speichert die
+Striche ohnehin kurz nach jedem Strich; das Bild entsteht aus diesen gespeicherten Strichen, es kostet keine KI und ändert
+am Tablet nichts. Ohne Biko steht dasselbe in der Karte „… rechnet im Heft“ des geführten Ablaufs.
+
 - **„Biko stoppen“** (bis 12.12.2026 „Übernehmen“) schaltet Biko sofort aus. Der Ablauf steht genau dort, wo Biko war, mit
   den gewohnten Knöpfen; die Einheit läuft weiter.
 - **„Biko starten“** macht dort weiter. Das Protokoll bleibt.

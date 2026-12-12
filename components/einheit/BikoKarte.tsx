@@ -7,9 +7,12 @@ import { SchuelerDeck } from "@/components/praesentation/SchuelerDeck";
 import { euroKlein } from "@/lib/ai/einheit-budget";
 import { aiEnabled } from "@/lib/ai";
 import { lehrerSicht, type Eintrag } from "@/lib/biko-unterricht";
+import { uebenStand } from "@/lib/einheit-ablauf";
+import { heftDerEinheit, type Heft } from "@/lib/heft";
 import { deckUrl, praesentationsOrigin } from "@/lib/praesentation-host";
 import { dateienDa, getPraesentation, listPraesentationen } from "@/lib/praesentationen";
 import type { UnitView } from "@/lib/units";
+import { HeftLive } from "./HeftLive";
 
 /** Aufträge zum Antippen, ohne zu schreiben (dieselben Worte versteht Biko auch getippt und ohne KI). */
 const KURZ = ["Wie läuft es?", "Weiter", "Noch einmal erklären", "Zu den Übungen", "Lernspiele"];
@@ -26,6 +29,9 @@ const uhr = (iso: string) => new Date(iso).toLocaleTimeString("de-AT", { hour: "
 export function BikoKarte({ unit }: { unit: UnitView }) {
   const s = lehrerSicht(unit);
   const name = unit.student_name.split(" ")[0];
+  // das Heft der Übung, die gerade am Tablet ist: solange Biko führt, steht die Karte „Üben“ nicht da, also zeigt Biko es selbst
+  const heft = s.an && !s.braucht && !s.erklaert ? heftDerEinheit(unit.id) : null;
+  const heftLaeuft = heft && heft.status === "schreibt" && heft.assignmentId === uebenStand(unit.id).letzte?.assignmentId ? heft : null;
   if (!s.an) {
     const geht = "ok" in s.moeglich;
     return (
@@ -83,6 +89,7 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
         </p>
       )}
       {s.erklaert && <AmTablet e={s.erklaert} name={name} />}
+      {heftLaeuft && <HeftAmTablet heft={heftLaeuft} name={name} />}
       <form action={bikoSchreibAction.bind(null, unit.id)} className="grid gap-2" data-testid="biko-schreiben">
         <label htmlFor={`biko-schreiben-${unit.id}`} className="text-[15px] font-semibold">
           Schreib Biko, was zu tun ist
@@ -208,6 +215,22 @@ function PraesWahl({ unit, name, laeuft }: { unit: UnitView; name: string; laeuf
         Aus Mehr › Präsentationen. {name} sieht am Tablet Folie für Folie mit dem Vortragstext zum Lesen; steht auf einer Folie eine Frage, tippt {name} die Antwort. Das Tablet beginnt bei der ersten Folie.
       </p>
     </form>
+  );
+}
+
+/** Während im Heft geschrieben wird: die Aufgaben mit dem, was bisher mit dem Stift dasteht (components/einheit/HeftLive.tsx). */
+function HeftAmTablet({ heft, name }: { heft: Heft; name: string }) {
+  return (
+    <div className="grid gap-3 rounded-2xl border border-line px-4 py-4" data-testid="biko-heft">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase">Gerade am Tablet von {name}: Heft</span>
+        <span className="num text-[13.5px] text-ink-2">
+          {heft.aufgaben.length} {heft.aufgaben.length === 1 ? "Aufgabe" : "Aufgaben"}
+        </span>
+      </p>
+      <p className="text-[17px] leading-snug font-semibold">{heft.titel}</p>
+      <HeftLive heft={heft} name={name} />
+    </div>
   );
 }
 

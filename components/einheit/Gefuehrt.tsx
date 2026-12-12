@@ -59,6 +59,7 @@ import {
   type TextFehler,
 } from "@/lib/einheit-ablauf";
 import { gehtAlsHeft, heftDerEinheit, stiftGeht, type Heft } from "@/lib/heft";
+import { HeftLive } from "./HeftLive";
 import { textUebungPlan } from "@/lib/text-uebung";
 import { heftInfo, heftLaufZumText, heftMoeglich } from "@/lib/uebungsheft";
 import { getLernpaket, type LernpaketMitSchritten } from "@/lib/lernpakete";
@@ -1239,7 +1240,8 @@ function HeftKarte({ unit, name, heft }: { unit: UnitView; name: string; heft: H
           <p className="text-[16px] leading-relaxed text-ink-2">
             {name} schreibt frei mit dem Stift. Wenn {name} auf „Fertig“ tippt, prüft die KI alle Aufgaben auf einmal. Du musst nichts tun.
           </p>
-          <AutoRefresh seconds={8} />
+          <HeftLive heft={heft} name={name} />
+          <AutoRefresh seconds={5} />
         </>
       ) : heft.status === "pruefen" ? (
         <>
