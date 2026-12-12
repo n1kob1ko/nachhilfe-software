@@ -9,7 +9,7 @@ geprüft am Server, das Ergebnis bei der Lehrkraft statt in Discord.
 |---|---|
 | Fragen, Ansicht ohne Lösungen, Bewertung, Note (ohne Datenbank, auch im Browser) | `lib/eigene-tests.ts` |
 | Liste der Tests (nur Server: die Dateien enthalten die Lösungen) | `lib/eigene-tests-liste.ts` |
-| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg`; `lib/eigene-tests/physik-sa-7.ts` (Tiffany, 2026-11-30, Physik-SA 7. Klasse) |
+| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg`; `lib/eigene-tests/physik-sa-7.ts` (Tiffany, 2026-11-30, Physik-SA 7. Klasse); `lib/eigene-tests/pup-sozialpsychologie-7.ts` (2026-12-12, PUP-Test 7. Klasse) |
 | Freigabe, Abgaben, Punkte der offenen Fragen | `lib/eigene-tests-speicher.ts`, Tabellen `eigene_test_freigaben`, `eigene_test_abgaben` |
 | Aktionen | `app/eigene-test-actions.ts` |
 | Schüler-App: Test | `app/lernen/[token]/test/[key]/page.tsx`, `components/lernen/EigenerTest.tsx` |
@@ -85,3 +85,15 @@ Verbundnetz, dazu Teil G „Verstehen und Übertragen“ (neue Situationen, Fehl
 mit oder ohne Einheit, gängige Rundungen); Erklärfragen sind offen mit Musterlösung. Verlustleistung wie im Buch S. 19
 (P_V = I²·R, P_V/P = R·P/U²), nicht wie im Heft (U²/R mit 230 V). Grund-/Trapez-/Spitzenlast wie im Heft.
 
+## PUP-Test 7. Klasse: Sozialpsychologie zum Üben
+
+Zum Teststoff Psychologie und Philosophie, 7. Klasse (niko 2026-12-12: Teststoff, Heft, Buchseiten; „Axiome v. Watzlawick,
+Schulz von Thun, 4-Ohren-Modell genauer lernen, Kommunikationsstile nicht so genau“). Fünf Teile, 59 Fragen, 244 Punkte:
+A Soziale Wahrnehmung (Attribution, Primacy, Halo, Erwartungseffekt), B Macht, Autorität und Gehorsam (Asch, Milgram,
+Stanford, Die Welle, Robbers Cave, Le Bon), C Grundlagen der Kommunikation, **D Watzlawick** und **E Schulz von Thun**
+als Schwerpunkt (je 54 Punkte). Kommunikationsstile und TZI sind nur je eine Zuordnung in Teil C. Eigene Fragen und eigene
+Beispiele, nichts wörtlich aus dem Buch. Im Axiom-Lückentext (D1) legt der Satz fest, welches Wort wohin gehört, damit
+„digital/analog“ und „symmetrisch/komplementär“ nicht vertauscht zählen. Lücken nehmen Umlaute auch ausgeschrieben
+(`wort()` in der Datei), Milgram 63 % wie in Buch und Heft, 65 % zählt auch. Erklärfragen (60 Punkte) sind offen mit
+Musterlösung. Dazu gehören die Präsentation „Sozialpsychologie · PUP 7. Klasse“ und zwei Spielkarten-Sätze
+(Projektdateien, nicht im Repo).
