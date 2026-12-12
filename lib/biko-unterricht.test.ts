@@ -1,7 +1,7 @@
 /**
  * „Biko unterrichtet“ (lib/biko-unterricht.ts): eine ganze Einheit, in der Biko führt. Stoff hochladen → Biko übernimmt ihn,
  * erklärt Schritt für Schritt, fragt, beurteilt (zwei Versuche, Denkanstoß, dann die Lösung), schickt die Übungen nach der Regel
- * des geführten Ablaufs, meldet sich nach jeder Übung und beendet die Einheit mit Dokumentation und Hausübung. Dazu: Übernehmen,
+ * des geführten Ablaufs, meldet sich nach jeder Übung und hört zur geplanten Zeit auf (die Einheit beendet die Lehrkraft). Dazu: Biko stoppen,
  * ohne KI, ohne Tablet. Kein Schlüssel, kein Aufruf nach außen: der Transport wird ersetzt. Alle Namen sind erfunden.
  */
 import assert from "node:assert/strict";
@@ -63,7 +63,7 @@ async function schueler(name: string, fach = "Mathematik") {
   return { teacher, sid };
 }
 
-test("eine ganze Einheit mit Biko: Stoff → erklären → fragen und beurteilen → üben → Rückmeldung → Schluss mit Dokumentation und Hausübung", async () => {
+test("eine ganze Einheit mit Biko: Stoff → erklären → fragen und beurteilen → üben → Rückmeldung → Biko hört auf, die Lehrkraft beendet", async () => {
   const router = await import("./ai/router");
   router.resetRouter();
   const gefragt: AIRequest[] = [];
@@ -92,11 +92,11 @@ test("eine ganze Einheit mit Biko: Stoff → erklären → fragen und beurteilen
     return s;
   };
 
-  // einschalten am Start: Biko rät nicht, womit gearbeitet wird
+  // einschalten am Start, und es gibt noch gar nichts (kein Stoff, keine Übung, kein Test, nichts vom letzten Mal): Biko rät nicht
   assert.equal(sicht(), null, "aus: das Tablet zeigt, was es immer zeigt");
   assert.deepEqual(biko.schalteEin(unit.id, now), { ok: true });
   await biko.takt(unit.id, now);
-  assert.match(biko.lese(unit.id).daten.braucht ?? "", /Womit soll ich arbeiten/);
+  assert.match(biko.lese(unit.id).daten.braucht ?? "", /Ich habe noch nichts, womit ich arbeiten kann/);
   assert.equal(sicht()?.art, "warten");
   // 100 Minuten geplant, 30 vorbei: Biko unterrichtet nach der Uhr
   assert.equal(biko.lese(unit.id).daten.endeUm, new Date(start + 100 * 60_000).toISOString());
@@ -221,25 +221,29 @@ test("eine ganze Einheit mit Biko: Stoff → erklären → fragen und beurteilen
   assert.equal(units.getUnit(unit.id)!.device_view, `aufgabe:${zweite.assignmentId}`);
   assert.match(biko.protokoll(unit.id)[0].text, /^Übung geschickt: .* \(zu den Fehlern\)\.$/);
 
-  // die Zeit ist um, mitten in der Übung: Biko verabschiedet sich, dann endet die Einheit wie nach „Einheit beenden“
+  // die Zeit ist um, mitten in der Übung: Biko hört auf. Die Einheit läuft weiter (niko, 12.12.2026: „nicht selbst die einheit
+  // beenden“), die Übung bleibt am Tablet, und nichts ist an der Lehrkraft vorbei mitgegeben
   now = start + 100 * 60_000;
   await biko.takt(unit.id, now);
-  assert.equal(ab.leseAblauf(unit.id).stufe, "schluss");
-  assert.equal(sicht()?.art, "schluss");
-  assert.equal(units.getUnit(unit.id)!.status, "gestartet", "der Abschied bleibt kurz stehen");
-  await biko.takt(unit.id, now + 5_000);
-  assert.equal(units.getUnit(unit.id)!.status, "gestartet");
-  await biko.takt(unit.id, now + 25_000);
-  const zu = units.getUnit(unit.id)!;
-  assert.deepEqual([zu.status, zu.ended_by, zu.end_reason], ["beendet", "lehrer", "Biko unterrichtet"]);
-  assert.equal(units.fortsetzbar(zu, now + 30_000).ok, true, "„Einheit fortsetzen“ geht wie sonst");
   assert.equal(biko.bikoAn(unit.id), false);
   assert.equal(sicht(), null);
+  assert.equal(ab.leseAblauf(unit.id).stufe, "ueben");
+  const laeuft = units.getUnit(unit.id)!;
+  assert.equal(laeuft.status, "gestartet");
+  assert.equal(laeuft.device_view, `aufgabe:${zweite.assignmentId}`);
+  assert.equal(repo.listHomework(sid).filter((h) => h.unit_id === unit.id).length, 0);
+  const schluss = biko.protokoll(unit.id)[0].text;
+  assert.match(schluss, /^Die geplante Zeit ist um \(\d\d:\d\d\)\. Ich höre auf\. Die Einheit läuft weiter: du beendest sie selbst mit „Einheit beenden“\./);
+  assert.match(biko.lehrerSicht(laeuft).aufgehoert ?? "", /^Die geplante Zeit ist um/);
+  await biko.takt(unit.id, now + 25_000);
+  assert.equal(units.getUnit(unit.id)!.status, "gestartet");
+  // die Lehrkraft beendet selbst: die Dokumentation nennt, was Biko erklärt hat
+  const { endUnit } = await import("./learning");
+  endUnit(unit.id, { byTeacherId: teacher.id, at: now + 60_000 });
+  const zu = units.getUnit(unit.id)!;
+  assert.deepEqual([zu.status, zu.ended_by], ["beendet", "lehrer"]);
   const lesson = repo.getLessonForUnit(unit.id)!;
   assert.match(lesson.activities, /Erklärt mit Präsentation: „Brüche kürzen“, 3 von 3 Schritten; Fragen: 1 teilweise\./);
-  const schluss = biko.protokoll(unit.id)[0].text;
-  assert.match(schluss, /^Einheit beendet\. Hausübung mitgeschickt: \d+ Aufgaben \(.+\), fällig am \d+\.\d+\. Die Dokumentation wartet/);
-  assert.equal(repo.listHomework(sid).filter((h) => h.unit_id === unit.id).length, 1);
   // das Protokoll, das Älteste zuerst: wer was getan hat
   const arten = biko.protokoll(unit.id, 200).reverse();
   assert.equal(arten[0].text, "Biko unterrichtet ab jetzt.");
@@ -251,7 +255,7 @@ test("eine ganze Einheit mit Biko: Stoff → erklären → fragen und beurteilen
   assert.equal(biko.protokoll(unit.id)[0].text, schluss);
 });
 
-test("Übernehmen: Biko hört sofort auf, der geführte Ablauf steht, wo Biko war; wieder einschalten macht dort weiter", async () => {
+test("Biko stoppen: Biko hört sofort auf, der geführte Ablauf steht, wo Biko war; wieder einschalten macht dort weiter", async () => {
   const { resetForTests } = await import("./db");
   resetForTests();
   const router = await import("./ai/router");
@@ -281,7 +285,7 @@ test("Übernehmen: Biko hört sofort auf, der geführte Ablauf steht, wo Biko wa
     assert.deepEqual(biko.schalteAus(unit.id, now), { ok: true });
     assert.equal(biko.tabletSicht(unit.id), null);
     assert.deepEqual([ab.leseAblauf(unit.id).stufe, ab.leseAblauf(unit.id).schrittId], ["erklaeren", schritt2]);
-    assert.equal(biko.protokoll(unit.id)[0].text, "Du hast übernommen.");
+    assert.equal(biko.protokoll(unit.id)[0].text, "Du hast Biko gestoppt.");
     // aus: weder der Takt noch ein Tipp am Tablet bewegt etwas
     await biko.kindWeiter(unit.id, now);
     await biko.bikoTick(now);
@@ -354,6 +358,70 @@ test("ohne KI: Biko urteilt nach Stichwörtern, zeigt die hinterlegte Hilfe und 
   await biko.kindWeiter(unit.id, now);
   assert.equal(ab.leseAblauf(unit.id).stufe, "ueben");
   assert.equal(ab.uebenStand(unit.id).einzeln.length, 1);
+});
+
+test("in der Erklärung schreibt die Lehrkraft Biko: weiter, noch einmal erklären, zu den Übungen; Biko meldet, wenn auf eine Frage nichts kommt", async () => {
+  const { resetForTests } = await import("./db");
+  resetForTests();
+  const router = await import("./ai/router");
+  router.resetRouter();
+  router.setTransport(async (req: AIRequest) => ({ parsed: req.fn === "praesentation" ? DECK : STOFF(), refusal: false, model: req.model, usage }));
+  const units = await import("./units");
+  const ab = await import("./einheit-ablauf");
+  const sp = await import("./stoffpaket");
+  const biko = await import("./biko-unterricht");
+  const { teacher, sid } = await schueler("Nora Schreibtmit");
+  const unit = units.startUnit(teacher.id, sid, { at: Date.now() - 20 * 60_000, subject: "Mathematik" }).unit;
+  const now = Date.now();
+  const r = sp.starteStoffpaket({ studentId: sid, teacherId: teacher.id, unitId: unit.id, fach: "Mathematik", anweisung: "Brüche kürzen", materialIds: [], teile: ["praesentation", "uebung", "lernzettel"], keinName: true });
+  assert.ok("id" in r, JSON.stringify(r));
+  await sp.warteAuf(r.id);
+  router.setTransport(null);
+  const log = () => biko.protokoll(unit.id, 200).map((e) => e.text);
+  const schritt = () => {
+    const s = biko.tabletSicht(unit.id)!;
+    assert.ok(s.art === "schritt");
+    // niko, 12.12.2026: „Biko darf niemals mit dem schüler direkt reden. auch darf der schüler niemals biko sehen“
+    assert.doesNotMatch(JSON.stringify(s), /biko|mache ich|\bdu:/i);
+    return s;
+  };
+
+  biko.schalteEin(unit.id, now);
+  await biko.takt(unit.id, now);
+  assert.equal(schritt().nr, 1);
+  // ein Thema mitten in der Erklärung: es kommt danach, die Erklärung läuft weiter
+  await biko.schreibBiko(unit.id, "Brüche kürzen", teacher.id, now);
+  assert.match(log()[0], /^Mache ich: als Nächstes „.+“\. Das kommt nach der Erklärung; mit „zu den Übungen“ gleich\.$/);
+  assert.equal(schritt().nr, 1);
+  // „weiter“: der nächste Schritt, ohne dass das Kind tippt
+  await biko.schreibBiko(unit.id, "weiter", teacher.id, now);
+  assert.equal(schritt().nr, 2);
+  assert.match(log().slice(0, 2).join(" | "), /Ich erkläre Schritt 2 von 3: Kürzen \| Mache ich: Schritt 1 ist fertig, weiter mit Schritt 2\./);
+  await biko.schreibBiko(unit.id, "Weiter", teacher.id, now);
+  assert.deepEqual([schritt().nr, schritt().frage, schritt().geloest], [3, "Kürze 6/8.", false]);
+
+  // auf die Frage kommt vier Minuten nichts: Biko meldet es der Lehrkraft, einmal
+  const spaeter = now + (biko.STILL_S + 10) * 1000;
+  await biko.takt(unit.id, spaeter);
+  await biko.takt(unit.id, spaeter + 20_000);
+  const hinweise = biko.protokoll(unit.id, 200).filter((e) => e.art === "hinweis").map((e) => e.text);
+  assert.deepEqual(hinweise, ["Seit 4 Minuten kommt keine Antwort auf die Frage von Schritt 3 von 3 („Kurz gefragt“)."]);
+
+  // „noch einmal erklären“: dasselbe wie „Das habe ich nicht verstanden“ am Tablet (ohne KI die hinterlegte Hilfe), als Text der App
+  await biko.schreibBiko(unit.id, "erklär das noch einmal einfacher", teacher.id, spaeter + 30_000);
+  assert.deepEqual(schritt().nochmal, ["Teile Zähler und Nenner durch dieselbe Zahl. Oft wird nur der Zähler geteilt."]);
+  assert.match(log()[0], /^Noch einmal erklärt: Teile Zähler und Nenner/);
+  // der Stand, auf Nachfrage
+  await biko.schreibBiko(unit.id, "wie läuft es?", teacher.id, spaeter + 40_000);
+  assert.match(log()[0], /^Nora ist bei Schritt 3 von 3 der Erklärung \(„Kurz gefragt“\), die Frage ist noch offen\. Auf deinen Wunsch kommt als Nächstes: „.+“\. Ich arbeite bis /);
+
+  // „zu den Übungen“: die Erklärung endet, die offene Frage bleibt ohne Antwort, und der Wunsch kommt zuerst
+  await biko.schreibBiko(unit.id, "zu den Übungen", teacher.id, spaeter + 50_000);
+  assert.equal(ab.leseAblauf(unit.id).stufe, "ueben");
+  assert.equal(ab.uebenStand(unit.id).einzeln.length, 1);
+  assert.match(log().slice(0, 2).join(" | "), /Übung geschickt: .+ \(dein Wunsch\)\. \| Mache ich: die Erklärung lasse ich, jetzt kommen die Übungen\./);
+  assert.equal(biko.tabletSicht(unit.id)?.art, "uebung");
+  assert.equal(units.getUnit(unit.id)!.status, "gestartet");
 });
 
 test("Regeln ohne KI: Stichwörter und Zahlen der erwarteten Antwort", async () => {

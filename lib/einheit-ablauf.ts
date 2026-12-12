@@ -16,6 +16,7 @@ import { hatBegonnen, leseStand, mitZeile, planNeu } from "./cockpit";
 import { autoFelderVon } from "./einschaetzung";
 import { getLernpaket, type LernpaketMitSchritten, type LernpaketSchritt, type SchrittArt } from "./lernpakete";
 import { minitestDerEinheit } from "./minitest";
+import { paketAusPraesentation } from "./praesentation-schritte";
 import * as repo from "./repo";
 import { getStoffpaket, uebernimmStoffpaket, type Stoffpaket } from "./stoffpaket";
 import { aiState, latestCorrection, listItems } from "./text-correction";
@@ -51,11 +52,13 @@ export type Ablauf = {
   alles: boolean;
   /** mit Lernpaket aus „Stoff vorbereiten“: der Schritt, der in „Erklären“ auf dem Schirm ist; null = der erste */
   schrittId: number | null;
+  /** „Biko nimmt diese Präsentation“: das Lernpaket aus einer hochgeladenen Präsentation, das in dieser Einheit erklärt wird */
+  vortragPaketId: number | null;
   /** schon einmal gespeichert (sonst der Anfang) */
   gespeichert: boolean;
 };
 
-type Zeile = { unit_id: number; weg: string | null; stufe: string; skill_ids: string; aktuell: string | null; kurztest_fertig: number; ansicht: string; schritt_id: number | null };
+type Zeile = { unit_id: number; weg: string | null; stufe: string; skill_ids: string; aktuell: string | null; kurztest_fertig: number; ansicht: string; schritt_id: number | null; vortrag_paket_id: number | null };
 
 export function leseAblauf(unitId: number): Ablauf {
   const r = db().prepare("SELECT * FROM einheit_ablauf WHERE unit_id = ?").get(unitId) as Zeile | undefined;
@@ -71,6 +74,7 @@ export function leseAblauf(unitId: number): Ablauf {
     kurztestFertig: Boolean(r?.kurztest_fertig),
     alles: r?.ansicht === "alles",
     schrittId: r?.schritt_id ?? null,
+    vortragPaketId: r?.vortrag_paket_id ?? null,
     gespeichert: Boolean(r),
   };
 }
@@ -78,11 +82,11 @@ export function leseAblauf(unitId: number): Ablauf {
 function schreibe(a: Ablauf) {
   db()
     .prepare(
-      `INSERT INTO einheit_ablauf (unit_id, weg, stufe, skill_ids, aktuell, kurztest_fertig, ansicht, schritt_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      `INSERT INTO einheit_ablauf (unit_id, weg, stufe, skill_ids, aktuell, kurztest_fertig, ansicht, schritt_id, vortrag_paket_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(unit_id) DO UPDATE SET weg = excluded.weg, stufe = excluded.stufe, skill_ids = excluded.skill_ids, aktuell = excluded.aktuell,
-         kurztest_fertig = excluded.kurztest_fertig, ansicht = excluded.ansicht, schritt_id = excluded.schritt_id, updated_at = excluded.updated_at`,
+         kurztest_fertig = excluded.kurztest_fertig, ansicht = excluded.ansicht, schritt_id = excluded.schritt_id, vortrag_paket_id = excluded.vortrag_paket_id, updated_at = excluded.updated_at`,
     )
-    .run(a.unitId, a.weg, a.stufe, JSON.stringify(a.skillIds), a.aktuell, a.kurztestFertig ? 1 : 0, a.alles ? "alles" : "gefuehrt", a.schrittId);
+    .run(a.unitId, a.weg, a.stufe, JSON.stringify(a.skillIds), a.aktuell, a.kurztestFertig ? 1 : 0, a.alles ? "alles" : "gefuehrt", a.schrittId, a.vortragPaketId);
 }
 
 type Ergebnis = { ok: true } | { fehler: string };
@@ -237,11 +241,18 @@ export function erklaerSchritte(p: LernpaketMitSchritten): LernpaketSchritt[] {
   return e.length ? e : s;
 }
 
-/** Das Lernpaket, mit dem „Erklären“ geht: das des Cockpits, wenn es aus dem Stoff dieser Einheit kommt. */
+/**
+ * Das Lernpaket, mit dem „Erklären“ geht: das des Cockpits, wenn es aus dem Stoff dieser Einheit kommt oder in dieser Einheit
+ * aus einer hochgeladenen Präsentation gewählt wurde (`praesentationUebernehmen`).
+ */
 export function erklaerPaket(unitId: number): LernpaketMitSchritten | null {
-  const p = stoffpaketDerEinheit(unitId);
-  if (!p?.paket_id || p.status !== "uebernommen" || leseStand(unitId).paket_id !== p.paket_id) return null;
-  const paket = getLernpaket(p.paket_id);
+  const imCockpit = leseStand(unitId).paket_id;
+  if (!imCockpit) return null;
+  if (leseAblauf(unitId).vortragPaketId !== imCockpit) {
+    const p = stoffpaketDerEinheit(unitId);
+    if (!p?.paket_id || p.status !== "uebernommen" || imCockpit !== p.paket_id) return null;
+  }
+  const paket = getLernpaket(imCockpit);
   return paket && paket.status !== "archiviert" && paket.schritte.length ? paket : null;
 }
 
@@ -266,6 +277,24 @@ export function stoffUebernehmen(unitId: number, teacherId: number): Ergebnis {
   const paket = p.paket_id ? getLernpaket(p.paket_id) : null;
   schreibe({ ...a, stufe: a.weg ? "erklaeren" : a.stufe, skillIds: ids.length ? ids : a.skillIds, aktuell: ids[0] ?? a.aktuell, schrittId: paket ? (erklaerSchritte(paket)[0]?.id ?? null) : null });
   return { ok: true };
+}
+
+/**
+ * „Biko nimmt diese Präsentation“: eine hochgeladene Präsentation (Mehr › Präsentationen) wird der Stoff dieser Einheit. Ihre
+ * Folien werden Schritte (lib/praesentation-schritte.ts), das Lernpaket daraus ist der Ablauf dieser Einheit, und „Erklären“
+ * beginnt bei der ersten Folie. Ohne KI und ohne Kosten.
+ */
+export function praesentationUebernehmen(unitId: number, praesId: number, teacherId: number | null): { ok: true; titel: string; folien: number; fragen: number } | { fehler: string } {
+  const unit = getUnit(unitId);
+  if (unit?.status !== "gestartet") return { fehler: "Diese Einheit läuft nicht mehr." };
+  const r = paketAusPraesentation(praesId, { fach: unit.subject, teacherId });
+  if ("fehler" in r) return r;
+  const n = planNeu(unitId, r.paket.id);
+  if ("fehler" in n) return n;
+  const a = leseAblauf(unitId);
+  const ids = [...new Set(r.paket.skill_ids.filter((id) => repo.getSkill(id)))];
+  schreibe({ ...a, weg: "neu", stufe: "erklaeren", skillIds: ids.length ? ids : a.skillIds, aktuell: ids[0] ?? a.aktuell, schrittId: erklaerSchritte(r.paket)[0]?.id ?? null, vortragPaketId: r.paket.id });
+  return { ok: true, titel: r.paket.title.replace(/^Präsentation: /, ""), folien: r.folien, fragen: r.fragen };
 }
 
 /** Ein anderer Schritt des Lernpakets in „Erklären“ („Weiter“, „Zurück“). */

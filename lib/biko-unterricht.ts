@@ -1,33 +1,40 @@
 /**
  * **Biko unterrichtet** (niko, 11.12.2026: „es soll wie ein eigener Lehrer funktionieren. ich bin dann nur da als Zuschauer …
  * ich kann den stoff hochladen“). Ein Schalter je laufender Einheit. Ist er an, tut Biko, was sonst die Lehrkraft im geführten
- * Ablauf tippt (lib/einheit-ablauf.ts), und spricht am Schüler-Tablet selbst mit dem Kind:
+ * Ablauf tippt (lib/einheit-ablauf.ts):
  *
- *   Stoff ist da → Biko erklärt Schritt für Schritt (Text am Tablet, vorgelesen) → stellt die Fragen des Stoffs, das Kind tippt,
- *   Biko beurteilt (lib/biko-unterricht-ki.ts), gibt einen Denkanstoß und löst nach dem zweiten Versuch auf → schickt Übungen
- *   nach der Regel `naechsteUebung` → sagt nach jeder Übung, wie sie war → beendet die Einheit, die App schreibt die
- *   Dokumentation, die Hausübung geht mit.
+ *   Stoff ist da → das Tablet zeigt die Erklärung Schritt für Schritt (als Lesetext) → dann die Fragen des Stoffs, das Kind tippt,
+ *   die Antwort wird beurteilt (lib/biko-unterricht-ki.ts), mit Denkanstoß und Auflösung nach dem zweiten Versuch → Übungen nach
+ *   den Wünschen der Lehrkraft, dem Test-Fahrplan und der Regel `naechsteUebung` → zur geplanten Zeit hört Biko auf. Die Einheit
+ *   beendet immer die Lehrkraft.
  *
  * Grundsätze:
+ * - **Das Kind sieht und hört nie etwas von Biko** (niko, 11.12.2026: „der schüler soll ja nichts von Biko mitbekommen“;
+ *   12.12.2026: „Biko darf niemals mit dem schüler direkt reden. auch darf der schüler niemals biko sehen“). Am Tablet steht nur
+ *   gewöhnlicher Text der App: kein Name, keine Figur, kein „ich“, keine Stimme, und es gibt dort keinen Weg, Biko etwas zu
+ *   fragen. Das ist keine Ausbaustufe, die noch kommt, sondern bleibt so. Biko gibt es nur auf der Seite der Lehrkraft: die
+ *   Karte, das Protokoll, die Hinweise, wo es hängt (`beobachte`), und was die Lehrkraft Biko schreibt (`schreibBiko`).
  * - **Derselbe Ablauf, kein zweiter.** Biko bewegt nur den Stand des geführten Ablaufs (Weg, Stufe, Schritt) mit denselben
- *   Funktionen wie die Knöpfe der Lehrkraft. „Übernehmen“ schaltet Biko aus, und die Karte der Lehrkraft steht genau dort.
- * - **Biko erklärt nur, was vorbereitet ist.** Die Erklärung ist der Sprechtext des Lernpakets aus „Stoff vorbereiten“ (die
+ *   Funktionen wie die Knöpfe der Lehrkraft. „Biko stoppen“ schaltet Biko aus, und die Karte der Lehrkraft steht genau dort.
+ * - **Erklärt wird nur, was vorbereitet ist.** Die Erklärung ist der Sprechtext des Lernpakets aus „Stoff vorbereiten“ (die
  *   Lehrkraft kann ihn vorher ansehen), die Fragen und erwarteten Antworten kommen von dort. Die KI urteilt über Antworten und
  *   erklärt auf Wunsch denselben Schritt einfacher; neuen Stoff bringt sie nicht.
  * - **Der Server führt, nicht ein Browser.** `takt` ist idempotent: es liest den Stand und tut den nächsten fälligen Schritt.
  *   Es läuft nach jedem Tipp am Tablet und alle paar Sekunden von selbst (instrumentation.ts), je Einheit nie zweimal zugleich.
  * - **Kommt Biko nicht weiter** (kein Stoff, kein Tablet, ein Fehler), steht der Grund im Protokoll (`braucht`), und die Karte der
  *   Lehrkraft zeigt wieder ihren Knopf. Biko rät nie.
- * - **Alles steht im Protokoll** (biko_protokoll): was Biko gesagt und getan hat, was das Kind geantwortet hat.
+ * - **Alles steht im Protokoll** (biko_protokoll), das die Lehrkraft live mitliest: was Biko getan hat, was das Kind geantwortet
+ *   hat, wo es hängt, und was die Lehrkraft Biko geschrieben hat.
  *
- * Stufe 1 (dieser Stand): ein Kind am Tablet, getippte Antworten. Noch nicht: das Kind fragt Biko frei, Sprache, der Text von
- * heute in Deutsch und Englisch (lib/einheit-ablauf.ts `textFehler`), der eigene Laptop des Schülers. docs/biko-unterricht.md.
+ * Dieser Stand: ein Kind am Tablet, getippte Antworten. Noch nicht: der Text von heute in Deutsch und Englisch
+ * (lib/einheit-ablauf.ts `textFehler`), der eigene Laptop des Schülers. docs/biko-unterricht.md.
  */
 import { kostenDerEinheitUsd } from "./ai/einheit-budget";
 import { budget } from "./ai/config";
 import { aiEnabled } from "./ai";
-import { beurteile, erklaereEinfacher, lesetexte, type Rahmen, type SchrittFuerKi } from "./biko-unterricht-ki";
-import { merkeSchritt, sendeAusGenerator, setzeAntwort, type Beobachtung } from "./cockpit";
+import { antwortAnzeige } from "./antwort-text";
+import { auftragOhneKi, beurteile, erklaereEinfacher, lesetexte, versteheNachricht, type Auftrag, type Rahmen, type SchrittFuerKi } from "./biko-unterricht-ki";
+import { antwortText, frageText, merkeSchritt, sendeAusGenerator, setzeAntwort, type Beobachtung } from "./cockpit";
 import { db, json } from "./db";
 import {
   erklaerPaket,
@@ -37,6 +44,7 @@ import {
   leseAblauf,
   naechsteUebung,
   offenesStoffBlatt,
+  praesentationUebernehmen,
   setzeAktuell,
   setzeAnsicht,
   setzeSchritt,
@@ -46,19 +54,23 @@ import {
   stoffUebernehmen,
   uebenStand,
   waehleWeg,
+  zumUeben,
   type Ablauf,
   type Auswertung,
 } from "./einheit-ablauf";
-import { freigeben, hausuebungDerEinheit } from "./hausuebung";
-import { alsHeft, gehtAlsHeft, getHeft, pruefeHeft } from "./heft";
+import { alsHeft, gehtAlsHeft, getHeft, heftGeht, pruefeHeft } from "./heft";
 import { activeLaptop } from "./laptop";
-import { endUnit } from "./learning";
+import { merkeZuordnung, splitTopics, stoffVorschlag, topicTokens } from "./lehrplan";
 import type { LernpaketSchritt } from "./lernpakete";
 import { notifyStudent, parseView, pushLive, showOnTablet, studentDevice } from "./live";
-import { erstelleMinitest, MINITEST_STANDARD } from "./minitest";
+import { erstelleMinitest, letzterStoff, MINITEST_STANDARD } from "./minitest";
+import { zeitfenster } from "./planung/heute";
 import * as repo from "./repo";
 import { schulstufe } from "./school";
+import { getStoffpaket } from "./stoffpaket";
 import { zeigeUebung } from "./tafel-senden";
+import { nachschubLaeuft, starteNachschub } from "./testpaket-nachschub";
+import { fahrplanFuerEinheit } from "./testplan";
 import { getUnit, platzFuerEinheit, touchUnit, type UnitView } from "./units";
 import { vorgabeDerEinheit } from "./vorgabe";
 
@@ -78,10 +90,20 @@ export const HEFT_RUHE_S = 45;
 export const SCHLUSS_MINUTEN = 6;
 /** Ist beim Einschalten weniger Zeit übrig, richtet sich Biko nicht nach der Uhr, sondern hört auf, wenn alles geübt ist. */
 export const MIN_ZEIT_MINUTEN = 20;
-/** „Fertig für heute“ bleibt so lange am Tablet stehen, bevor die Einheit endet. */
-export const SCHLUSS_WARTEN_S = 20;
 /** Höchstens so viele Übungen schickt Biko in einer Einheit (ein Netz gegen Schleifen). */
 export const MAX_UEBUNGEN = 10;
+/** So oft lässt Biko in einer Einheit neue Aufgaben zu einem Test-Thema erstellen (die KI kostet jedes Mal ein paar Cent). */
+export const MAX_NEUE_AUFGABEN = 2;
+/** Für den Probetest (ein Versuch, keine Hilfen) müssen noch so viele Minuten bleiben; sonst kommt er in dieser Einheit nicht mehr. */
+export const PROBETEST_MINUTEN = 30;
+/** So viele Wünsche der Lehrkraft („Was soll … heute besonders üben?“) merkt sich Biko höchstens auf einmal. */
+export const MAX_WUENSCHE = 6;
+/** Kommt am Tablet so viele Sekunden nichts (keine Antwort, kein „Weiter“), meldet Biko es der Lehrkraft, einmal je Stelle. */
+export const STILL_S = 240;
+/** Höchstens so viele falsche Aufgaben meldet Biko auf einmal einzeln; alle stehen im Ergebnis der Übung. */
+export const MAX_MELDUNGEN = 4;
+/** Bis höchstens so viele Minuten in die Zukunft nimmt Biko ein neues Ende an („mach bis 12:30“). */
+export const MAX_LAENGER_MINUTEN = 240;
 /** Ohne Platz im Wochenplan dauert eine Einheit so lang (docs/planung.md). */
 const STANDARD_MINUTEN = 100;
 
@@ -91,7 +113,7 @@ export type Versuch = { antwort: string; urteil: Beobachtung; rueckmeldung: stri
 
 export type Daten = {
   /** der Schritt des Lernpakets, den Biko gerade erklärt, mit den Antworten des Kindes */
-  schritt: { id: number; versuche: Versuch[]; geloest: boolean; nochmal: string[] } | null;
+  schritt: { id: number; versuche: Versuch[]; geloest: boolean; nochmal: string[]; /** seit wann am Tablet nichts dazu kam (ISO) */ seit?: string } | null;
   /** was Biko nach einer Übung oder dem Kurztest sagt, bis „Weiter“ getippt ist */
   pause: { text: string; seit: string } | null;
   /** die Übung (Zuweisung), zu der Biko sich schon gemeldet hat */
@@ -100,8 +122,8 @@ export type Daten = {
   braucht: string | null;
   /** was das Tablet zeigt, solange Biko auf etwas wartet */
   warten: string | null;
-  /** „Fertig für heute“ steht am Tablet seit (ISO) */
-  schlussSeit: string | null;
+  /** Biko hat von selbst aufgehört (die Zeit war um, alles war geübt): der Grund, bis es wieder eingeschaltet wird */
+  aufgehoert: string | null;
   /** bis wann Biko nach der Uhr unterrichtet (ISO); null: bis alles geübt ist */
   endeUm: string | null;
   /** so viele Übungen hat Biko geschickt */
@@ -112,12 +134,29 @@ export type Daten = {
    * Die Schritte der Erklärung als Lesetext fürs Tablet (lib/biko-unterricht-ki.ts `lesetexte`), je Schritt-Id; einmal je Lernpaket
    * geholt. Fehlt ein Schritt, steht sein Sprechtext da.
    */
-  lesetext: { paketId: number; texte: Record<string, string> } | null;
+  lesetext: { paketId: number; texte: Record<string, string>; bis?: number } | null;
   /** es gibt keine Aufgaben mehr: das Kind spielt die Lernspiele zum Stoff, bis die Zeit um ist */
   spielt: boolean;
+  /** Test-Themen, zu denen Biko in dieser Einheit schon neue Aufgaben erstellen ließ (je Thema einmal, höchstens MAX_NEUE_AUFGABEN) */
+  testNeu: string[];
+  /** zu diesem Test-Thema entstehen gerade neue Aufgaben: Biko wartet darauf */
+  entsteht: string | null;
+  /** was die Lehrkraft besonders üben lassen will, in der Reihenfolge, in der es drankommt (`wuensche`) */
+  wuensche: Wunsch[];
+  /** Wünsche, bei denen Biko nicht sicher ist, welches Thema gemeint ist: die Lehrkraft tippt eines an */
+  wunschOffen: { wort: string; such?: string; vorschlaege: string[] }[];
+  /** Wünsche, zu denen die App keine Aufgaben hat (bis zum nächsten Wunsch zu sehen) */
+  wunschOhne: string[];
+  /** bis zu dieser Antwort (attempts.id) hat Biko falsche Aufgaben schon gemeldet (`beobachte`) */
+  notiert: number;
+  /** die Stelle, zu der Biko schon gemeldet hat, dass am Tablet nichts weitergeht */
+  still: string | null;
 };
 
-const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, schlussSeit: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false };
+/** Ein Wunsch der Lehrkraft: ein Thema des anstehenden Tests (dessen Übungen) oder eine Fähigkeit (Aufgaben der App). */
+export type Wunsch = { art: "test"; thema: string } | { art: "skill"; skillId: string };
+
+const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null };
 
 type Zeile = { unit_id: number; an: number; daten: string; an_seit: string | null };
 
@@ -142,7 +181,11 @@ export const bikoAn = (unitId: number) => Boolean(db().prepare("SELECT 1 FROM bi
 
 // ---------- Protokoll ----------
 
-export type ProtokollArt = "biko" | "kind" | "braucht" | "lehrer";
+/**
+ * biko: was Biko getan hat · kind: was das Kind geantwortet oder getippt hat · braucht: Biko kommt ohne die Lehrkraft nicht weiter ·
+ * lehrer: was die Lehrkraft getan oder Biko geschrieben hat · hinweis: wo es hängt (eine falsche Aufgabe, lange keine Antwort).
+ */
+export type ProtokollArt = "biko" | "kind" | "braucht" | "lehrer" | "hinweis";
 export type Eintrag = { id: number; at: string; art: ProtokollArt; text: string };
 
 function schreibe(unitId: number, art: ProtokollArt, text: string, now: number) {
@@ -168,8 +211,21 @@ export function bikoMoeglich(unit: Pick<UnitView, "id" | "status" | "teacher_id"
 }
 
 /**
- * „Biko unterrichtet“ einschalten. Biko beginnt dort, wo der geführte Ablauf steht. Die Zeit: bleibt von der geplanten Dauer noch
- * genug (MIN_ZEIT_MINUTEN), unterrichtet Biko bis kurz vor ihrem Ende; sonst, bis alles geübt ist.
+ * Bis wann Biko unterrichtet: bis zum **geplanten Ende im Wochenplan** (dieselbe Zeit wie „noch 67 min“ oben auf der Seite; niko
+ * 12.12.2026: die Einheit begann 28 Minuten zu spät, Biko rechnete 100 Minuten ab dem Start und wollte bis 12:38 unterrichten,
+ * der nächste Schüler kam um 12:10). Ohne Platz im Wochenplan von heute: Start plus die übliche Dauer. Bleibt weniger als
+ * MIN_ZEIT_MINUTEN, null: dann hört Biko auf, wenn alles geübt ist.
+ */
+export function endeNachPlan(unit: Pick<UnitView, "id" | "started_at">, now = Date.now()): string | null {
+  const platz = platzFuerEinheit(unit);
+  const rest = platz ? zeitfenster(platz, new Date(now)).restMinuten : null;
+  const ende = rest !== null ? Math.floor(now / 60_000) * 60_000 + rest * 60_000 : Date.parse(unit.started_at) + (platz?.geplante_dauer || STANDARD_MINUTEN) * 60_000;
+  return ende - now >= MIN_ZEIT_MINUTEN * 60_000 ? new Date(ende).toISOString() : null;
+}
+
+/**
+ * „Biko unterrichtet“ einschalten. Biko beginnt dort, wo der geführte Ablauf steht; steht er am Start, wählt Biko selbst
+ * (`amStart`). Die Zeit: `endeNachPlan`.
  */
 export function schalteEin(unitId: number, now = Date.now()): Ergebnis {
   const unit = getUnit(unitId);
@@ -177,26 +233,25 @@ export function schalteEin(unitId: number, now = Date.now()): Ergebnis {
   const m = bikoMoeglich(unit);
   if ("fehler" in m) return m;
   if (bikoAn(unitId)) return { ok: true };
-  const geplant = platzFuerEinheit(unit)?.geplante_dauer || STANDARD_MINUTEN;
-  const ende = Date.parse(unit.started_at) + geplant * 60_000;
-  const endeUm = ende - now >= MIN_ZEIT_MINUTEN * 60_000 ? new Date(ende).toISOString() : null;
+  const endeUm = endeNachPlan(unit, now);
   // Biko arbeitet im geführten Ablauf; „Mehr Werkzeuge“ geht dabei zu
   setzeAnsicht(unitId, false);
   // eine Übung, die schon fertig ist, bespricht Biko nicht noch einmal; eine, die gerade läuft, wartet es ab
   const letzte = uebenStand(unitId).letzte;
   const gesehen = letzte && uebungStand(letzte.assignmentId, letzte.fertig).stand === "fertig" ? letzte.assignmentId : null;
   // der Lesetext zum Stoff bleibt über „Übernehmen“ hinweg (er kostet einen KI-Aufruf)
-  speichere(unitId, true, { ...LEER, endeUm, gesehen, lesetext: lese(unitId).daten.lesetext }, new Date(now).toISOString());
+  const vorher = lese(unitId).daten;
+  speichere(unitId, true, { ...LEER, endeUm, gesehen, lesetext: vorher.lesetext, notiert: vorher.notiert }, new Date(now).toISOString());
   schreibe(unitId, "lehrer", "Biko unterrichtet ab jetzt.", now);
   melde(unit);
   return { ok: true };
 }
 
-/** „Übernehmen“: Biko hört auf, der geführte Ablauf steht, wo er ist, und das Tablet zeigt wieder, was die Lehrkraft schickt. */
-export function schalteAus(unitId: number, now = Date.now(), grund = "Du hast übernommen."): Ergebnis {
+/** „Biko stoppen“ (früher „Übernehmen“): Biko hört auf, der geführte Ablauf steht, wo er ist, und das Tablet zeigt wieder, was die Lehrkraft schickt. */
+export function schalteAus(unitId: number, now = Date.now(), grund = "Du hast Biko gestoppt."): Ergebnis {
   const z = lese(unitId);
   if (!z.an) return { ok: true };
-  speichere(unitId, false, { ...z.daten, pause: null, warten: null, braucht: null, schlussSeit: null, spielt: false }, z.anSeit);
+  speichere(unitId, false, { ...z.daten, pause: null, warten: null, braucht: null, aufgehoert: null, spielt: false, entsteht: null }, z.anSeit);
   schreibe(unitId, "lehrer", grund, now);
   const unit = getUnit(unitId);
   if (unit) melde(unit);
@@ -297,10 +352,18 @@ async function laufe(unitId: number, now: number, zuerst: (l: Lauf, a: Ablauf) =
   const vorher = JSON.stringify(l.d);
   try {
     await zuerst(l, leseAblauf(unitId));
+    if (!l.aus) {
+      try {
+        beobachte(l, leseAblauf(unitId));
+      } catch (e) {
+        // ein Hinweis, der nicht geht, hält den Unterricht nie auf
+        console.error(`Biko beobachtet (Einheit ${unitId}):`, e);
+      }
+    }
     for (let i = 0; i < 8 && !l.aus; i++) if ((await schritt(l)) === "fertig") break;
   } catch (e) {
     console.error(`Biko unterrichtet (Einheit ${unitId}):`, e);
-    brauche(l, "Da ist bei mir etwas schiefgegangen. Bitte übernimm kurz oder schalte mich noch einmal ein.");
+    brauche(l, "Da ist bei mir etwas schiefgegangen. Bitte tippe auf „Biko stoppen“ und mach kurz selbst weiter, oder starte mich danach noch einmal.");
   }
   if (l.aus) return;
   if (l.geaendert || JSON.stringify(l.d) !== vorher) {
@@ -316,12 +379,8 @@ async function schritt(l: Lauf): Promise<Weiter> {
     return "fertig";
   }
   const a = leseAblauf(unit.id);
-  // die geplante Zeit ist um: Biko kommt zum Schluss, auch mitten in einer Erklärung oder Übung
-  if (l.d.endeUm && l.now >= Date.parse(l.d.endeUm) && a.weg && (a.stufe === "erklaeren" || a.stufe === "kurztest" || a.stufe === "ueben")) {
-    sage(l, "Die Zeit ist um. Ich komme zum Schluss.");
-    setzeStufe(unit.id, "schluss");
-    return "nochmal";
-  }
+  // die geplante Zeit ist um: Biko hört auf, auch mitten in einer Erklärung oder Übung (eine Übung bleibt am Tablet)
+  if (l.d.endeUm && l.now >= Date.parse(l.d.endeUm)) return hoereAuf(l, `Die geplante Zeit ist um (${uhr(l.d.endeUm)}).`);
   switch (a.stufe) {
     case "start":
       return amStart(l);
@@ -334,17 +393,46 @@ async function schritt(l: Lauf): Promise<Weiter> {
     case "ueben":
       return beimUeben(l, a);
     case "schluss":
-      return amSchluss(l);
+      return hoereAuf(l, "Die Einheit ist schon beim Abschluss.");
   }
 }
 
+/** Der Test-Fahrplan zum Fach dieser Einheit (lib/testplan.ts), wenn ein Test ansteht und sein Test-Paket übernommen ist. */
+const fahrplanDer = (l: Lauf) => fahrplanFuerEinheit(l.unit.student_id, l.unit.subject, new Date(l.now)).fahrplan;
+
+/**
+ * Am Start wählt Biko selbst (niko, 12.12.2026: Biko war eingeschaltet und wartete auf „Womit soll ich arbeiten?“, während die
+ * Knöpfe dazu eine Karte tiefer standen; „ich verstehe nicht, was er jetzt genau macht“). Die Reihenfolge:
+ * 1. heute ist schon Stoff hochgeladen: das neue Thema;
+ * 2. am Tablet ist schon eine Übung dieser Einheit: dort weiter;
+ * 3. ein Test steht an (Test-Fahrplan): dessen nächster Schritt;
+ * 4. es gibt Stoff vom letzten Mal: der Kurztest dazu, dann üben.
+ * Nur wenn es nichts davon gibt, braucht Biko die Lehrkraft: den Stoff von heute. Was Biko gewählt hat, steht im Protokoll.
+ */
 function amStart(l: Lauf): Weiter {
-  // schon Stoff in dieser Einheit vorbereitet (oder er läuft): das ist der neue Stoff von heute
-  if (stoffpaketDerEinheit(l.unit.id)) {
-    const w = waehleWeg(l.unit.id, "neu");
+  const { unit } = l;
+  if (stoffpaketDerEinheit(unit.id)) {
+    const w = waehleWeg(unit.id, "neu");
     if ("ok" in w) return "nochmal";
   }
-  brauche(l, "Womit soll ich arbeiten? Tippe unten auf „Weiter mit …“ (dann beginne ich mit einem Kurztest) oder auf „Neues Thema“ und lade den Stoff hoch.", "Gleich geht's los.");
+  const letzte = uebenStand(unit.id).letzte;
+  if (letzte && "ok" in zumUeben(unit.id) && leseAblauf(unit.id).stufe === "ueben") {
+    sage(l, `Am Tablet ist schon „${letzte.titel}“. Ich mache dort weiter und schicke danach die nächsten Übungen.`);
+    return "nochmal";
+  }
+  // die Lehrkraft hat schon gesagt, was geübt werden soll
+  if (l.d.wuensche.length && "ok" in zumUeben(unit.id) && leseAblauf(unit.id).stufe === "ueben") return "nochmal";
+  const f = fahrplanDer(l);
+  if (f && f.schritt.art !== "fertig" && "ok" in zumUeben(unit.id) && leseAblauf(unit.id).stufe === "ueben") {
+    sage(l, `${f.pruefung.kind || "Test"} ${f.pruefung.subject} ${f.tage.text}: ich arbeite nach dem Test-Fahrplan.`);
+    return "nochmal";
+  }
+  const stoff = letzterStoff(unit.student_id, unit.id);
+  if (stoff && "ok" in waehleWeg(unit.id, "weiter")) {
+    sage(l, "Ich beginne mit einem Kurztest zum Stoff vom letzten Mal, danach kommen Übungen passend zum Ergebnis. Für ein neues Thema: hier auf „Neuen Stoff hochladen“ tippen, ich nehme ihn dann von selbst.");
+    return "nochmal";
+  }
+  brauche(l, "Ich habe noch nichts, womit ich arbeiten kann. Schreib hier darunter, was geübt werden soll, oder tippe auf „Neuen Stoff hochladen“.", "Gleich geht's los.");
   return "fertig";
 }
 
@@ -373,6 +461,43 @@ function imStoff(l: Lauf): Weiter {
   return "nochmal";
 }
 
+/** So viele Schritte schreibt die KI in einem Lauf zum Lesetext um (eine Präsentation kann 60 Folien haben). */
+const LESE_BLOCK = 8;
+const LESE_ZEICHEN = 5_000;
+
+/**
+ * Der Lesetext in Blöcken: `bis` Schritte sind schon versucht. Steht der aktuelle Schritt `i` noch nicht am Tablet, muss sein
+ * Text jetzt da sein; steht er schon dort (`gezeigt`), kommt der nächste Block, sobald nur noch zwei Schritte Vorrat sind.
+ * Was die KI nicht liefert, bleibt Sprechtext: eine kaputte Antwort hält die Einheit nie auf.
+ */
+async function leseVor(l: Lauf, paketId: number, schritte: LernpaketSchritt[], i: number, gezeigt: boolean) {
+  if (l.d.lesetext?.paketId !== paketId) {
+    l.d.lesetext = { paketId, texte: {}, bis: 0 };
+    l.geaendert = true;
+  }
+  const t = l.d.lesetext;
+  const bis = t.bis ?? schritte.length;
+  if (bis >= schritte.length || (gezeigt ? i + 2 < bis : i < bis)) return;
+  const r = rahmen(l.unit);
+  l.geaendert = true;
+  if (!r || !aiEnabled("biko_lesetext")) {
+    t.bis = schritte.length;
+    return;
+  }
+  const von = Math.max(bis, i);
+  const block = schritte.slice(von, von + LESE_BLOCK);
+  // die Antwort der KI hat eine Obergrenze: lange Vortragstexte (eine Folie kann 2 000 Zeichen haben) in kleineren Blöcken
+  while (block.length > 1 && block.reduce((n, s) => n + s.lehrer_sagt.length, 0) > LESE_ZEICHEN) block.pop();
+  const texte = await lesetexte(r, block.map((s) => ({ id: s.id, titel: s.titel, sagt: s.lehrer_sagt })));
+  t.texte = { ...t.texte, ...texte };
+  t.bis = von + block.length;
+  const n = Object.keys(texte).length;
+  if (bis === 0 && n) {
+    const alle = t.bis >= schritte.length;
+    sage(l, `Den Sprechtext habe ich für das Tablet zum Lesen umgeschrieben (${alle ? `${n} von ${schritte.length} Schritten` : `die ersten ${n} von ${schritte.length} Schritten, die nächsten folgen unterwegs`}, ohne „ich“). Am Inhalt ist nichts geändert.`);
+  }
+}
+
 async function beimErklaeren(l: Lauf, a: Ablauf): Promise<Weiter> {
   const paket = erklaerPaket(l.unit.id);
   if (!paket) {
@@ -385,20 +510,14 @@ async function beimErklaeren(l: Lauf, a: Ablauf): Promise<Weiter> {
     return "fertig";
   }
   const schritte = erklaerSchritte(paket);
-  // einmal je Stoff: der Sprechtext („Ich zeige dir …“) wird zum Lesetext, denn am Tablet spricht niemand
-  if (l.d.lesetext?.paketId !== paket.id) {
-    const r = rahmen(l.unit);
-    const texte = r && aiEnabled("biko_lesetext") ? await lesetexte(r, schritte.map((s) => ({ id: s.id, titel: s.titel, sagt: s.lehrer_sagt }))) : {};
-    l.d.lesetext = { paketId: paket.id, texte };
-    l.geaendert = true;
-    const n = Object.keys(texte).length;
-    if (n) sage(l, `Den Sprechtext habe ich für das Tablet zum Lesen umgeschrieben (${n} von ${schritte.length} Schritten, ohne „ich“). Am Inhalt ist nichts geändert.`);
-  }
   const i = Math.max(0, schritte.findIndex((s) => s.id === a.schrittId));
   const s = schritte[i];
+  // der Sprechtext („Ich zeige dir …“) wird zum Lesetext, denn am Tablet spricht niemand: vor dem Schritt, der ihn braucht,
+  // und für die nächsten Schritte im Voraus, sobald der aktuelle schon am Tablet steht (dann wartet niemand darauf)
+  await leseVor(l, paket.id, schritte, i, l.d.schritt?.id === s.id);
   if (l.d.schritt?.id !== s.id) {
     if (a.schrittId !== s.id) setzeSchritt(l.unit.id, s.id);
-    l.d.schritt = { id: s.id, versuche: [], geloest: !fragt(s), nochmal: [] };
+    l.d.schritt = { id: s.id, versuche: [], geloest: !fragt(s), nochmal: [], seit: new Date(l.now).toISOString() };
     l.d.pause = null;
     l.geaendert = true;
     sage(l, `Ich erkläre Schritt ${i + 1} von ${schritte.length}: ${s.titel}${fragt(s) ? ` und frage: „${s.lehrer_fragt.trim()}“` : ""}`);
@@ -474,20 +593,92 @@ function uebungStand(assignmentId: number, fertig: boolean): { stand: "laeuft" |
   return { stand: fertig || Boolean(repo.getAssignment(assignmentId)?.completed_at) ? "fertig" : "laeuft" };
 }
 
-type Naechstes = { art: "schluss"; grund: string } | { art: "blatt"; worksheetId: number } | { art: "ueben"; skillId: string; warum: "fehler" | "neu" | "nochmal" } | { art: "nichts" };
+type Naechstes =
+  | { art: "schluss"; grund: string }
+  | { art: "blatt"; worksheetId: number; test?: string; wunsch?: boolean }
+  | { art: "ueben"; skillId: string; warum: "fehler" | "neu" | "nochmal" | "wunsch" }
+  /** zu einem Test-Thema neue Aufgaben erstellen lassen (`entsteht`: es läuft schon) */
+  | { art: "neue"; paketId: number; thema: string; entsteht: boolean; wunsch?: boolean }
+  | { art: "nichts"; grund?: string };
 
-/** Was nach der Regel des geführten Ablaufs als Nächstes kommt, mit Bikos Uhr. */
+/**
+ * Steht ein Test an, ist der nächste Schritt der des **Test-Fahrplans** (lib/testplan.ts `schrittVon`, dieselbe Regel wie die Karte
+ * „Nächster Schritt“ der Lehrkraft): Kurzcheck, die Übungen zum schwächsten Thema, der Probetest; sind alle Übungen zu einem
+ * Thema gemacht und es sitzt noch nicht, neue Aufgaben dazu (KI, je Thema einmal, höchstens MAX_NEUE_AUFGABEN je Einheit).
+ * null: kein Test, oder der Fahrplan hat gerade nichts, was Biko schicken kann; dann gilt die Regel des geführten Ablaufs.
+ */
+function testSchritt(l: Lauf, rest: number | null): Naechstes | null {
+  const f = fahrplanDer(l);
+  if (!f) return null;
+  const s = f.schritt;
+  if (s.art === "kurzcheck") return { art: "blatt", worksheetId: s.blattId, test: "der Kurzcheck zum Test" };
+  if (s.art === "thema") return { art: "blatt", worksheetId: s.blattId, test: `„${s.thema}“ für den Test` };
+  // der Probetest braucht Zeit und hat nur einen Versuch: nicht mehr kurz vor dem Ende
+  if (s.art === "probetest") return rest === null || rest >= PROBETEST_MINUTEN ? { art: "blatt", worksheetId: s.blattId, test: "der Probetest" } : null;
+  if (s.art === "nachschub") {
+    const entsteht = nachschubLaeuft(f.paket, l.now);
+    if (entsteht) return { art: "neue", paketId: f.paket.id, thema: s.thema, entsteht: true };
+    if (l.d.testNeu.includes(s.thema) || l.d.testNeu.length >= MAX_NEUE_AUFGABEN) return null;
+    return { art: "neue", paketId: f.paket.id, thema: s.thema, entsteht: false };
+  }
+  return null;
+}
+
+/**
+ * Der erste Wunsch der Lehrkraft, zu dem es etwas zu schicken gibt. Ein Test-Thema: die Übungen des Test-Pakets dazu, die noch
+ * nicht gemacht sind, sonst neue Aufgaben (wie im Fahrplan). Eine Fähigkeit: Aufgaben der App. Ein Wunsch, zu dem es nichts
+ * (mehr) gibt, fällt weg, mit einer Zeile im Protokoll.
+ */
+function wunschSchritt(l: Lauf): Naechstes | null {
+  while (l.d.wuensche.length) {
+    const w = l.d.wuensche[0];
+    if (w.art === "skill") {
+      if (repo.getSkill(w.skillId)) return { art: "ueben", skillId: w.skillId, warum: "wunsch" };
+    } else {
+      const f = fahrplanDer(l);
+      const frei = f?.blaetter.find((b) => b.rolle === "uebung" && b.thema === w.thema && !b.assignmentId && b.aufgaben > 0);
+      if (frei) return { art: "blatt", worksheetId: frei.id, test: `„${w.thema}“ für den Test`, wunsch: true };
+      if (f && nachschubLaeuft(f.paket, l.now)) return { art: "neue", paketId: f.paket.id, thema: w.thema, entsteht: true, wunsch: true };
+      if (f && !l.d.testNeu.includes(w.thema) && l.d.testNeu.length < MAX_NEUE_AUFGABEN) return { art: "neue", paketId: f.paket.id, thema: w.thema, entsteht: false, wunsch: true };
+      sage(l, `Zu „${w.thema}“ gibt es im Test-Paket keine Übungen mehr, die noch nicht gemacht sind.`);
+    }
+    l.d.wuensche.shift();
+    l.geaendert = true;
+  }
+  return null;
+}
+
+/** Was als Nächstes kommt: ein Wunsch der Lehrkraft, dann der Test-Fahrplan, sonst die Regel des geführten Ablaufs; mit Bikos Uhr. */
 function naechstes(l: Lauf, a: Ablauf): Naechstes {
   const rest = l.d.endeUm ? (Date.parse(l.d.endeUm) - l.now) / 60_000 : null;
-  if (rest !== null && rest <= SCHLUSS_MINUTEN) return { art: "schluss", grund: "Die Zeit ist um." };
+  if (rest !== null && rest <= SCHLUSS_MINUTEN) return { art: "schluss", grund: `Bis zum geplanten Ende (${uhr(l.d.endeUm!)}) lohnt sich keine neue Übung mehr.` };
   if (l.d.uebungen >= MAX_UEBUNGEN) return { art: "schluss", grund: `Das waren ${MAX_UEBUNGEN} Übungen.` };
+  const wunsch = wunschSchritt(l);
+  if (wunsch) return wunsch;
   const u = uebenStand(l.unit.id);
-  const n = naechsteUebung(a, kurztestStand(l.unit.id)?.auswertung ?? null, u.einzeln);
+  const test = testSchritt(l, rest);
+  if (test) {
+    // ohne Uhr (beim Einschalten war kaum noch Zeit) gibt es zum Test immer noch etwas: nach einer Übung ist Schluss
+    if (rest === null && l.d.uebungen >= 1) return { art: "schluss", grund: "Die Übung ist fertig." };
+    return test;
+  }
+  // Ein Thema, dessen Übung ganz auf die Bewertung der Lehrkraft wartet (freie Antworten: „0 von 0 richtig, 8 noch zu bewerten“),
+  // gilt für die Regel als noch nicht geübt und käme sonst immer wieder (Probelauf Textinterpretation, 12.12.2026: dreimal
+  // dasselbe Blatt). Es kommt in dieser Einheit nicht noch einmal.
+  const offen = new Set(db().prepare("SELECT DISTINCT skill_id FROM attempts WHERE unit_id = ? AND review = 'offen' AND skill_id IS NOT NULL").pluck().all(l.unit.id) as string[]);
+  const wartet = new Map(u.einzeln.flatMap((e) => e.themen.filter((t) => t.aufgaben > 0 && t.fertig === 0 && offen.has(t.skillId)).map((t) => [t.skillId, t.name] as const)));
+  const n = naechsteUebung({ skillIds: a.skillIds.filter((id) => !wartet.has(id)), aktuell: a.aktuell && !wartet.has(a.aktuell) ? a.aktuell : null }, kurztestStand(l.unit.id)?.auswertung ?? null, u.einzeln);
   const blatt = offenesStoffBlatt(l.unit.id);
   if (blatt && n?.art !== "fehler") return { art: "blatt", worksheetId: blatt };
-  if (!n) return { art: "nichts" };
+  if (!n) return wartet.size ? { art: "nichts", grund: `Die Antworten zu ${liste([...wartet.values()])} warten auf deine Bewertung („Zu bewerten“), dasselbe Blatt schicke ich nicht noch einmal` } : { art: "nichts" };
   // alles von heute ist geübt und ohne Fehler: ohne Uhr ist das der Schluss, mit Uhr erst kurz vor dem Ende
   if (n.art === "nochmal" && u.gesamt.fertig > 0 && (rest === null || rest < 15)) return { art: "schluss", grund: "Alles von heute ist geübt." };
+  // dasselbe Thema nicht immer wieder: zweimal hintereinander ohne Fehler heißt, es sitzt (niko, 12.12.2026: Biko schickte
+  // dreimal „if-Sätze Typ 1“, jedes Mal 5 von 5 richtig)
+  if (n.art === "nochmal") {
+    const runden = u.einzeln.filter((e) => e.themen.some((t) => t.skillId === n.skillId && t.fertig > 0)).slice(-2);
+    if (runden.length === 2 && runden.every((e) => e.themen.every((t) => t.falsch === 0))) return { art: "nichts", grund: `„${skillName(n.skillId)}“ sitzt: zweimal hintereinander alles richtig, und ein anderes Thema von heute kenne ich nicht` };
+  }
   return { art: "ueben", skillId: n.skillId, warum: n.art };
 }
 
@@ -530,14 +721,18 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
     const dann = naechstes(l, a);
     const weiter =
       dann.art === "schluss"
-        ? "Das war die letzte Übung für heute."
+        ? ""
         : dann.art === "ueben" && dann.warum === "fehler"
           ? `Bei „${skillName(dann.skillId)}“ üben wir die Fehler noch einmal.`
           : dann.art === "ueben" && dann.warum === "neu"
             ? `Als Nächstes kommt „${skillName(dann.skillId)}“.`
             : dann.art === "nichts"
               ? ""
-              : "Es geht gleich mit der nächsten Übung weiter.";
+              : dann.art === "blatt" && dann.test
+                ? `Als Nächstes kommt ${dann.test}.`
+                : dann.art === "neue"
+                  ? `Zu „${dann.thema}“ kommen gleich neue Aufgaben.`
+                  : "Es geht gleich mit der nächsten Übung weiter.";
     const leer = leerImHeft(u.letzte.assignmentId);
     d.pause = { text: `${ergebnisSatz(u.letzte.auswertung, "", leer)} ${weiter}`.trim(), seit: new Date(l.now).toISOString() };
     l.geaendert = true;
@@ -548,23 +743,57 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
     return "fertig";
   }
   // es gab keine Aufgaben mehr und das Kind spielt: nur noch die Uhr zählt (oben), nicht alle paar Sekunden neu suchen
-  if (d.spielt) return "fertig";
+  if (d.spielt && !d.wuensche.length) return "fertig";
   // nichts läuft: die nächste Übung, oder Schluss
   const dann = naechstes(l, a);
-  if (dann.art === "schluss") {
-    sage(l, `${dann.grund} Ich komme zum Schluss.`);
-    setzeStufe(unit.id, "schluss");
-    return "nochmal";
+  if (dann.art === "schluss") return hoereAuf(l, dann.grund);
+  if (dann.art === "nichts") return ohneAufgaben(l, dann.grund ?? "Es gibt kein Thema, zu dem ich Aufgaben habe");
+  if (dann.art === "neue") {
+    if (!dann.entsteht) {
+      d.testNeu.push(dann.thema);
+      l.geaendert = true;
+      const start = starteNachschub(dann.paketId, { art: "thema", thema: dann.thema }, unit.teacher_id, new Date(l.now));
+      if ("fehler" in start) {
+        sage(l, `Neue Aufgaben zu „${dann.thema}“ konnte ich nicht erstellen lassen: ${start.fehler}`);
+        return "nochmal";
+      }
+      sage(l, `Zu „${dann.thema}“ sind alle Übungen des Test-Pakets gemacht${dann.wunsch ? "" : " und es sitzt noch nicht"}: ich lasse neue Aufgaben erstellen (KI, ein paar Cent). Das dauert etwa eine Minute.`);
+    }
+    if (d.entsteht !== dann.thema || d.braucht !== null) {
+      d.entsteht = dann.thema;
+      d.braucht = null;
+      d.warten = "Einen Moment bitte, es geht gleich weiter.";
+      l.geaendert = true;
+      zeigeBiko(unit);
+    }
+    return "fertig";
   }
-  if (dann.art === "nichts") return ohneAufgaben(l, "Es gibt kein Thema, zu dem ich Aufgaben habe.");
+  if (d.entsteht) {
+    // die neuen Aufgaben sind da (dann schickt Biko sie jetzt), oder es ging nicht (dann steht der Grund am Test-Paket)
+    const p = getStoffpaketNachschub(l);
+    if (p?.status === "fehler") sage(l, `Neue Aufgaben zu „${d.entsteht}“ sind nicht entstanden${p.fehler ? `: ${p.fehler}` : ""}. Ich mache mit anderen Übungen weiter.`);
+    d.entsteht = null;
+    l.geaendert = true;
+  }
   let out: { worksheetId: number; assignmentId: number } | { fehler: string };
   if (dann.art === "blatt") out = { worksheetId: dann.worksheetId, assignmentId: repo.assignWorksheet(dann.worksheetId, unit.student_id, "", unit.id) };
   else {
     setzeAktuell(unit.id, dann.skillId);
     out = await sendeAusGenerator(unit.id, dann.skillId, unit.teacher_id);
   }
-  if ("fehler" in out) return ohneAufgaben(l, dann.art === "ueben" ? `Zu „${skillName(dann.skillId)}“ habe ich keine Aufgaben mehr (${out.fehler})` : out.fehler);
-  const heft = gehtAlsHeft(unit);
+  const wunsch = (dann.art === "ueben" && dann.warum === "wunsch") || (dann.art === "blatt" && dann.wunsch === true);
+  if (wunsch) {
+    // der Wunsch ist damit erledigt, ob es Aufgaben gab oder nicht
+    d.wuensche.shift();
+    l.geaendert = true;
+  }
+  if ("fehler" in out) {
+    if (!wunsch) return ohneAufgaben(l, dann.art === "ueben" ? `Zu „${skillName(dann.skillId)}“ habe ich keine Aufgaben mehr (${out.fehler})` : out.fehler);
+    sage(l, `Zu deinem Wunsch${dann.art === "ueben" ? ` „${skillName(dann.skillId)}“` : ""} habe ich keine Aufgaben (${out.fehler}).`);
+    return "nochmal";
+  }
+  // ein Blatt (auch eines aus dem Test-Paket) nach der Regel des Sendens: der Kurzcheck bleibt zum Antippen (lib/heft.ts `heftGeht`)
+  const heft = dann.art === "blatt" ? heftGeht(unit, out.assignmentId) : gehtAlsHeft(unit);
   if (heft) alsHeft(out.assignmentId);
   touchUnit(unit.id, l.now);
   zeigeUebung(getUnit(unit.id) ?? unit, out.assignmentId, { heft });
@@ -573,67 +802,45 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
   l.geaendert = true;
   frei(l);
   const titel = repo.getWorksheet(out.worksheetId)?.title ?? "Übung";
-  sage(l, `Übung geschickt: „${titel}“, ${repo.listTasks(out.worksheetId).length} Aufgaben${heft ? ", im Heft mit dem Stift" : ""}${dann.art === "ueben" && dann.warum === "fehler" ? " (zu den Fehlern)" : ""}.`);
+  sage(l, `Übung geschickt: „${titel}“, ${repo.listTasks(out.worksheetId).length} Aufgaben${heft ? ", im Heft mit dem Stift" : ""}${dann.art === "ueben" && dann.warum === "fehler" ? " (zu den Fehlern)" : ""}${wunsch ? " (dein Wunsch)" : dann.art === "blatt" && dann.test ? " (nach dem Test-Fahrplan)" : ""}.`);
   return "fertig";
+}
+
+/** Wie der letzte Nachschub des Test-Pakets dieser Einheit ausging (lib/testpaket-nachschub.ts). */
+function getStoffpaketNachschub(l: Lauf): { status: string; fehler?: string } | null {
+  const f = fahrplanDer(l);
+  const n = f ? getStoffpaket(f.paket.id)?.nachschub : null;
+  return n ? { status: n.status, fehler: "fehler" in n ? n.fehler : undefined } : null;
 }
 
 /** Keine Aufgaben mehr: mit Uhr spielt das Kind die Lernspiele zum Stoff, bis die Zeit um ist; ohne Uhr ist Schluss. */
 function ohneAufgaben(l: Lauf, grund: string): Weiter {
-  if (!l.d.endeUm) {
-    sage(l, `${grund}. Ich komme zum Schluss.`);
-    setzeStufe(l.unit.id, "schluss");
-    return "nochmal";
-  }
+  if (!l.d.endeUm) return hoereAuf(l, `${grund}.`);
   if (!l.d.spielt) {
     l.d.spielt = true;
     l.geaendert = true;
-    sage(l, `${grund}. Bis zum Ende der Zeit gibt es die Lernspiele zum Stoff. Du kannst auch selbst eine Übung schicken.`);
+    sage(l, `${grund}. Bis zum Ende der Zeit gibt es die Lernspiele zum Stoff. Schreib mir hier oben, was noch geübt werden soll, oder schick selbst eine Übung.`);
     showOnTablet(l.unit, { kind: "spiele" });
   }
   return "fertig";
 }
 
-function amSchluss(l: Lauf): Weiter {
-  const { unit, d } = l;
-  if (!d.schlussSeit) {
-    d.schlussSeit = new Date(l.now).toISOString();
-    d.pause = null;
-    d.schritt = null;
-    l.geaendert = true;
-    frei(l);
-    sage(l, "Fertig für heute. Ich beende gleich die Einheit, die App schreibt die Dokumentation und stellt die Hausübung zusammen.");
-    zeigeBiko(unit);
-    return "fertig";
-  }
-  if (l.now - Date.parse(d.schlussSeit) < SCHLUSS_WARTEN_S * 1000) return "fertig";
-  // wie „Einheit beenden“ der Lehrkraft (damit „Einheit fortsetzen“ zehn Minuten lang geht), dann die Hausübung wie im Abschluss
-  speichere(unit.id, false, { ...d, schlussSeit: null }, l.anSeit);
-  l.aus = true;
-  const lessonId = endUnit(unit.id, { byTeacherId: unit.teacher_id, at: l.now, reason: "Biko unterrichtet" });
-  if (!lessonId) {
-    schreibe(unit.id, "braucht", "Die Einheit konnte ich nicht beenden. Bitte tippe selbst auf „Einheit beenden“.", l.now);
-    return "fertig";
-  }
-  schreibe(unit.id, "biko", `Einheit beendet. ${hausuebungMit(unit.id, unit.teacher_id, l.now)} Die Dokumentation wartet im Abschluss auf dein „Bestätigen“.`, l.now);
-  pushLive(unit.id);
-  return "fertig";
-}
+const uhr = (iso: string) => new Date(iso).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
 
-/** Die vorbereitete Hausübung freigeben, wie das Häkchen „Hausübung mitschicken“ im Abschluss; der Satz fürs Protokoll. */
-function hausuebungMit(unitId: number, teacherId: number, now: number): string {
-  try {
-    const v = hausuebungDerEinheit(unitId);
-    if (!v || v.status !== "vorschlag") return "Zur Hausübung ist schon entschieden.";
-    if (!v.aufgaben.length) return "Eine Hausübung gibt es heute nicht: es gab keine Ergebnisse, aus denen ich eine bauen könnte.";
-    if (v.gesperrt) return `Die Hausübung habe ich nicht freigegeben: ${v.gesperrt}`;
-    const faellig = v.faellig ?? new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
-    const out = freigeben(unitId, { faellig, teacherId });
-    if ("fehler" in out) return `Die Hausübung habe ich nicht freigegeben: ${out.fehler}`;
-    return `Hausübung mitgeschickt: ${v.aufgaben.length} Aufgaben (${v.themen.filter((t) => t.aufgaben.length).map((t) => t.name).slice(0, 3).join(", ")}), fällig am ${Number(faellig.slice(8, 10))}.${Number(faellig.slice(5, 7))}.`;
-  } catch (e) {
-    console.error(`Biko unterrichtet, Hausübung (Einheit ${unitId}):`, e);
-    return "Die Hausübung konnte ich nicht vorbereiten; sie steht im Abschluss zur Wahl.";
-  }
+/**
+ * Biko hört von selbst auf: die geplante Zeit ist um, oder alles ist geübt. Die **Einheit beendet Biko nicht** (niko, 12.12.2026:
+ * „er soll zur geplanten zeit aufhören aber nicht selbst die einheit beenden manchmal ist der schüler zu spät dann muss ich
+ * länger machen oder manchmal hören wir früher auf“). Biko schaltet sich aus wie bei „Übernehmen“: der geführte Ablauf steht,
+ * wo er ist, eine laufende Übung bleibt am Tablet, und die Lehrkraft beendet die Einheit selbst (Dokumentation und Hausübung
+ * wie immer im Abschluss). Mit „Biko starten“ geht es weiter, wenn sie länger machen will.
+ */
+function hoereAuf(l: Lauf, grund: string): Weiter {
+  const { unit, d } = l;
+  speichere(unit.id, false, { ...d, pause: null, warten: null, braucht: null, spielt: false, entsteht: null, aufgehoert: grund }, l.anSeit);
+  l.aus = true;
+  schreibe(unit.id, "biko", `${grund} Ich höre auf. Die Einheit läuft weiter: du beendest sie selbst mit „Einheit beenden“. Wenn ihr länger macht, tippe wieder auf „Biko starten“.`, l.now);
+  melde(getUnit(unit.id) ?? unit);
+  return "fertig";
 }
 
 // ---------- was das Kind am Tablet tippt ----------
@@ -698,6 +905,7 @@ export function kindAntwort(unitId: number, antwort: string, now = Date.now()): 
       const u = await beurteile(r, fuerKi(jetzt.s), text, versuch, letzter);
       st.versuche.push({ antwort: text.slice(0, 500), urteil: u.urteil, rueckmeldung: u.rueckmeldung, tipp: u.tipp });
       st.geloest = u.urteil === "richtig" || letzter;
+      st.seit = new Date(now).toISOString();
       l.geaendert = true;
       schreibe(unitId, "kind", `Antwort${versuch > 1 ? ` (Versuch ${versuch})` : ""}: „${text.slice(0, 300)}“`, now);
       sage(l, `${u.urteil === "richtig" ? "Richtig" : u.urteil === "teilweise" ? "Teilweise richtig" : "Falsch"}${u.ki ? "" : " (ohne KI beurteilt)"}: ${u.rueckmeldung}${u.tipp ? ` Tipp: ${u.tipp}` : ""}`);
@@ -707,29 +915,512 @@ export function kindAntwort(unitId: number, antwort: string, now = Date.now()): 
   );
 }
 
-/** „Das habe ich nicht verstanden“: Biko erklärt denselben Schritt noch einmal einfacher (höchstens MAX_NOCHMAL Mal). */
+/** „Das habe ich nicht verstanden“ am Tablet: derselbe Schritt noch einmal einfacher (höchstens MAX_NOCHMAL Mal). */
 export function kindNichtVerstanden(unitId: number, now = Date.now()): Promise<void> {
   return nacheinander(unitId, () =>
     laufe(unitId, now, async (l, a) => {
       touchUnit(unitId, now);
       const jetzt = aktuellerSchritt(l, a);
-      const r = rahmen(l.unit);
-      if (!jetzt || !r || l.d.schritt!.nochmal.length >= MAX_NOCHMAL) return;
-      const st = l.d.schritt!;
+      if (!jetzt || l.d.schritt!.nochmal.length >= MAX_NOCHMAL) return;
       schreibe(unitId, "kind", `„Das habe ich nicht verstanden“ bei Schritt ${jetzt.i + 1}: ${jetzt.s.titel}`, now);
-      if (!st.nochmal.length) merkeSchritt(unitId, jetzt.s.id, "nichtVerstanden");
-      const neu = (await erklaereEinfacher(r, fuerKi(jetzt.s), st.nochmal)) ?? (!st.nochmal.length && jetzt.s.bei_fehler.trim() ? jetzt.s.bei_fehler.trim() : null);
-      if (neu) {
-        st.nochmal.push(neu);
-        sage(l, `Noch einmal erklärt: ${neu}`);
-      } else {
-        // ohne KI und ohne hinterlegte Hilfe kann Biko es nicht anders sagen: die Lehrkraft erfährt es
-        st.nochmal.push("Zeig bitte auf: dein Lehrer hilft dir bei diesem Schritt.");
-        schreibe(unitId, "braucht", `Schritt ${jetzt.i + 1} („${jetzt.s.titel}“) ist nicht verstanden, und ich kann ihn gerade nicht anders erklären. Bitte hilf kurz.`, now);
-      }
+      await erklaereNochmal(l, jetzt);
+    }),
+  );
+}
+
+/** Den Schritt am Tablet noch einmal einfacher erklären: auf „Das habe ich nicht verstanden“ des Kindes oder auf Wunsch der Lehrkraft. */
+async function erklaereNochmal(l: Lauf, jetzt: NonNullable<ReturnType<typeof aktuellerSchritt>>): Promise<boolean> {
+  const r = rahmen(l.unit);
+  const st = l.d.schritt!;
+  if (!r) return false;
+  if (!st.nochmal.length) merkeSchritt(l.unit.id, jetzt.s.id, "nichtVerstanden");
+  const neu = (await erklaereEinfacher(r, fuerKi(jetzt.s), st.nochmal)) ?? (!st.nochmal.length && jetzt.s.bei_fehler.trim() ? jetzt.s.bei_fehler.trim() : null);
+  st.seit = new Date(l.now).toISOString();
+  l.geaendert = true;
+  if (neu) {
+    st.nochmal.push(neu);
+    sage(l, `Noch einmal erklärt: ${neu}`);
+    return true;
+  }
+  // ohne KI und ohne hinterlegte Hilfe geht es nicht anders: die Lehrkraft erfährt es
+  st.nochmal.push("Zeig bitte auf: dein Lehrer hilft dir bei diesem Schritt.");
+  schreibe(l.unit.id, "braucht", `Schritt ${jetzt.i + 1} („${jetzt.s.titel}“) ist nicht verstanden, und ich kann ihn gerade nicht anders erklären. Bitte hilf kurz.`, l.now);
+  return false;
+}
+
+// ---------- was die Lehrkraft Biko sagt ----------
+
+/**
+ * „Neuen Stoff hochladen“ auf Bikos Karte: der geführte Ablauf geht zum Stoff, Biko sagt, dass es ihn braucht, und darunter
+ * erscheint die Karte zum Hochladen (Fotos oder ein Satz, was zu lernen ist). Eine Übung, die läuft, bleibt am Tablet. Sobald der
+ * Stoff fertig ist, übernimmt ihn Biko und erklärt (`imStoff`).
+ */
+export function neuerStoff(unitId: number, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l) => {
+      if (stoffpaketDerEinheit(unitId)) return;
+      if ("ok" in waehleWeg(unitId, "neu")) schreibe(unitId, "lehrer", "Du willst neuen Stoff hochladen.", now);
+      l.d.pause = null;
+      l.d.spielt = false;
       l.geaendert = true;
     }),
   );
+}
+
+/**
+ * „Biko nimmt diese Präsentation“ (niko, 12.12.2026): eine hochgeladene Präsentation aus Mehr › Präsentationen wird der Stoff
+ * dieser Einheit, Biko geht sie am Tablet Folie für Folie durch. Am Tablet steht die Folie, der Lesetext und, wo es eine gibt,
+ * die Frage zum Tippen; von Biko steht dort nichts. Ohne KI-Kosten (der Lesetext kostet wie bei jedem Stoff).
+ */
+export function nimmPraesentation(unitId: number, praesId: number, teacherId: number | null, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l) => {
+      const r = praesentationUebernehmen(unitId, praesId, teacherId);
+      if ("fehler" in r) {
+        sage(l, r.fehler);
+        return;
+      }
+      schreibe(unitId, "lehrer", `Du hast die Präsentation „${r.titel}“ gewählt.`, now);
+      l.d.schritt = null;
+      l.d.pause = null;
+      l.d.braucht = null;
+      l.d.warten = null;
+      l.d.spielt = false;
+      l.geaendert = true;
+      sage(l, `Ich nehme die Präsentation „${r.titel}“ und gehe sie am Tablet Folie für Folie durch: ${r.folien} ${r.folien === 1 ? "Folie" : "Folien"}${r.fragen ? `, dazu ${r.fragen === 1 ? "eine Frage" : `${r.fragen} Fragen`} zum Tippen` : ", ohne Fragen zum Tippen (im Vortragstext steht zu keiner Frage die Antwort)"}. Was danach geübt werden soll, kannst du mir hier schreiben.`);
+    }),
+  );
+}
+
+const gleich = (x: Wunsch, y: Wunsch) => (x.art === "test" && y.art === "test" ? x.thema === y.thema : x.art === "skill" && y.art === "skill" ? x.skillId === y.skillId : false);
+
+function merkeWunsch(l: Lauf, w: Wunsch): boolean {
+  if (l.d.wuensche.some((x) => gleich(x, w)) || l.d.wuensche.length >= MAX_WUENSCHE) return false;
+  l.d.wuensche.push(w);
+  l.geaendert = true;
+  return true;
+}
+
+/**
+ * Wörter, die Lehrkräfte sagen, die Themen der App aber anders nennen: nur für die Suche, angezeigt wird das Wort der Lehrkraft
+ * (niko, 12.12.2026: „unless, past continuous“; die Fähigkeit heißt „Past Progressive“, „unless“ gehört zu den if-Sätzen).
+ */
+const ANDERS: [RegExp, string][] = [
+  [/\bcontinuous\b/gi, "progressive"],
+  [/^\s*unless\s*$/i, "conditional"],
+];
+const suchwort = (wort: string) => ANDERS.reduce((w, [re, neu]) => w.replace(re, neu), wort);
+
+const wunschName = (w: Wunsch) => (w.art === "test" ? `„${w.thema}“ (Test)` : `„${skillName(w.skillId)}“`);
+
+/**
+ * „Was soll … heute besonders üben?“ auf Bikos Karte (niko, 12.12.2026, mitten in der Einheit: „unless, past continuous, present
+ * perfect da tut sich vincent schwer … wo kann ich das in der software eingeben damit biko das weiß und übungen dafür sendet“).
+ * Die Lehrkraft schreibt Stichwörter; ohne KI wird aus jedem:
+ * 1. ein Thema des anstehenden Tests, wenn alle Wörter in seinem Namen stehen („unless“ → „Conditional and Unless“): dann
+ *    kommen die Übungen des Test-Pakets dazu;
+ * 2. sonst eine Fähigkeit, wenn die App sicher ist, welche gemeint ist (lib/lehrplan.ts `stoffVorschlag`);
+ * 3. sonst bis zu drei Vorschläge zum Antippen (`waehleWunsch`); was die Lehrkraft wählt, merkt sich die App für dieselben Wörter;
+ * 4. sonst nichts: dazu hat die App keine Aufgaben, und die Karte sagt das.
+ * Die Wünsche kommen als Nächstes dran, vor dem Test-Fahrplan und vor der Regel des geführten Ablaufs; eine Übung, die gerade
+ * läuft, macht das Kind zuerst fertig.
+ */
+export function wuensche(unitId: number, text: string, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l, a) => {
+      const worte = splitTopics(text.replace(/\s+/g, " ").slice(0, 400)).map((w) => w.trim()).filter(Boolean).slice(0, MAX_WUENSCHE);
+      if (!worte.length) return;
+      schreibe(unitId, "lehrer", `Du: „${worte.join(", ")}“ soll besonders geübt werden.`, now);
+      nimmWuensche(l, a, worte);
+    }),
+  );
+}
+
+/** Die Stichwörter der Lehrkraft als Wünsche merken (die Regeln stehen an `wuensche`) und sagen, was daraus wird. */
+function nimmWuensche(l: Lauf, a: Ablauf, worte: string[]) {
+  const { unit, d } = l;
+  const student = repo.getStudent(unit.student_id);
+  if (!student || !worte.length) return;
+  const themen = fahrplanDer(l)?.ampel.themen.map((t) => t.thema) ?? [];
+  const vorschlaege = stoffVorschlag(worte.map(suchwort), unit.subject ?? "", student);
+  const dran: string[] = [];
+  d.wunschOhne = [];
+  for (const [i, wort] of worte.entries()) {
+    const tw = topicTokens(wort);
+    const genau = themen.find((t) => t.toLowerCase() === wort.toLowerCase());
+    const thema = genau ?? (tw.length ? themen.find((t) => { const tt = new Set(topicTokens(t)); return tw.every((x) => tt.has(x)); }) : undefined);
+    const v = vorschlaege[i];
+    const w: Wunsch | null = thema ? { art: "test", thema } : v?.best[0] ? { art: "skill", skillId: v.best[0] } : null;
+    d.wunschOffen = d.wunschOffen.filter((o) => o.wort.toLowerCase() !== wort.toLowerCase());
+    if (w) {
+      merkeWunsch(l, w);
+      dran.push(wunschName(w));
+    } else if (v?.skills.length) d.wunschOffen.push({ wort, such: suchwort(wort), vorschlaege: v.skills.slice(0, 3).map((s) => s.id) });
+    else d.wunschOhne.push(wort);
+  }
+  d.wunschOffen = d.wunschOffen.slice(-MAX_WUENSCHE);
+  l.geaendert = true;
+  // wann es drankommt: nicht mitten in eine Erklärung oder eine laufende Übung hinein
+  const wann = a.stufe === "erklaeren" ? " Das kommt nach der Erklärung; mit „zu den Übungen“ gleich." : laufendeUebung(l, a)?.fertig === false ? " Zuerst wird die laufende Übung fertig; mit „weiter“ gleich." : "";
+  const saetze = [
+    dran.length ? `Mache ich: als Nächstes ${dran.join(", ")}.${wann}` : "",
+    d.wunschOffen.length ? `Bei ${d.wunschOffen.map((o) => `„${o.wort}“`).join(", ")} bin ich nicht sicher, welches Thema du meinst: tippe es oben an.` : "",
+    d.wunschOhne.length ? `Zu ${d.wunschOhne.map((o) => `„${o}“`).join(", ")} hat die App keine fertigen Aufgaben. Dafür hier auf „Neuen Stoff hochladen“ tippen und es dort hineinschreiben: daraus entstehen Erklärung und Übungen (KI), und ich nehme sie von selbst.` : "",
+  ].filter(Boolean);
+  sage(l, saetze.join(" "));
+  // Biko wartete nur auf ein Thema: jetzt hat es eines
+  if (d.wuensche.length && d.braucht && a.stufe === "start") frei(l);
+}
+
+/** Ein Vorschlag zu einem unsicheren Wunsch ist angetippt (`skillId`), oder „keines davon“ (null). */
+export function waehleWunsch(unitId: number, wort: string, skillId: string | null, teacherId: number | null, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l) => {
+      const offen = l.d.wunschOffen.find((o) => o.wort === wort);
+      if (!offen) return;
+      l.d.wunschOffen = l.d.wunschOffen.filter((o) => o !== offen);
+      l.geaendert = true;
+      if (!skillId || !offen.vorschlaege.includes(skillId) || !repo.getSkill(skillId)) return;
+      merkeZuordnung(l.unit.subject ?? "", offen.such ?? wort, [skillId], teacherId);
+      if (merkeWunsch(l, { art: "skill", skillId })) sage(l, `Mache ich: „${skillName(skillId)}“ kommt als Nächstes dran.`);
+      if (l.d.braucht && leseAblauf(unitId).stufe === "start") frei(l);
+    }),
+  );
+}
+
+// ---------- Biko meldet der Lehrkraft, wo es hängt ----------
+
+const kurz = (s: string, n: number) => {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+};
+
+function hinweis(l: Lauf, text: string) {
+  schreibe(l.unit.id, "hinweis", text, l.now);
+  l.geaendert = true;
+}
+
+/** Die Übung (im Kurztest: der Kurztest), an der das Kind arbeitet oder deren Ergebnis Biko noch nicht gemeldet hat. */
+function laufendeUebung(l: Lauf, a: Pick<Ablauf, "stufe">): { assignmentId: number; titel: string; auswertung: Auswertung; fertig: boolean } | null {
+  if (a.stufe === "kurztest") {
+    const k = kurztestStand(l.unit.id);
+    return k?.assignmentId && l.d.gesehen !== k.assignmentId ? { assignmentId: k.assignmentId, titel: "Kurztest", auswertung: k.auswertung, fertig: k.fertig } : null;
+  }
+  if (a.stufe !== "ueben") return null;
+  const letzte = uebenStand(l.unit.id).letzte;
+  return letzte && l.d.gesehen !== letzte.assignmentId ? { assignmentId: letzte.assignmentId, titel: letzte.titel, auswertung: letzte.auswertung, fertig: uebungStand(letzte.assignmentId, letzte.fertig).stand !== "laeuft" } : null;
+}
+
+/**
+ * Was die Lehrkraft laufend erfährt, ohne zu fragen (niko, 12.12.2026: „was gut wäre ist wenn Biko mir laufend infos geben kann“):
+ * - jede Aufgabe, die endgültig falsch ist, mit der Antwort des Kindes und der richtigen (höchstens MAX_MELDUNGEN auf einmal;
+ *   im Heft kommen sie beim Prüfen alle zugleich);
+ * - wenn am Tablet STILL_S lang nichts kommt: keine Antwort in der Übung, keine Antwort auf die Frage eines Erklärschritts, kein
+ *   „Weiter“. Einmal je Stelle. Im Heft nicht: dort schreibt das Kind lange, ohne dass etwas ankommt.
+ * Nur Zeilen im Protokoll der Lehrkraft (`hinweis`); am Tablet ändert sich dadurch nichts.
+ */
+function beobachte(l: Lauf, a: Ablauf) {
+  const { d, unit } = l;
+  const minuten = Math.round(STILL_S / 60);
+  const u = laufendeUebung(l, a);
+  if (u) {
+    const versuche = repo.listAttemptsForAssignment(u.assignmentId);
+    const neu = versuche.filter((v) => v.id > d.notiert && v.final && !v.correct && v.review !== "offen");
+    if (neu.length) {
+      const tasks = repo.listTasks(repo.getAssignment(u.assignmentId)?.worksheet_id ?? 0);
+      for (const v of neu.slice(0, MAX_MELDUNGEN)) {
+        const i = tasks.findIndex((t) => t.id === v.task_id);
+        const t = tasks[i];
+        if (!t) continue;
+        // bei einer Auswahl reichen die gewählte und die richtige Antwort im Wortlaut, ohne alle Möglichkeiten und ohne Buchstaben
+        const wahl = t.data.options?.length ? t.data.options : null;
+        const frage = wahl ? [t.prompt.trim(), t.data.start?.trim() && !t.prompt.includes(t.data.start.trim()) ? t.data.start.trim() : ""].filter(Boolean).join(" ") : frageText(t);
+        const gab = wahl && /^\d+$/.test(v.answer.trim()) && wahl[Number(v.answer)] !== undefined ? wahl[Number(v.answer)] : antwortAnzeige(t, v.answer);
+        const soll = wahl && typeof t.answer.correct === "number" && wahl[t.answer.correct] !== undefined ? wahl[t.answer.correct] : antwortText(t);
+        hinweis(l, `Aufgabe ${i + 1} von ${tasks.length} falsch: ${kurz(frage, 160)} Antwort: „${kurz(gab, 90) || "leer"}“${soll ? `, richtig: „${kurz(soll, 90)}“` : ""}.`);
+      }
+      if (neu.length > MAX_MELDUNGEN) hinweis(l, `Dazu ${neu.length - MAX_MELDUNGEN} weitere falsche Aufgaben in „${u.titel}“. Alle stehen im Ergebnis der Übung.`);
+    }
+    const hoechste = versuche.at(-1)?.id ?? 0;
+    if (hoechste > d.notiert) {
+      d.notiert = hoechste;
+      l.geaendert = true;
+    }
+    if (!u.fertig && !getHeft(u.assignmentId)) {
+      const zuweisung = repo.getAssignment(u.assignmentId);
+      const zuletzt = versuche.at(-1)?.created_at ?? zuweisung?.delivered_at ?? zuweisung?.assigned_at ?? null;
+      const stelle = `u${u.assignmentId}:${versuche.length}`;
+      if (zuletzt && l.now - zeit(zuletzt) >= STILL_S * 1000 && d.still !== stelle) {
+        d.still = stelle;
+        hinweis(l, `Seit ${minuten} Minuten kommt keine Antwort: „${u.titel}“, ${u.auswertung.fertig} von ${u.auswertung.aufgaben} Aufgaben sind fertig.`);
+      }
+    }
+    return;
+  }
+  const jetzt = d.pause ? null : aktuellerSchritt(l, a);
+  if (jetzt && d.schritt?.seit && !d.braucht) {
+    const stelle = `s${d.schritt.id}:${d.schritt.versuche.length}:${d.schritt.nochmal.length}`;
+    if (l.now - Date.parse(d.schritt.seit) >= STILL_S * 1000 && d.still !== stelle) {
+      d.still = stelle;
+      const wo = `Schritt ${jetzt.i + 1} von ${jetzt.alle.length} („${jetzt.s.titel}“)`;
+      hinweis(l, d.schritt.geloest ? `Seit ${minuten} Minuten steht ${wo} am Tablet, ohne dass es weitergeht.` : d.schritt.versuche.length ? `Seit ${minuten} Minuten kommt kein zweiter Versuch bei ${wo}.` : `Seit ${minuten} Minuten kommt keine Antwort auf die Frage von ${wo}.`);
+    }
+  }
+}
+
+// ---------- die Lehrkraft schreibt Biko ----------
+
+const vorname = (unit: UnitView) => unit.student_name.split(" ")[0];
+
+/** Wie die Einheit gerade steht, in zwei, drei Sätzen für die Lehrkraft („wie läuft es?“). */
+function zwischenstand(l: Lauf, a: Ablauf): string {
+  const { unit, d } = l;
+  const name = vorname(unit);
+  const teile: string[] = [];
+  const jetzt = aktuellerSchritt(l, a);
+  if (jetzt) {
+    const st = d.schritt!;
+    const frage = !fragt(jetzt.s) ? "" : st.geloest ? ", die Frage ist beantwortet" : st.versuche.length ? ", der erste Versuch war noch nicht richtig" : ", die Frage ist noch offen";
+    teile.push(`${name} ist bei Schritt ${jetzt.i + 1} von ${jetzt.alle.length} der Erklärung („${jetzt.s.titel}“)${frage}.`);
+  }
+  const k = kurztestStand(unit.id);
+  if (k?.assignmentId) teile.push(k.auswertung.fertig ? `Kurztest: ${k.auswertung.richtig} von ${k.auswertung.fertig} richtig${k.fertig ? "" : ", er läuft noch"}.` : "Der Kurztest läuft, es ist noch keine Aufgabe fertig.");
+  const u = uebenStand(unit.id);
+  if (u.einzeln.length) {
+    const g = u.gesamt;
+    const fehler = g.themen.filter((t) => t.falsch > 0).slice(0, 3).map((t) => `„${t.name}“ (${t.falsch})`);
+    teile.push(`Übungen: ${u.einzeln.length} geschickt, ${g.richtig} von ${g.fertig} fertigen Aufgaben richtig${fehler.length ? `, Fehler bei ${fehler.join(", ")}` : g.fertig ? ", bisher kein Fehler" : ""}.`);
+    const lauf = a.stufe === "ueben" ? laufendeUebung(l, a) : null;
+    if (lauf && !lauf.fertig) teile.push(`Gerade läuft „${lauf.titel}“: ${lauf.auswertung.fertig} von ${lauf.auswertung.aufgaben} Aufgaben fertig.`);
+  }
+  if (d.spielt) teile.push(`${name} spielt gerade die Lernspiele zum Stoff.`);
+  if (d.entsteht) teile.push(`Zu „${d.entsteht}“ entstehen gerade neue Aufgaben.`);
+  if (d.braucht) teile.push(`Ich warte auf dich: ${d.braucht}`);
+  if (d.wuensche.length) teile.push(`Auf deinen Wunsch kommt als Nächstes: ${d.wuensche.map(wunschName).join(", ")}.`);
+  if (!teile.length) teile.push(a.stufe === "stoff" ? "Ich warte auf den Stoff von heute, am Tablet ist noch nichts passiert." : "Bisher ist am Tablet noch nichts passiert.");
+  teile.push(d.endeUm ? `Ich arbeite bis ${uhr(d.endeUm)}, das sind noch ${Math.max(0, Math.round((Date.parse(d.endeUm) - l.now) / 60_000))} Minuten.` : "Ein festes Ende habe ich nicht: ich höre auf, wenn alles geübt ist.");
+  return teile.join(" ");
+}
+
+const STUFE_WORT: Record<Ablauf["stufe"], string> = { start: "Start", stoff: "Stoff hochladen", erklaeren: "Erklären", kurztest: "Kurztest", ueben: "Üben", schluss: "Abschluss" };
+
+/** Der Stand der Einheit für die KI, die die Nachricht der Lehrkraft liest: der Zwischenstand, die offene Frage, der Test, das Protokoll. */
+function lage(l: Lauf, a: Ablauf): string {
+  const { unit, d } = l;
+  const jetzt = aktuellerSchritt(l, a);
+  const f = fahrplanDer(l);
+  const zeilen = [
+    `Jetzt ist es ${uhr(new Date(l.now).toISOString())} Uhr. ${d.endeUm ? `Geplantes Ende: ${uhr(d.endeUm)} Uhr.` : "Kein festes Ende."}`,
+    `Stufe des Ablaufs: ${STUFE_WORT[a.stufe]}.`,
+    zwischenstand(l, a),
+    jetzt && fragt(jetzt.s) ? `Frage am Tablet: „${kurz(jetzt.s.lehrer_fragt, 300)}“. Erwartete Antwort: „${kurz(jetzt.s.erwartete_antwort, 300)}“.${d.schritt!.versuche.length ? ` Antworten des Kindes: ${d.schritt!.versuche.map((v, i) => `${i + 1}. „${kurz(v.antwort, 200)}“ (${v.urteil})`).join(" ")}` : ""}` : "",
+    f ? `${f.pruefung.kind || "Test"} ${f.pruefung.subject} ${f.tage.text}. Stand der Test-Themen: ${f.ampel.themen.map((t) => `${t.thema} (${t.farbe})`).join(", ") || "keine"}.` : "Es steht kein Test an, zu dem ein Test-Paket übernommen ist.",
+    "Protokoll, das Neueste zuletzt:",
+    ...protokoll(unit.id, 16)
+      .reverse()
+      .map((e) => `${uhr(e.at)} ${e.art === "kind" ? "Kind" : e.art === "lehrer" ? "Lehrkraft" : e.art === "hinweis" ? "Hinweis" : "Biko"}: ${kurz(e.text, 320)}`),
+  ];
+  return zeilen.filter(Boolean).join("\n");
+}
+
+/** Was Biko antwortet, wenn es aus der Nachricht nichts machen kann. */
+export const KANN =
+  "Das kann ich so nicht. Schreib mir zum Beispiel ein Thema zum Üben („present perfect“), „weiter“, „noch einmal erklären“, „zu den Übungen“, „Lernspiele“, „bis 12:30“, „wie läuft es?“ oder „stopp“.";
+
+/**
+ * Die Lehrkraft schreibt Biko in der Karte (niko, 12.12.2026: „… und ich mit ihm auch schreiben kann damit er weiß was zu tun
+ * ist“). Die Nachricht steht im Protokoll; daraus wird einer der festen Aufträge (lib/biko-unterricht-ki.ts `AUFTRAEGE`), mit KI
+ * gelesen (`versteheNachricht`) und ohne KI nach Stichwörtern (`auftragOhneKi`), oder eine Antwort auf ihre Frage aus dem Stand der
+ * Einheit. Biko bestätigt jeden Auftrag selbst im Protokoll, mit dem, was wirklich geschehen ist. Am Tablet erscheint davon nur die
+ * Folge (der nächste Schritt, die nächste Übung), nie die Nachricht oder Bikos Antwort.
+ */
+export function schreibBiko(unitId: number, text: string, teacherId: number | null, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l, a) => {
+      const roh = text.replace(/\s+/g, " ").trim().slice(0, 400);
+      if (!roh) return;
+      schreibe(unitId, "lehrer", `Du: ${roh}`, now);
+      l.geaendert = true;
+      const r = rahmen(l.unit);
+      const themen = fahrplanDer(l)?.ampel.themen.map((t) => t.thema) ?? [];
+      const mitKi = r && aiEnabled("biko_auftrag") ? await versteheNachricht(r, roh, lage(l, a), themen) : null;
+      const v = mitKi ?? auftragOhneKi(roh, { uhr: uhr(new Date(now).toISOString()), ende: l.d.endeUm ? uhr(l.d.endeUm) : null });
+      if (!v.auftraege.length) {
+        sage(l, v.antwort.replaceAll("[Name]", vorname(l.unit)) || KANN);
+        return;
+      }
+      for (const b of v.auftraege) {
+        await fuehreAus(l, b);
+        if (l.aus) return;
+      }
+    }),
+  );
+}
+
+/** Die Uhrzeit „HH:MM“ von heute (Wiener Zeit) als Zeitpunkt; null, wenn sie nicht zu lesen ist. */
+function heuteUm(uhrzeit: string, now: number): number | null {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(uhrzeit.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  const jetzt = uhr(new Date(now).toISOString());
+  const diff = Number(m[1]) * 60 + Number(m[2]) - (Number(jetzt.slice(0, 2)) * 60 + Number(jetzt.slice(3, 5)));
+  return Math.floor(now / 60_000) * 60_000 + diff * 60_000;
+}
+
+/** Der Kurztest bleibt, wie er ist (was beantwortet ist, zählt), und es geht zu den Übungen. */
+function beendeKurztest(l: Lauf) {
+  const k = kurztestStand(l.unit.id);
+  if (k?.assignmentId) l.d.gesehen = k.assignmentId;
+  kurztestFertig(l.unit.id);
+  setzeStufe(l.unit.id, "ueben");
+  l.geaendert = true;
+}
+
+/** Ein Auftrag der Lehrkraft: dieselben Handlungen wie ihre Knöpfe und die des Kindes, mit einer Zeile, was geschehen ist. */
+async function fuehreAus(l: Lauf, b: Auftrag): Promise<void> {
+  const { unit, d } = l;
+  const a = leseAblauf(unit.id);
+  const jetzt = aktuellerSchritt(l, a);
+  switch (b.art) {
+    case "ueben": {
+      const worte = b.themen.map((t) => t.trim()).filter(Boolean).slice(0, MAX_WUENSCHE);
+      if (!worte.length) {
+        sage(l, "Wozu soll ich Übungen schicken? Schreib mir das Thema, zum Beispiel „present perfect“.");
+        return;
+      }
+      nimmWuensche(l, a, worte);
+      // Biko wartete auf den Stoff: mit einem Thema zum Üben geht es ohne ihn weiter
+      if (d.wuensche.length && a.stufe === "stoff" && !stoffpaketDerEinheit(unit.id) && "ok" in zumUeben(unit.id)) frei(l);
+      return;
+    }
+    case "weiter": {
+      if (d.pause) {
+        d.pause = null;
+        l.geaendert = true;
+        sage(l, "Mache ich: weiter.");
+        return;
+      }
+      if (jetzt) {
+        const next = jetzt.alle[jetzt.i + 1];
+        const offen = fragt(jetzt.s) && !d.schritt!.geloest;
+        if (next) {
+          setzeSchritt(unit.id, next.id);
+          sage(l, `Mache ich: Schritt ${jetzt.i + 1} ${offen ? "bleibt ohne Antwort" : "ist fertig"}, weiter mit Schritt ${jetzt.i + 2}.`);
+        } else {
+          d.schritt = null;
+          setzeStufe(unit.id, "ueben");
+          sage(l, "Mache ich: die Erklärung ist damit fertig, jetzt kommen die Übungen.");
+        }
+        l.geaendert = true;
+        return;
+      }
+      if (a.stufe === "kurztest") {
+        beendeKurztest(l);
+        sage(l, "Mache ich: der Kurztest bleibt, wie er ist, jetzt kommen die Übungen.");
+        return;
+      }
+      const lauf = laufendeUebung(l, a);
+      if (lauf) {
+        d.gesehen = lauf.assignmentId;
+        d.spielt = false;
+        l.geaendert = true;
+        sage(l, lauf.fertig ? "Mache ich: weiter mit der nächsten Übung." : `Mache ich: „${lauf.titel}“ bleibt liegen (${lauf.auswertung.fertig} von ${lauf.auswertung.aufgaben} Aufgaben fertig), ich schicke die nächste Übung.`);
+        return;
+      }
+      if (d.spielt) {
+        d.spielt = false;
+        l.geaendert = true;
+        sage(l, "Mache ich: ich suche die nächste Übung.");
+        return;
+      }
+      sage(l, "Gerade steht nichts am Tablet, das ich überspringen kann.");
+      return;
+    }
+    case "zu_den_uebungen": {
+      if (a.stufe === "ueben") sage(l, "Wir sind schon bei den Übungen.");
+      else if (a.stufe === "erklaeren") {
+        d.schritt = null;
+        l.geaendert = true;
+        setzeStufe(unit.id, "ueben");
+        sage(l, "Mache ich: die Erklärung lasse ich, jetzt kommen die Übungen.");
+      } else if (a.stufe === "kurztest") {
+        beendeKurztest(l);
+        sage(l, "Mache ich: der Kurztest bleibt, wie er ist, jetzt kommen die Übungen.");
+      } else if ("ok" in zumUeben(unit.id) && leseAblauf(unit.id).stufe === "ueben") {
+        frei(l);
+        sage(l, "Mache ich: jetzt kommen die Übungen.");
+      } else sage(l, "Zu den Übungen komme ich von hier noch nicht. Schreib mir ein Thema, zu dem ich Übungen schicken soll.");
+      return;
+    }
+    case "nochmal_erklaeren": {
+      if (!jetzt) sage(l, "Gerade steht kein Erklärschritt am Tablet, den ich noch einmal erklären kann.");
+      else if (d.schritt!.nochmal.length >= MAX_NOCHMAL) sage(l, `Schritt ${jetzt.i + 1} steht schon ${MAX_NOCHMAL} Mal anders erklärt am Tablet. Hier hilft es mehr, wenn du es kurz selbst zeigst.`);
+      else await erklaereNochmal(l, jetzt);
+      return;
+    }
+    case "spiele": {
+      if (a.stufe === "erklaeren") {
+        d.schritt = null;
+        setzeStufe(unit.id, "ueben");
+      } else if (a.stufe === "kurztest") beendeKurztest(l);
+      else if (a.stufe !== "ueben") zumUeben(unit.id);
+      const dann = leseAblauf(unit.id);
+      if (dann.stufe !== "ueben") {
+        sage(l, "Die Lernspiele kann ich von hier noch nicht zeigen. Schreib mir zuerst ein Thema zum Üben oder lade den Stoff hoch.");
+        return;
+      }
+      const lauf = laufendeUebung(l, dann);
+      if (lauf) d.gesehen = lauf.assignmentId;
+      d.pause = null;
+      d.spielt = true;
+      l.geaendert = true;
+      frei(l);
+      showOnTablet(unit, { kind: "spiele" });
+      sage(l, `Mache ich: am Tablet sind jetzt die Lernspiele zum Stoff${lauf && !lauf.fertig ? `, „${lauf.titel}“ bleibt liegen` : ""}. Mit „weiter“ oder einem Thema schicke ich wieder Übungen.`);
+      return;
+    }
+    case "neuer_stoff": {
+      if (stoffpaketDerEinheit(unit.id)) {
+        sage(l, "In dieser Einheit ist schon Stoff vorbereitet, einen zweiten nehme ich in derselben Einheit nicht. Schreib mir stattdessen, was geübt werden soll.");
+        return;
+      }
+      const w = waehleWeg(unit.id, "neu");
+      if ("fehler" in w) {
+        sage(l, `Das geht gerade nicht: ${w.fehler}`);
+        return;
+      }
+      d.pause = null;
+      d.spielt = false;
+      l.geaendert = true;
+      sage(l, "Mache ich: der Ablauf steht jetzt bei „Stoff“. Lade unter dieser Karte Fotos hoch oder schreib dort hinein, was zu lernen ist. Ich nehme den Stoff, sobald er fertig ist.");
+      return;
+    }
+    case "ende": {
+      const um = heuteUm(b.uhrzeit, l.now);
+      const min = um === null ? null : (um - l.now) / 60_000;
+      if (um === null || min === null) sage(l, "Bis wann soll ich arbeiten? Schreib mir eine Uhrzeit, zum Beispiel „bis 12:30“.");
+      else if (min <= 0) sage(l, `${b.uhrzeit} ist schon vorbei. Schreib mir eine spätere Uhrzeit, oder „stopp“, wenn ich gleich aufhören soll.`);
+      else if (min > MAX_LAENGER_MINUTEN) sage(l, `Bis ${b.uhrzeit} sind es mehr als ${MAX_LAENGER_MINUTEN / 60} Stunden, so lange arbeite ich nicht am Stück. Schreib mir eine frühere Uhrzeit.`);
+      else {
+        d.endeUm = new Date(um).toISOString();
+        l.geaendert = true;
+        sage(l, `Mache ich: ich arbeite bis ${uhr(d.endeUm)} und höre dann auf. Die Einheit beendest du selbst.`);
+      }
+      return;
+    }
+    case "stopp": {
+      speichere(unit.id, false, { ...d, pause: null, warten: null, braucht: null, aufgehoert: null, spielt: false, entsteht: null }, l.anSeit);
+      l.aus = true;
+      schreibe(unit.id, "biko", "Ich höre auf. Du führst wieder selbst, die Einheit läuft weiter.", l.now);
+      melde(getUnit(unit.id) ?? unit);
+      return;
+    }
+    case "hausuebung":
+      sage(l, "Die Hausübung entsteht beim Abschluss aus den Ergebnissen von heute: nach „Einheit beenden“ steht sie dort zum Ansehen und Freigeben. Während der Einheit schicke ich nur Übungen.");
+      return;
+    case "stand":
+      sage(l, zwischenstand(l, a));
+      return;
+  }
 }
 
 // ---------- was das Tablet zeigt ----------
@@ -754,16 +1445,13 @@ export type TabletSicht =
       letzter: boolean;
     }
   | { art: "pause"; text: string }
-  | { art: "uebung"; assignmentId: number; titel: string }
-  | { art: "schluss"; text: string };
+  | { art: "uebung"; assignmentId: number; titel: string };
 
 /** Bikos Bildschirm für das Tablet dieser Einheit; null, wenn Biko aus ist (dann zeigt das Tablet, was es immer zeigt). */
 export function tabletSicht(unitId: number): TabletSicht | null {
   const z = lese(unitId);
   if (!z.an) return null;
   const d = z.daten;
-  const first = (repo.getStudent(getUnit(unitId)?.student_id ?? 0)?.name ?? "").split(" ")[0];
-  if (d.schlussSeit) return { art: "schluss", text: `Das war's für heute${first ? `, ${first}` : ""}. Gut gearbeitet. Deine Hausübung findest du in deiner App.` };
   if (d.pause) return { art: "pause", text: d.pause.text };
   const a = leseAblauf(unitId);
   if (a.stufe === "erklaeren" && d.schritt && !d.braucht) {
@@ -814,6 +1502,21 @@ export type LehrerSicht = {
   kostenEur: number;
   /** bis wann Biko unterrichtet (ISO), null: bis alles geübt ist */
   endeUm: string | null;
+  /** Biko hat von selbst aufgehört (und ist seither aus): der Grund */
+  aufgehoert: string | null;
+  /** was auf Wunsch der Lehrkraft als Nächstes drankommt, in Worten */
+  wuensche: string[];
+  /** unsichere Wünsche mit den Vorschlägen zum Antippen */
+  wunschOffen: { wort: string; vorschlaege: { id: string; name: string }[] }[];
+  /** Wünsche ohne Aufgaben in der App */
+  wunschOhne: string[];
+  /**
+   * Der Schritt der Erklärung, der gerade am Tablet steht, für die Lehrkraft zum Mitlesen: mit Folie, Frage und der erwarteten
+   * Antwort (niko, 12.12.2026: „wo sehe ich die präsentation? warum sehe ich das nicht“; der Spiegel des Tablets zeigt keine Folien).
+   */
+  erklaert: { nr: number; von: number; titel: string; frage: string; erwartet: string; folie: { praesId: number; folie: number } | null; praesId: number | null } | null;
+  /** „Neuen Stoff hochladen“ ist möglich: in dieser Einheit ist noch kein Stoff vorbereitet, und der Ablauf steht nicht schon dort */
+  stoffMoeglich: boolean;
 };
 
 export function lehrerSicht(unit: UnitView): LehrerSicht {
@@ -822,9 +1525,16 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
   const a = leseAblauf(unit.id);
   const name = unit.student_name.split(" ")[0];
   let status = "";
+  let erklaert: LehrerSicht["erklaert"] = null;
+  if (z.an && a.stufe === "erklaeren" && d.schritt && !d.braucht) {
+    const paket = erklaerPaket(unit.id);
+    const alle = paket ? erklaerSchritte(paket) : [];
+    const i = alle.findIndex((s) => s.id === d.schritt!.id);
+    const s = alle[i];
+    if (paket && s) erklaert = { nr: i + 1, von: alle.length, titel: s.titel, frage: s.lehrer_fragt.trim(), erwartet: s.erwartete_antwort.trim(), folie: paket.praesentation_id && s.folie ? { praesId: paket.praesentation_id, folie: s.folie } : null, praesId: paket.praesentation_id ?? null };
+  }
   if (z.an) {
     if (d.braucht) status = "Biko wartet auf dich.";
-    else if (d.schlussSeit) status = "Biko verabschiedet sich und beendet gleich die Einheit.";
     else if (d.pause) status = `Biko bespricht das Ergebnis mit ${name}.`;
     else if (a.stufe === "erklaeren" && d.schritt) {
       const paket = erklaerPaket(unit.id);
@@ -832,11 +1542,21 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
       const i = alle.findIndex((s) => s.id === d.schritt!.id);
       status = `Biko erklärt Schritt ${i + 1} von ${alle.length}${d.schritt.versuche.length && !d.schritt.geloest ? ` und wartet auf den zweiten Versuch von ${name}` : !d.schritt.geloest ? ` und wartet auf die Antwort von ${name}` : ""}.`;
     } else if (a.stufe === "kurztest") status = `${name} schreibt den Kurztest.`;
+    else if (a.stufe === "ueben" && d.entsteht) status = `Biko lässt neue Aufgaben zu „${d.entsteht}“ erstellen.`;
     else if (a.stufe === "ueben") status = d.spielt ? `${name} spielt die Lernspiele zum Stoff.` : `${name} übt. Biko meldet sich, wenn die Übung fertig ist.`;
     else if (a.stufe === "stoff") status = d.warten ? "Der Stoff wird vorbereitet. Biko beginnt, sobald er fertig ist." : "Biko wartet auf den Stoff.";
     else status = "Biko arbeitet.";
   }
-  return { an: z.an, moeglich: bikoMoeglich(unit), status, braucht: z.an ? d.braucht : null, protokoll: protokoll(unit.id), kostenEur: kostenDerEinheitUsd(unit.id) / budget().usdPerEur, endeUm: z.an ? d.endeUm : null };
+  return {
+    an: z.an,
+    moeglich: bikoMoeglich(unit),
+    status, braucht: z.an ? d.braucht : null, protokoll: protokoll(unit.id), kostenEur: kostenDerEinheitUsd(unit.id) / budget().usdPerEur, endeUm: z.an ? d.endeUm : null, aufgehoert: z.an ? null : d.aufgehoert,
+    wuensche: z.an ? d.wuensche.map(wunschName) : [],
+    wunschOffen: z.an ? d.wunschOffen.map((o) => ({ wort: o.wort, vorschlaege: o.vorschlaege.map((id) => ({ id, name: skillName(id) })) })) : [],
+    wunschOhne: z.an ? d.wunschOhne : [],
+    erklaert,
+    stoffMoeglich: z.an && a.stufe !== "stoff" && !stoffpaketDerEinheit(unit.id),
+  };
 }
 
 // ---------- von selbst ----------

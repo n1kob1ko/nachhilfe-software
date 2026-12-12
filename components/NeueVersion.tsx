@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { istVeralteteAktion, sollSelbstNeuLaden, type Bereich } from "@/lib/neue-version";
+import { VERALTET_EREIGNIS, istVeralteteAktion, schreibtJemand, sollSelbstNeuLaden, type Bereich } from "@/lib/neue-version";
 
 /**
  * Nach einem Update hat ein offener Tab (am Tablet oft stundenlang) noch die alte Version. Seine Knöpfe rufen
@@ -13,7 +13,9 @@ import { istVeralteteAktion, sollSelbstNeuLaden, type Bereich } from "@/lib/neue
  * - Am Schüler-Tablet, in der Schüler-App und am Laptop lädt die Seite selbst neu, sobald 30 s niemand getippt hat.
  * - Beim Lehrer lädt sie neu, wenn er zum Tab zurückkommt; sonst steht unten „Neue Version · Neu laden“.
  * - Scheitert ein Klick an einer alten Server Action, lädt die Seite gleich neu (beim Schreiben erst nach Rückfrage).
- * Wer gerade schreibt, wird nie neu geladen.
+ * - Merkt es eine stille Abfrage im Hintergrund (Live-Duell am Tablet, lib/neue-version.ts `meldeVeraltet`), gilt die
+ *   Seite sofort als alt, ohne die Rückfrage: sie lädt neu, sobald niemand mehr schreibt.
+ * Wer gerade schreibt, wird nie neu geladen. Ein leeres Feld, das nur den Fokus hat, ist kein Schreiben.
  */
 
 const PRUEF_MS = 60_000;
@@ -28,7 +30,8 @@ function bereichVon(pfad: string): Bereich {
 function schreibtGerade(letzteEingabe: number) {
   const el = document.activeElement as HTMLElement | null;
   const feld = !!el && (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["button", "submit", "checkbox", "radio", "range"].includes((el as HTMLInputElement).type)));
-  return feld || Date.now() - letzteEingabe < SCHREIB_MS;
+  const leer = feld && (el.isContentEditable ? !(el.textContent ?? "").trim() : !(el as HTMLInputElement).value);
+  return schreibtJemand({ feld, leer, seitEingabeMs: Date.now() - letzteEingabe }, SCHREIB_MS);
 }
 
 /** Einmal neu laden; nie zweimal in 20 s (falls der Server noch die alte Version meldet). */
@@ -104,6 +107,10 @@ export function NeueVersion({ version }: { version: string }) {
       if (schreibtGerade(letzteEingabe)) setDringend(true);
       else if (!neuLaden()) setDringend(true);
     };
+    const still = () => {
+      alt = true;
+      setVeraltet(true);
+    };
     const onRejection = (e: PromiseRejectionEvent) => fehler(e.reason);
     const onError = (e: ErrorEvent) => fehler(e.error ?? e.message);
 
@@ -118,6 +125,7 @@ export function NeueVersion({ version }: { version: string }) {
     document.addEventListener("keydown", aktiv, true);
     // ein Spiel in einem Rahmen (components/lernen/FederWacht.tsx) meldet sein Tippen so: es kommt hier sonst nicht an
     window.addEventListener("dreamstudy-aktiv", aktiv);
+    window.addEventListener(VERALTET_EREIGNIS, still);
     document.addEventListener("click", klick, true);
     window.addEventListener("unhandledrejection", onRejection);
     window.addEventListener("error", onError);
@@ -130,6 +138,7 @@ export function NeueVersion({ version }: { version: string }) {
       document.removeEventListener("pointerdown", aktiv, true);
       document.removeEventListener("keydown", aktiv, true);
       window.removeEventListener("dreamstudy-aktiv", aktiv);
+      window.removeEventListener(VERALTET_EREIGNIS, still);
       document.removeEventListener("click", klick, true);
       window.removeEventListener("unhandledrejection", onRejection);
       window.removeEventListener("error", onError);

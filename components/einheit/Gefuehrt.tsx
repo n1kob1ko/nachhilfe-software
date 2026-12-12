@@ -59,6 +59,7 @@ import {
   type TextFehler,
 } from "@/lib/einheit-ablauf";
 import { gehtAlsHeft, heftDerEinheit, stiftGeht, type Heft } from "@/lib/heft";
+import { HeftLive } from "./HeftLive";
 import { textUebungPlan } from "@/lib/text-uebung";
 import { heftInfo, heftLaufZumText, heftMoeglich } from "@/lib/uebungsheft";
 import { getLernpaket, type LernpaketMitSchritten } from "@/lib/lernpakete";
@@ -177,7 +178,7 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko 
 
 function Karte({ titel, children, testid }: { titel: string; children: React.ReactNode; testid: string }) {
   return (
-    <section className="panel grid gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label={titel} data-testid={testid}>
+    <section id={testid} className="panel grid scroll-mt-24 gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label={titel} data-testid={testid}>
       <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em] sm:text-[24px]">{titel}</h2>
       {children}
     </section>
@@ -1239,7 +1240,8 @@ function HeftKarte({ unit, name, heft }: { unit: UnitView; name: string; heft: H
           <p className="text-[16px] leading-relaxed text-ink-2">
             {name} schreibt frei mit dem Stift. Wenn {name} auf „Fertig“ tippt, prüft die KI alle Aufgaben auf einmal. Du musst nichts tun.
           </p>
-          <AutoRefresh seconds={8} />
+          <HeftLive heft={heft} name={name} />
+          <AutoRefresh seconds={5} />
         </>
       ) : heft.status === "pruefen" ? (
         <>

@@ -1729,6 +1729,10 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   ["antwort_vorschlaege", "gemerkt", "TEXT"],
   // geführter Ablauf mit Lernpaket aus „Stoff vorbereiten“: der Schritt des Pakets, der in „Erklären“ auf dem Schirm ist
   ["einheit_ablauf", "schritt_id", "INTEGER"],
+  // „Biko nimmt diese Präsentation“ (lib/praesentation-schritte.ts): das Lernpaket, das in dieser Einheit aus einer hochgeladenen
+  // Präsentation erklärt wird, und die Marke am Lernpaket, dass seine Schritte aus den Folien abgeleitet sind
+  ["einheit_ablauf", "vortrag_paket_id", "INTEGER"],
+  ["lernpakete", "aus_folien", "INTEGER NOT NULL DEFAULT 0"],
   ["students", "klasse", "INTEGER"],
   ["students", "teacher_id", "INTEGER REFERENCES teachers(id) ON DELETE SET NULL"],
   ["lessons", "teacher_id", "INTEGER REFERENCES teachers(id) ON DELETE SET NULL"],

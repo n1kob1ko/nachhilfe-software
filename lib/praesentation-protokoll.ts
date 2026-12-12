@@ -17,6 +17,8 @@
 
 export const MAX_FOLIE = 500;
 const MAX_SCHRITT = 200;
+/** „Die ganze Folie“: ein Schritt hinter allen Animationsschritten; das Deck zeigt dann alles, was auf der Folie aufgedeckt wird. */
+export const ALLE_SCHRITTE = MAX_SCHRITT;
 
 export type Stelle = { folie: number; schritt: number | null };
 export type DeckNachricht = { typ: "bereit"; folien: number | null } | ({ typ: "folie"; folien: number | null } & Stelle);
