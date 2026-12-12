@@ -1,5 +1,6 @@
 import type { Difficulty, TaskType } from "./curriculum";
 import type { Figur } from "./figur";
+import type { Zeichnen } from "./zeichnen";
 import { langform } from "./englisch-kurzformen";
 import { checkFix, tokenize, type FixLabel } from "./fix-text";
 import { checkMemorize, mistakeLabel } from "./memorize";
@@ -140,6 +141,11 @@ export type TaskDraft = {
      *  trotzdem in answer; das Bild enthält die Zahlen, aus denen sie berechnet wurde. Schülerinnen und
      *  Schüler bekommen nur das fertige SVG ohne Lösung, nie diese Angaben. */
     figure?: Figur;
+    /**
+     * Funktion zeichnen und erkennen (lib/zeichnen.ts): die Funktion, die x-Werte der Wertetabelle und der Ausschnitt des
+     * Koordinatensystems. Im Heft am Tablet wird daraus die Vorlage zum Zeichnen; ans Gerät geht nie diese Angabe selbst.
+     */
+    zeichnen?: Zeichnen;
     /**
      * Lückentext zum Ankreuzen (Matura-Format): je Lücke die Satzteile zum Ankreuzen, in der Reihenfolge der
      * Lücken. Die richtigen stehen wie sonst in answer.blanks; die Antwort ist der gewählte Satzteil.

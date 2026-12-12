@@ -2,10 +2,11 @@
 
 import { Check, Eraser, Hand, Loader2, PenLine, Plus, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HeftAbschnitt, HeftKontrolle, HeftVorweg } from "@/components/HeftAbschnitt";
 import { MathText } from "@/components/MathText";
 import type { HeftAufgabe, HeftFeld, HeftStatus, HeftUrteil, Strich } from "@/lib/heft";
+import { maleVorlage, vorlageBild, type Vorlage } from "@/lib/zeichnen";
 
 /** Wie lib/heft.ts (hier ohne Server-Import): Breite der Seite, Platz unter einer Aufgabe, „Mehr Platz“, höchstens. */
 const BREITE = 1000;
@@ -244,7 +245,13 @@ export function Heft({
                 {a.weg.grund && <span className="block text-[15px] text-ink-2">{a.weg.grund}</span>}
               </p>
             )}
-            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} aendere={(s, radiert) => aendere(i, s, radiert)} />}
+            {/* Funktion zeichnen: nach dem Prüfen, was am Graphen oder an der Antwort nicht gepasst hat */}
+            {a.hinweis && (
+              <p className="mx-4 mb-2 rounded-xl bg-[#fff1dc] px-3.5 py-2.5 text-[16px] leading-relaxed text-[#16213a]" data-testid="heft-hinweis">
+                {a.hinweis}
+              </p>
+            )}
+            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} vorlage={a.vorlage} aendere={(s, radiert) => aendere(i, s, radiert)} />}
             {offen && felder[i].hoehe < MAX_HOEHE && (
               <button type="button" onClick={() => mehrPlatz(i)} className="treffer flex min-h-[44px] w-full items-center justify-center gap-1.5 border-t border-line text-[14.5px] font-medium text-accent">
                 <Plus size={16} aria-hidden /> Mehr Platz
@@ -295,8 +302,10 @@ function Knopf({ an = false, onClick, disabled = false, testid, children }: { an
 }
 
 /** Ein Feld unter einer Aufgabe: karierter (Mathe) oder linierter Hintergrund, darauf die Striche. */
-function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld: HeftFeld; breite: number; werkzeug: Werkzeug; finger: boolean; offen: boolean; linien: boolean; aendere: (s: Strich[], radiert?: boolean) => void }) {
+function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere }: { feld: HeftFeld; breite: number; werkzeug: Werkzeug; finger: boolean; offen: boolean; linien: boolean; vorlage?: Vorlage; aendere: (s: Strich[], radiert?: boolean) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Funktion zeichnen (lib/zeichnen.ts): Wertetabelle und Koordinatensystem liegen als Bild unter den Strichen, auf den Kästchen
+  const vorlageUrl = useMemo(() => (vorlage ? vorlageBild(vorlage) : null), [vorlage]);
   const massstab = breite / BREITE;
   const hoehe = feld.hoehe * massstab;
   const strich = useRef<number[] | null>(null);
@@ -409,7 +418,14 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld
         backgroundColor: "#fff",
         ...(linien
           ? { backgroundImage: "linear-gradient(transparent calc(100% - 1px), #c9d3e3 calc(100% - 1px))", backgroundSize: `100% ${LINIE * massstab}px` }
-          : { backgroundImage: "linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)", backgroundSize: `${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px` }),
+          : vorlageUrl && vorlage
+            ? {
+                backgroundImage: `url("${vorlageUrl}"), linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)`,
+                backgroundSize: `${breite}px ${vorlage.hoehe * massstab}px, ${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px, ${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px`,
+                backgroundRepeat: "no-repeat, repeat, repeat",
+                backgroundPosition: "0 0, 0 0, 0 0",
+              }
+            : { backgroundImage: "linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)", backgroundSize: `${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px` }),
       }}
       onPointerDown={down}
       onPointerMove={move}
@@ -478,7 +494,7 @@ function umbrechen(ctx: CanvasRenderingContext2D, text: string, breite: number):
  * Die Felder als Seiten (PNG, 1000 Pixel breit): oben der Titel, je Aufgabe die Nummer, die Angabe und darunter das Feld mit den
  * Strichen. Mehrere Aufgaben teilen sich eine Seite, bis sie etwa A4-hoch ist; kein Name steht darauf.
  */
-export function seitenBilder(titel: string, aufgaben: Pick<HeftAufgabe, "nr" | "text" | "abschnitt">[], felder: Pick<HeftFeld, "hoehe" | "striche">[], linien = false): string[] {
+export function seitenBilder(titel: string, aufgaben: Pick<HeftAufgabe, "nr" | "text" | "abschnitt" | "vorlage">[], felder: Pick<HeftFeld, "hoehe" | "striche">[], linien = false): string[] {
   const mess = document.createElement("canvas").getContext("2d")!;
   mess.font = `${SCHRIFT}px sans-serif`;
   const bloecke = aufgaben.map((a, i) => {
@@ -486,7 +502,7 @@ export function seitenBilder(titel: string, aufgaben: Pick<HeftAufgabe, "nr" | "
     const u = a.abschnitt?.uebung;
     const zeilen = [...(u ? umbrechen(mess, `Übung ${u.nr}: ${u.auftrag || u.titel}`, BREITE - 2 * RAND) : []), ...umbrechen(mess, `${a.nr}. ${a.text}`, BREITE - 2 * RAND)];
     const kopf = 18 + zeilen.length * ZEILE + 8;
-    return { zeilen, kopf, feld: felder[i], hoehe: kopf + felder[i].hoehe + 24 };
+    return { zeilen, kopf, feld: felder[i], vorlage: a.vorlage, hoehe: kopf + felder[i].hoehe + 24 };
   });
   const KOPF = 64;
   const seiten: (typeof bloecke)[] = [];
@@ -537,6 +553,8 @@ export function seitenBilder(titel: string, aufgaben: Pick<HeftAufgabe, "nr" | "
       ctx.stroke();
       ctx.save();
       ctx.translate(0, oben);
+      // Funktion zeichnen: Tabelle und Koordinatensystem unter den Strichen, damit die Lesung sieht, wohin geschrieben wurde
+      if (b.vorlage) maleVorlage(ctx, b.vorlage);
       zeichne(ctx, b.feld.striche);
       ctx.restore();
       // eine Linie zwischen den Aufgaben
