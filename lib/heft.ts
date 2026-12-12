@@ -20,7 +20,7 @@ import { saveUpload } from "./materials";
 import { activeLaptop } from "./laptop";
 import { gelesenerWeg, lesungDerArbeit, liesPapier, papierTor, speicherePapier, type GelesenerWeg } from "./papier-einheit";
 import * as repo from "./repo";
-import { getUnit } from "./units";
+import { getUnit, touchUnit } from "./units";
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag, type Abschnitt } from "./uebungsheft-ansicht";
 
 /** Breite einer Heftseite in Heft-Einheiten; Höhen und Striche zählen in derselben Einheit. */
@@ -276,6 +276,8 @@ export function speichereHeft(h: Heft, roh: unknown): { version: number } | { fe
   const felder = bereinige(roh, h.aufgaben.map((a) => a.taskId));
   if (!felder) return { fehler: "Das Heft ist zu voll." };
   db().prepare("UPDATE hefte SET felder = ?, version = version + 1, updated_at = datetime('now') WHERE assignment_id = ? AND status = 'schreibt'").run(JSON.stringify(felder), h.assignmentId);
+  // Schreiben ist Unterricht: sonst hält ein Update eine Einheit, in der 20 Minuten nur im Heft gerechnet wird, für eine Pause.
+  if (h.unitId) touchUnit(h.unitId);
   return { version: h.version + 1 };
 }
 

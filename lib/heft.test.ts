@@ -99,6 +99,18 @@ test("strokes are kept to the page: unknown tasks drop, numbers stay on the page
   assert.equal(s.heft.getHeft(s.aid)!.felder[0].striche.length, 1, "saved as the student writes");
 });
 
+test("12.12.: Schreiben im Heft ist Unterricht: wer länger als 20 Minuten nur im Heft schreibt, hält ein Update trotzdem auf", async () => {
+  const s = await setup();
+  const { db } = await import("./db");
+  const { unterrichtLaeuft } = await import("./unterrichtspause");
+  s.heft.alsHeft(s.aid);
+  const h = s.heft.getHeft(s.aid)!;
+  db().prepare("UPDATE units SET last_activity_at = ? WHERE id = ?").run(new Date(Date.now() - 30 * 60_000).toISOString(), s.unit.id);
+  assert.equal(unterrichtLaeuft(), false, "seit 30 Minuten nichts: die Einheit zählt als Pause");
+  assert.ok("version" in s.heft.speichereHeft(h, [{ taskId: h.aufgaben[0].taskId, hoehe: 520, striche: [[10, 20, 30, 40]] }]));
+  assert.equal(unterrichtLaeuft(), true, "ein Strich im Heft: es läuft Unterricht");
+});
+
 test("„Fertig“: the pages become the student's material, ONE request reads all tasks, the app takes over: sure counts, unsure waits", async () => {
   const s = await setup();
   s.heft.alsHeft(s.aid);
