@@ -445,6 +445,13 @@ CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+-- Antworten, die die App nachträglich einmal neu gewertet hat (lib/neu-werten.ts), mit dem Stand davor zum Zurückholen.
+CREATE TABLE IF NOT EXISTS neu_gewertet (
+  attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+  grund TEXT NOT NULL,
+  vorher TEXT NOT NULL,
+  at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- One row per KI request (lib/ai/router.ts): what it cost and how it went. No prompt, no answer, no
 -- student name; teacher, unit and student (column added in migrate) only as ids for the cost statistics.
 CREATE TABLE IF NOT EXISTS ai_calls (

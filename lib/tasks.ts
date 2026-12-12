@@ -344,6 +344,39 @@ export function falscheLuecken(blanks: string[][], values: string[], passt: (giv
     .filter((i) => i >= 0);
 }
 
+/**
+ * Die Lösungen einer Gleichung, so wie jemand sie hinschreibt, als einzelne Zahlen: „x₁ = −1, x₂ = −9“, „−9; −1“,
+ * „x = −1 oder x = −9“, „L = {−9; −1}“. null, wenn etwas davon keine Zahl ist („x₁,₂ = −5 ± 4“, Worte).
+ */
+export function geleseneLoesungen(antwort: string): string[] | null {
+  const teile = antwort
+    .trim()
+    // ein Gedankenstrich vor einer Zahl ist ein Minus (so liest die KI manchmal die Handschrift)
+    .replace(/[–—](?=\s*\d)/g, "-")
+    .replace(/^L\s*=\s*/i, "")
+    .replace(/[{}]/g, "")
+    .split(/\s*(?:;|\||\boder\b|\bund\b|,\s+|\s+(?=x\s*[_₀-₉0-9]*\s*=))\s*/)
+    .map((x) => x.replace(/^.*=\s*/, "").trim())
+    .filter(Boolean);
+  return teile.length && teile.every((x) => parseNumber(x) !== null) ? teile : null;
+}
+
+/**
+ * Eine hingeschriebene oder gelesene Antwort (`geleseneLoesungen`) gegen die Lösungen einer Gleichung, in jeder Reihenfolge:
+ * alle da = richtig, keine = falsch, ein Teil = teilweise; nicht als Zahlen lesbar oder eine andere Anzahl = null. Eine
+ * Doppellösung darf einmal dastehen („x = 3“).
+ */
+export function loesungenUrteil(task: { answer: Pick<AnswerSpec, "blanks" | "mode"> }, antwort: string): "richtig" | "teilweise" | "falsch" | null {
+  const blanks = task.answer.blanks ?? [];
+  let werte = geleseneLoesungen(antwort);
+  if (!werte || !blanks.length) return null;
+  const eineZahl = blanks.every((b) => b.every((alt) => blanks[0].some((x) => sameAnswer(alt, x, "value"))));
+  if (werte.length === 1 && eineZahl) werte = blanks.map(() => werte![0]);
+  if (werte.length !== blanks.length) return null;
+  const falsch = falscheLuecken(blanks, werte, (g, alt) => sameAnswer(g, alt, task.answer.mode ?? "value"), true).length;
+  return falsch === 0 ? "richtig" : falsch === blanks.length ? "falsch" : "teilweise";
+}
+
 /** Alle Reihenfolgen einer kurzen Liste (bis vier Einträge), die gegebene zuerst; eine längere nur so, wie sie ist. */
 function reihenfolgen<T>(xs: T[]): T[][] {
   if (xs.length <= 1 || xs.length > 4) return [xs];
