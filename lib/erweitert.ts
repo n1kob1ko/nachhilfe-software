@@ -92,7 +92,7 @@ export function erweitertGruppen(teacher: { is_admin: number | boolean }, z: Erw
     {
       title: "Alles Weitere",
       zu: true,
-      items: nimm("abrechnung", "planung", "einheiten", "diagnose", "bibliothek", "lernpakete", "praesentationen", "material", "referenzen", "faehigkeiten", "faecher", "raeume", "lehrplan", "statistik", "datenqualitaet", "kiKosten", "biko"),
+      items: nimm("abrechnung", "planung", "einheiten", "diagnose", "bibliothek", "lernpakete", "praesentationen", "material", "referenzen", "faehigkeiten", "faecher", "raeume", "lehrplan", "statistik", "datenqualitaet", "kiKosten"),
     },
   ];
 }

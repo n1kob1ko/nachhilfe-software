@@ -113,7 +113,8 @@ export function SchuelerBildschirm({ unitId, student }: { unitId: number; studen
         UNSAFE_replayCanvas: false,
         // no scrollbars of its own; no entrance motion: the copy starts its animations paused at frame 0
         // (everything that fades in stayed invisible), so it shows each element as it ends up
-        insertStyleRules: ["html, body { scrollbar-width: none; }", "*, *::before, *::after { animation: none !important; transition: none !important; }"],
+        // dazu die Stiftschrift im Heft: am Tablet eine unsichtbare Schicht über der Zeichenfläche (components/device/Heft.tsx)
+        insertStyleRules: ["html, body { scrollbar-width: none; }", "*, *::before, *::after { animation: none !important; transition: none !important; }", ".heft-spiegel { display: block !important; }"],
       });
       replayer.current.startLive(Date.now() - VERZOEGERUNG);
     };
