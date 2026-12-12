@@ -32,7 +32,7 @@ function aktiveSeite(path: string, base: string): string | null {
   // Unterseiten leuchten dort, wo man hergekommen ist: eine Übung und die Tafel bei Start, Eintragen und Präsentation bei Prüfungen
   if (/^\d+$/.test(erster) || erster === "tafel") return "";
   if (erster === "pruefung" || erster === "praesentation") return "pruefungen";
-  if (erster === "spiel" || erster === "arena" || erster === "duell") return "spiele";
+  if (erster === "spiel" || erster === "arena" || erster === "duell" || erster === "graphen") return "spiele";
   return null;
 }
 
