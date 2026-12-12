@@ -17,7 +17,7 @@ import { Reported } from "@/components/lernen/reported/Reported";
 import { EuropaSpiel } from "@/components/lernen/EuropaSpiel";
 import { FederWacht } from "@/components/lernen/FederWacht";
 import { FederKachel, SpieleListe } from "@/components/lernen/SpieleListe";
-import { federGeloescht, federKurz, federSchluessel, federStand } from "@/lib/federwacht";
+import { federGeloescht, federKurz, federSchluessel, federSichtbar, federStand } from "@/lib/federwacht";
 import { Duell } from "@/components/lernen/Duell";
 import { TabletDuellRuf, TabletDuellStart } from "@/components/device/TabletDuell";
 import { duellSicht, duellTeilnehmer, wartendesLiveDuell } from "@/lib/duelle";
@@ -292,7 +292,9 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
     );
   } else if (view.kind === "feder") {
     // Federwacht am Tablet: der Spielstand gehört dem Schüler der Einheit, nicht dem Gerät
-    content = <FederWacht key={student.id} token="" amTablet schluessel={federSchluessel(student.id)} stand={federStand(student.id)} geloescht={federGeloescht(student.id)} zurueck="/geraet/ansicht?zu=spiele" />;
+    content = !federSichtbar(student) ? (
+      <p className="panel px-5 py-5 text-[16px] text-ink-2">Das gibt es gerade nicht.</p>
+    ) : <FederWacht key={student.id} token="" amTablet schluessel={federSchluessel(student.id)} stand={federStand(student.id)} geloescht={federGeloescht(student.id)} zurueck="/geraet/ansicht?zu=spiele" />;
   } else if (view.kind === "europa") {
     // Europa am Tablet: gezählt für den Schüler der Einheit
     const heute = wienerDatum();
@@ -391,14 +393,14 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
               const w = biotestWahl(student, heute);
               return w ? { href: "/geraet/ansicht?zu=biotest", grund: w.grund, sicher: biotestStand(student.id).sicher.length } : undefined;
             })()} europa={{ href: "/geraet/ansicht?zu=europa", grund: europaWahl(student, heute).grund, erobert: Object.values(europaSitzt(student.id)).filter((t) => t.length === 3).length }}
-            feder={{ href: "/geraet/ansicht?zu=feder", ...federKurz(federStand(student.id)) }}
+            feder={federSichtbar(student) ? { href: "/geraet/ansicht?zu=feder", ...federKurz(federStand(student.id)) } : undefined}
           />
         </div>
       ) : (
         <>
           {duellStart}
           <p className="panel px-5 py-5 text-[16px] text-ink-2">Für deine Fächer gibt es noch kein Spiel.</p>
-          <FederKachel href="/geraet/ansicht?zu=feder" {...federKurz(federStand(student.id))} heute={heute} className="mt-3" />
+          {federSichtbar(student) && <FederKachel href="/geraet/ansicht?zu=feder" {...federKurz(federStand(student.id))} heute={heute} className="mt-3" />}
         </>
       );
   } else if (view.kind === "praesentation") {

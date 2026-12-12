@@ -24,6 +24,17 @@ export const FEDER_PAUSE_MS = 4 * 60_000;
 /** Was das Spiel schickt und wieder bekommt: `meta` (alles, was bleibt), `run` (die angefangene Runde) und `t` (ms). */
 export type FederStand = { meta: Record<string, unknown>; run: Record<string, unknown> | null; t: number };
 
+/**
+ * niko 2026-12-12: „Blende das federwacht Spiel aus daweil da es noch in Arbeit ist“. Solange das `false` ist, sehen
+ * Schüler Federwacht nirgends (keine Kachel, die Spielseite führt zurück zu den Spielen, auch am Tablet). Nur der
+ * Test-Schüler aus Mehr › Spiele testen sieht es weiter, damit man es ansehen kann. Code, Dateien und Spielstände
+ * bleiben. Wieder einblenden: hier `true` setzen.
+ */
+export const FEDERWACHT_FUER_ALLE = false;
+
+/** Sieht dieser Schüler Federwacht? */
+export const federSichtbar = (s: { spiele_test?: number | null } | null | undefined) => FEDERWACHT_FUER_ALLE || s?.spiele_test != null;
+
 /** Unter diesem Namen liegt der Spielstand des Schülers am Gerät; das Spiel schickt ihn bei jedem Speichern mit. */
 export const federSchluessel = (studentId: number) => `s${studentId}`;
 

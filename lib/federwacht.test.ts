@@ -123,3 +123,15 @@ test("the game files: the copy talks to the app only through host.js and keeps i
   assert.doesNotMatch(game.replace(/const LS = HOST \? HOST\.speicher : localStorage;/, ""), /localStorage/, "every read and write goes through the per-student storage");
   assert.match(lies("host.js"), /window\.parent\.__federwacht/);
 });
+
+test("hidden for now (niko 2026-12-12): students do not see it, only the test student of Spiele testen; stands stay", async () => {
+  const s = await setup();
+  const t0 = Date.now() - 60_000;
+  s.f.merkeFederStand(s.a, { meta: meta(4), run: run(2), t: t0 }, t0);
+  assert.equal(s.f.FEDERWACHT_FUER_ALLE, false, "set back to true only when niko says the game is ready");
+  assert.equal(s.f.federSichtbar(s.repo.getStudent(s.a)), false);
+  assert.equal(s.f.federSichtbar(null), false);
+  const { testSchuelerEinstellen } = await import("./spiele-testen");
+  assert.equal(s.f.federSichtbar(testSchuelerEinstellen(s.teacher, "Mittelschule", 2)), true);
+  assert.deepEqual(s.f.federKurz(s.f.federStand(s.a)), { rekord: 4, weiter: 3 }, "nothing is deleted");
+});
