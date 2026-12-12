@@ -57,6 +57,37 @@ Viele Schulen verlangen statt der sieben Teile eine kurze Einleitung und vier Op
 
 Der Arbeitsauftrag nennt dann OP1 bis OP4, der KI-Erwartungshorizont und die KI-Bewertung folgen dem Plan von selbst (`planFor`).
 
+### Arbeitsaufträge mit Satzbudget
+
+Der dritte Aufbau (niko, 12.12.2026, aus dem Gesamtüberblick einer Lehrkraft): für alle, die nicht wissen, wie sie auf die Länge kommen. Gerechnet wird in Sätzen statt in Wörtern. Das Wortziel startet bei 600, also 540 bis 660 Wörter wie bei der Schularbeit.
+
+| Teil | Sätze | Bei 600 Wörtern | Was hineingehört |
+|---|---|---|---|
+| Einleitung | 1–2 | ca. 30 | Textsorte, Titel, Autor oder Autorin, „behandelt die Thematik …“; kein Zitat |
+| Inhalt | 6 | ca. 90 | im Präsens, ohne Zitate und Wertung, ein Satz je Schritt der Handlung |
+| Form und Sprache | 2 Absätze mit je 5 | ca. 145 | Aufbau und Merkmale mit Zeilen; Sprache und 2–3 Stilmittel |
+| Deuten | 2 Absätze mit je 5 | ca. 145 | das Verhalten der Figuren; der Titel oder ein Symbol |
+| Aktualität | 2 Absätze mit je 5 | ca. 145 | 1–2 Parallelen zu heute |
+| Schluss | 3 | ca. 45 | Deutung in einem Satz, begründete Meinung |
+
+Zusammen etwa 41 Sätze (`satzZiel`). Jeder Absatz der Arbeitsaufträge ist die **5-Satz-Kette**: Behauptung, Zitat mit Zeile, Erklärung, Wirkung, Bedeutung (`kette`).
+
+Nur bei diesem Aufbau kommen drei Hinweise dazu (ohne KI):
+
+- **Sätze:** „12 von etwa 41 Sätzen“. Ein Satz endet mit Punkt, Ruf- oder Fragezeichen außerhalb von Zitaten und Klammern; „Z. 12“, „z. B.“ und „am 3. Mai“ beenden keinen (`satzZahl`).
+- **Kette:** Ein Absatz nach Einleitung und Inhalt, der zitiert, aber weniger als vier Sätze hat, wird mit seiner Nummer genannt (`ketteHinweis`).
+- **Lange Sätze:** drei Beistriche oder mehr oder über 35 Wörter in einem Satz, Zitate zählen nicht. Faustregel im Hinweis: höchstens ein Beistrich pro Satz (`langsatzHinweis`).
+
+„Vor der Abgabe“ endet bei diesem Aufbau mit dem **Korrekturdurchgang**: den Text dreimal lesen, jedes Mal mit nur einer Frage (Endungen und Fälle, die Zeit, die Verben).
+
+### Gedicht und Ballade
+
+Als Textsorte gibt es auch **Gedicht** und **Ballade**. Dann zählt die App Verse: Leerzeilen zwischen den Strophen bekommen keine Nummer, zitiert wird mit „…“ (V. 12), und Arbeitsauftrag, Schreibplan, Hinweise, „Vor der Abgabe“, das Arbeitsblatt und die Teilübungen sagen „Vers“ statt „Zeile“. Der Schreibplan nennt Strophen, Reimschema, Metrum oder Rhythmus, lyrisches Ich, Enjambement und Refrain, bei der Ballade erzählendes Gedicht, wörtliche Rede, Spannung und dramatisches Ende. Eine Angabe mit V. oder Z. wird in jedem Text gelesen (`parseLineRefs`). Die KI-Bewertung bekommt die Regel „bei einem Gedicht (V. 12)“, und die App schreibt ihre geprüften Stellen mit V. (lib/zitatpruefung.ts).
+
+### Erst verstehen
+
+Unter jedem Text zur Interpretation steht „Erst verstehen“ (nicht in der Probe-Schularbeit): die Lesemethode in vier Schritten (Aufgabe und Titel lesen, einmal ganz lesen, in Stücken lesen und nach jedem Stück mündlich nacherzählen, lange Sätze zerlegen) und die vier Lesefragen (`LESEFRAGEN`): Was passiert? Warum tut die Figur das? Sagt jemand nicht die Wahrheit? Was will der Text uns beibringen? Eine Geschichte aus der Sammlung bringt dazu ihre zehn eigenen Fragen mit.
+
 ### Probe-Schularbeit und „Vor der Abgabe“
 
 „Wie bei der Schularbeit: mit Zeit, ohne Hilfen“ (`probe_min`, 10 bis 300 Minuten) zeigt am Schülergerät bis zur Abgabe nur Auftrag, Geschichte, Wortzahl und eine Uhr; Schreibplan, Hinweise, Erwartungshorizont und Beispiel kommen erst danach. Die Uhr startet mit dem ersten Wort und merkt sich den Start auf dem Gerät; ist die Zeit um, kann trotzdem fertig geschrieben und abgegeben werden. Die Lehrkraft sieht immer alles.

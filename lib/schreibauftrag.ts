@@ -475,7 +475,7 @@ export function cleanProbeMin(v: unknown): number | null {
 }
 
 /** One part of the Schreibplan with its word budget. */
-export type PlanTeil = { key: string; title: string; hint: string; words: number };
+export type PlanTeil = { key: string; title: string; hint: string; words: number; saetze?: string };
 
 const storyKind = (k: string): StoryKind => (isStoryKind(k) ? k : "Kurzgeschichte");
 
@@ -668,7 +668,7 @@ const CHECKS: Record<Exclude<Check, "zitate">, (c: Ctx) => SchreibHinweis | null
  */
 export function hinweiseFor(doc: TextDoc, v: AuftragView): SchreibHinweis[] {
   const lines = numberedLines(v.text, v.countBlank);
-  if (v.sorte === "textinterpretation") return hinweise(doc, { title: v.title, author: v.author, target: v.target, lines, aufbau: cleanAufbau(v.aufbau) });
+  if (v.sorte === "textinterpretation") return hinweise(doc, { title: v.title, author: v.author, target: v.target, lines, aufbau: cleanAufbau(v.aufbau), kind: storyKind(v.kind) });
   const s = SORTEN[v.sorte];
   const target = cleanTarget(v.target, s.target);
   const words = countWords(doc);

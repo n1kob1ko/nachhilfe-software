@@ -44,7 +44,7 @@ export type AuftragRow = {
   beilage_ziel: number | null;
   /** die Prüfung des Schülers, zu der der Auftrag gehört */
   test_id: number | null;
-  /** Textinterpretation: 'operatoren' = Einleitung und 4 Operatoren, sonst die sieben Teile */
+  /** Textinterpretation: 'operatoren' = Einleitung und 4 Operatoren, 'saetze' = Arbeitsaufträge mit Satzbudget, sonst die sieben Teile */
   aufbau: string;
   /** Probe-Schularbeit: Minuten, ohne Hilfen bis zur Abgabe; null = keine */
   probe_min: number | null;
@@ -181,7 +181,7 @@ export function createAuftrag(n: NewAuftrag): TextView {
       )
       .run(text.id, s.sorte, s.title, s.author, s.year, s.medium, s.kind, s.story, s.countBlank ? 1 : 0, s.target, s.situation, s.sourceNote, now, now);
     if (s.beilageZiel !== undefined || s.testId !== undefined) conn.prepare("UPDATE text_interpretations SET beilage_ziel = ?, test_id = ? WHERE text_id = ?").run(s.beilageZiel ?? null, s.testId ?? null, text.id);
-    conn.prepare("UPDATE text_interpretations SET aufbau = ?, probe_min = ? WHERE text_id = ?").run(s.aufbau === "operatoren" ? "operatoren" : "", cleanProbeMin(s.probeMin), text.id);
+    conn.prepare("UPDATE text_interpretations SET aufbau = ?, probe_min = ? WHERE text_id = ?").run(s.aufbau && s.aufbau !== "teile" ? s.aufbau : "", cleanProbeMin(s.probeMin), text.id);
     return text;
   })();
 }
@@ -201,7 +201,7 @@ export function updateAuftrag(textId: number, s: AuftragSettings): void {
       .run(s.title, s.author, s.year, s.medium, s.kind, s.story, s.countBlank ? 1 : 0, s.target, s.situation, s.sourceNote, now, textId);
     if (s.beilageZiel !== undefined) conn.prepare("UPDATE text_interpretations SET beilage_ziel = ? WHERE text_id = ?").run(s.beilageZiel, textId);
     if (s.testId !== undefined) conn.prepare("UPDATE text_interpretations SET test_id = ? WHERE text_id = ?").run(s.testId, textId);
-    if (s.aufbau !== undefined) conn.prepare("UPDATE text_interpretations SET aufbau = ? WHERE text_id = ?").run(s.aufbau === "operatoren" ? "operatoren" : "", textId);
+    if (s.aufbau !== undefined) conn.prepare("UPDATE text_interpretations SET aufbau = ? WHERE text_id = ?").run(s.aufbau && s.aufbau !== "teile" ? s.aufbau : "", textId);
     if (s.probeMin !== undefined) conn.prepare("UPDATE text_interpretations SET probe_min = ? WHERE text_id = ?").run(cleanProbeMin(s.probeMin), textId);
   })();
 }
