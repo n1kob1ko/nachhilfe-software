@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { istVeralteteAktion, sollSelbstNeuLaden } from "./neue-version";
+import { istVeralteteAktion, meldeVeraltet, schreibtJemand, sollSelbstNeuLaden } from "./neue-version";
 
 process.env.DATABASE_PATH = ":memory:";
 
@@ -36,4 +36,19 @@ test("Unterrichtspause: nur aktive gestartete Einheiten halten ein Update auf", 
   // vergessen: seit einer Stunde nichts passiert
   db().prepare("UPDATE units SET last_activity_at = ? WHERE id = ?").run(new Date(Date.now() - 3_600_000).toISOString(), u.id);
   assert.equal(unterrichtLaeuft(), false);
+});
+
+test("stille Abfrage: nur eine veraltete Aktion gilt als Grund aufzuhören", () => {
+  assert.equal(meldeVeraltet(new Error('Server Action "00ab" was not found on the server.')), true);
+  assert.equal(meldeVeraltet(new Error("Failed to fetch")), false);
+  assert.equal(meldeVeraltet(null), false);
+});
+
+test("ein leeres Feld mit Fokus ist kein Schreiben, ein Feld mit Inhalt oder eine frische Eingabe schon", () => {
+  const lange = 10 * 60_000;
+  assert.equal(schreibtJemand({ feld: true, leer: true, seitEingabeMs: lange }), false);
+  assert.equal(schreibtJemand({ feld: true, leer: false, seitEingabeMs: lange }), true);
+  assert.equal(schreibtJemand({ feld: true, leer: true, seitEingabeMs: 20_000 }), true);
+  assert.equal(schreibtJemand({ feld: false, leer: false, seitEingabeMs: 20_000 }), true);
+  assert.equal(schreibtJemand({ feld: false, leer: false, seitEingabeMs: lange }), false);
 });

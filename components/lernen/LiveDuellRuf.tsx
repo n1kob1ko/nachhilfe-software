@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Swords } from "lucide-react";
 import { useEffect, useState } from "react";
 import { liveDuellAction } from "@/app/wettspiel-actions";
+import { meldeVeraltet } from "@/lib/neue-version";
 
 /**
  * Auf dem Start der Schüler-App: startet der Lehrer im Unterricht ein Live-Duell (lib/duelle.ts), erscheint es hier
@@ -14,7 +15,11 @@ export function LiveDuellRuf({ token, anfang }: { token: string; anfang: number 
   const [id, setId] = useState(anfang);
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") void liveDuellAction(token).then(setId);
+      if (document.visibilityState !== "visible") return;
+      // nach einem Update kennt der Server die Aktion der alten Seite nicht mehr: einmal melden, dann Ruhe
+      liveDuellAction(token).then(setId, (e) => {
+        if (meldeVeraltet(e)) clearInterval(t);
+      });
     }, 3000);
     return () => clearInterval(t);
   }, [token]);

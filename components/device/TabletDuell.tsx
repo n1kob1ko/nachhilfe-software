@@ -5,6 +5,7 @@ import { ChevronRight, Swords } from "lucide-react";
 import { useEffect, useState } from "react";
 import { tabletLiveDuellAction, tabletLiveDuellStartenAction } from "@/app/wettspiel-actions";
 import { SPIEL_TITEL, type SpielArt } from "@/lib/lernspiele-typen";
+import { meldeVeraltet } from "@/lib/neue-version";
 
 /**
  * Live-Duelle am Schüler-Tablet (niko 2026-11-25: „zwei Schüler gleichzeitig, beide am Tablet, kein eigenes Handy“).
@@ -17,7 +18,11 @@ export function TabletDuellRuf({ anfang }: { anfang: number | null }) {
   const [id, setId] = useState(anfang);
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") void tabletLiveDuellAction().then(setId);
+      if (document.visibilityState !== "visible") return;
+      // nach einem Update kennt der Server die Aktion der alten Seite nicht mehr: einmal melden, dann Ruhe
+      tabletLiveDuellAction().then(setId, (e) => {
+        if (meldeVeraltet(e)) clearInterval(t);
+      });
     }, 3000);
     return () => clearInterval(t);
   }, []);

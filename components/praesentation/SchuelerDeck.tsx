@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
-import type { Stelle } from "@/lib/praesentation-protokoll";
+import { ALLE_SCHRITTE, type Stelle } from "@/lib/praesentation-protokoll";
 import { DeckFrame } from "./DeckFrame";
 
 type VollbildElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
@@ -13,14 +13,16 @@ const imVollbild = () => Boolean(document.fullscreenElement ?? (document as Voll
  * The presentation on the student device (tablet or own laptop): only the slides, never the Vortragstext.
  * It follows the teacher: DeviceLive / LaptopLive pass the teacher's „folie“ events on as a window event.
  * The student cannot turn the slides: a layer above the frame takes every tap, and the deck is sent back
- * when it moves on its own. „Vollbild“ shows the slides on the whole screen (real fullscreen where the
+ * when it moves on its own. With `alles` the slide shows every animation step at once. „Vollbild“ shows the slides on the whole screen (real fullscreen where the
  * browser allows it, otherwise the page is covered).
  */
-export function SchuelerDeck({ praesId, title, src, deckOrigin, folie }: { praesId: number; title: string; src: string; deckOrigin: string | null; folie: number }) {
-  const [ziel, setZiel] = useState<Stelle>({ folie, schritt: null });
+export function SchuelerDeck({ praesId, title, src, deckOrigin, folie, alles = false }: { praesId: number; title: string; src: string; deckOrigin: string | null; folie: number; alles?: boolean }) {
+  // `alles`: niemand klickt die Folie weiter (Biko unterrichtet), also zeigt sie gleich alles, was sonst Klick für Klick kommt
+  const anfang = alles ? ALLE_SCHRITTE : null;
+  const [ziel, setZiel] = useState<Stelle>({ folie, schritt: anfang });
   const [voll, setVoll] = useState(false);
   const huelle = useRef<HTMLDivElement>(null);
-  useEffect(() => setZiel({ folie, schritt: null }), [folie]);
+  useEffect(() => setZiel({ folie, schritt: anfang }), [folie, anfang]);
   useEffect(() => {
     const folge = (e: Event) => {
       const d = (e as CustomEvent<{ praesentation?: unknown; folie?: unknown; schritt?: unknown }>).detail;
@@ -78,7 +80,7 @@ export function SchuelerDeck({ praesId, title, src, deckOrigin, folie }: { praes
         className={voll ? "relative aspect-video overflow-hidden bg-black" : "relative aspect-video w-full overflow-hidden rounded-[18px] border border-line bg-black"}
         style={voll ? { width: "min(100vw, calc(100dvh * 16 / 9))" } : undefined}
       >
-        <DeckFrame src={src} deckOrigin={deckOrigin} ziel={ziel} title={title} nurFolgen />
+        <DeckFrame src={src} deckOrigin={deckOrigin} ziel={ziel} title={title} nurFolgen ganzeFolie={alles} />
         {/* takes every tap, so only the teacher turns the slides */}
         <div className="absolute inset-0" aria-hidden onPointerDown={(e) => e.preventDefault()} />
       </div>
