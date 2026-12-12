@@ -31,10 +31,12 @@ export type Pruefgrundlage = {
   schuelerZeilen: Set<number>;
   /** Titel und Medium, bare: in Anführungszeichen kein Zitat */
   namen: string[];
+  /** ein Gedicht oder eine Ballade: die App schreibt „V. 12“ statt „Z. 12“ */
+  vers?: boolean;
 };
 
 const docOf = (s: string): TextDoc => [{ t: "p", r: [{ x: s }] }];
-const REF_ANYWHERE = /\b(?:Z|Zl|Zeilen?)\.?\s*\d{1,4}[^„“”"»«()\n]{0,30}/gi;
+const REF_ANYWHERE = /\b(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d{1,4}[^„“”"»«()\n]{0,30}/gi;
 
 function refsIn(text: string): LineRef[] {
   return [...text.matchAll(REF_ANYWHERE)].flatMap((m) => parseLineRefs(m[0]));
@@ -43,7 +45,7 @@ function refsIn(text: string): LineRef[] {
 /**
  * Die Grundlage der Prüfung. `schueler`: die Absätze des Schülertexts (wie an die KI gesendet, also mit [Name]).
  */
-export function pruefgrundlage(o: { beilage: string; countBlank?: boolean; schueler?: string[]; titel?: string; medium?: string }): Pruefgrundlage {
+export function pruefgrundlage(o: { beilage: string; countBlank?: boolean; schueler?: string[]; titel?: string; medium?: string; vers?: boolean }): Pruefgrundlage {
   const absaetze = (o.schueler ?? []).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
   const doc: TextDoc = absaetze.map((x) => ({ t: "p", r: [{ x }] }));
   const zeilen = new Set<number>();
@@ -57,6 +59,7 @@ export function pruefgrundlage(o: { beilage: string; countBlank?: boolean; schue
     schuelerZitate: quotesOf(doc),
     schuelerZeilen: zeilen,
     namen: [o.titel ?? "", o.medium ?? ""].map(bareText).filter(Boolean),
+    vers: Boolean(o.vers),
   };
 }
 
@@ -196,15 +199,15 @@ export function pruefeBeleg(b: Beleg, g: Pruefgrundlage): GefundenerBeleg | null
   const zeile = (b.zeile ?? "").trim();
   const inBeilage = finde(g.beilage, teile);
   if (zeile) {
-    const refs = parseLineRefs(/^(?:Z|Zl|Zeilen?)\.?\s*/i.test(zeile) ? zeile : `Z. ${zeile}`);
+    const refs = parseLineRefs(/^(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*/i.test(zeile) ? zeile : `Z. ${zeile}`);
     if (!refs.length || !inBeilage) return null;
     const nah = inBeilage.filter((s) => passt(refs, [s], last));
     if (!nah.length) return null;
-    return { zitat, quelle: "textbeilage", stelle: lineLabel(nah[0].from, nah[0].to) };
+    return { zitat, quelle: "textbeilage", stelle: lineLabel(nah[0].from, nah[0].to, g.vers) };
   }
   const inSchueler = finde(g.schueler, teile);
   const quelle: Quelle | null = b.quelle === "schuelertext" ? (inSchueler ? "schuelertext" : inBeilage ? "textbeilage" : null) : inBeilage ? "textbeilage" : inSchueler ? "schuelertext" : null;
   if (!quelle) return null;
-  const stelle = quelle === "textbeilage" && inBeilage ? lineLabel(inBeilage[0].from, inBeilage[0].to) : null;
+  const stelle = quelle === "textbeilage" && inBeilage ? lineLabel(inBeilage[0].from, inBeilage[0].to, g.vers) : null;
   return { zitat, quelle, stelle };
 }

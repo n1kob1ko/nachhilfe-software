@@ -14,6 +14,7 @@ import { readTextPrintOptions } from "@/lib/text-print";
 import { getText, textDoc, wordsLabel } from "@/lib/texts";
 import { beilageReference, planFor, SORTEN } from "@/lib/schreibauftrag";
 import { auftragFor } from "@/lib/schreibauftrag-store";
+import { istVers } from "@/lib/textinterpretation";
 
 /** Lines to write a Schreibauftrag by hand: 52 for 500 words (about two A4 pages), at least 24. */
 const linesFor = (target: number) => Math.max(24, Math.round((target * 52) / 500));
@@ -132,7 +133,7 @@ export default async function TextPrintPage({ params, searchParams }: Params) {
             <>
               <section className="ab-lesetext ti-print-text" aria-label={sorte.beilage === "Geschichte" ? "Text zur Interpretation" : "Textbeilage"} data-testid="druck-text">
                 <p className="ab-lese-hint">
-                  Die Zahlen am Rand nennen die Zeilen.{sorte.zitiert ? " Zitiere so: „…“ (Z. 12) oder (Z. 12f.)." : " Verweise so: (Z. 12) oder (Z. 12f.)."}
+                  {istVers(auftrag.kind) ? "Die Zahlen am Rand nennen die Verse. Zitiere so: „…“ (V. 12) oder (V. 12f.)." : `Die Zahlen am Rand nennen die Zeilen.${sorte.zitiert ? " Zitiere so: „…“ (Z. 12) oder (Z. 12f.)." : " Verweise so: (Z. 12) oder (Z. 12f.)."}`}
                 </p>
                 {sorte.beilage === "Textbeilage" && <p className="ab-lese-kind">{auftrag.kind}</p>}
                 <h2 className="ab-lese-title">{beilageReference(auftrag)}</h2>

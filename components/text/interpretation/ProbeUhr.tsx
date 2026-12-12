@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ListChecks, Timer } from "lucide-react";
-import { abgabeCheckliste, type Aufbau } from "@/lib/textinterpretation";
+import { abgabeCheckliste, isStoryKind, type Aufbau } from "@/lib/textinterpretation";
 
 /**
  * Probe-Schularbeit: the time for the writing, counted from the first word on this device (kept on the device, so a
@@ -61,8 +61,8 @@ export function ProbeUhr({ minuten, storageKey, words }: { minuten: number; stor
 }
 
 /** „Vor der Abgabe“: what to check before handing in, as at the Schularbeit. Ticks stay on this page only. */
-export function AbgabeCheckliste({ aufbau, open = false }: { aufbau: Aufbau; open?: boolean }) {
-  const punkte = abgabeCheckliste(aufbau);
+export function AbgabeCheckliste({ aufbau, kind, open = false }: { aufbau: Aufbau; kind?: string; open?: boolean }) {
+  const punkte = abgabeCheckliste(aufbau, isStoryKind(kind) ? kind : "Kurzgeschichte");
   const [ok, setOk] = useState<boolean[]>(() => punkte.map(() => false));
   const n = ok.filter(Boolean).length;
   return (

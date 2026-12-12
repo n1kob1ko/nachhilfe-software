@@ -35,6 +35,7 @@ import { beilageKey } from "@/lib/text-ansicht";
 import { ErwartungPanel, ExamplePanel, HintsPanel, WordProgress } from "./interpretation/InterpretationParts";
 import { MerkmaleList, NumberedStory, SchreibplanList } from "./interpretation/NumberedStory";
 import { AbgabeCheckliste, ProbeUhr } from "./interpretation/ProbeUhr";
+import { satzZiel } from "@/lib/textinterpretation";
 import { readDom } from "./read-dom";
 import { StoryColumn, StoryStrip, type StoryPictures } from "./story/StoryPictures";
 import { saveTextFile } from "./save-file";
@@ -1040,7 +1041,7 @@ export function TextEditor({
           </div>
           <aside ref={storyCol} id={`beilage-${textId}`} className="ti-story-col" aria-label={SORTEN[auftrag.sorte].beilage === "Geschichte" ? "Text zur Interpretation" : "Textbeilage"}>
             <NumberedStory text={auftrag.text} countBlank={auftrag.countBlank} title={auftrag.title} author={auftrag.author} year={auftrag.year} medium={auftrag.medium} kind={auftrag.kind} />
-            {!probe && auftrag.fragen && auftrag.fragen.length > 0 && <Verstaendnis fragen={auftrag.fragen} />}
+            {!probe && interpretation && <Verstaendnis fragen={auftrag.fragen ?? []} />}
             <button type="button" className="btn btn-secondary ti-to-write" onClick={() => setPane("schreiben")}>
               Zum Schreiben
             </button>
@@ -1058,7 +1059,7 @@ export function TextEditor({
             ) : (
               <details className="ti-box ti-planbox" open={!focus}>
                 <summary className="ti-summary">
-                  Schreibplan: {plan.length} Teile, ca. {auftrag.target.toLocaleString("de-AT")} Wörter
+                  Schreibplan: {plan.length} Teile, {interpretation && auftrag.aufbau === "saetze" ? `etwa ${satzZiel(auftrag.target)} Sätze, ` : ""}ca. {auftrag.target.toLocaleString("de-AT")} Wörter
                 </summary>
                 <SchreibplanList plan={plan} className="mt-2" />
                 <MerkmaleList merkmale={SORTEN[auftrag.sorte].merkmale} className="mt-3" />
@@ -1072,7 +1073,7 @@ export function TextEditor({
             <div className="mt-4 grid gap-3">
               {!probe && erwartung && erwartung.length > 0 && <ErwartungPanel erwartung={erwartung} />}
               {!probe && <HintsPanel doc={latest.current} auftrag={auftrag} />}
-              {interpretation && <AbgabeCheckliste aufbau={auftrag.aufbau ?? "teile"} />}
+              {interpretation && <AbgabeCheckliste aufbau={auftrag.aufbau ?? "teile"} kind={auftrag.kind} />}
               {!probe && <ExamplePanel sorte={auftrag.sorte} />}
             </div>
           </div>

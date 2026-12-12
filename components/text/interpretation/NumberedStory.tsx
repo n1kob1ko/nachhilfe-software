@@ -1,5 +1,5 @@
 import type { PlanTeil } from "@/lib/schreibauftrag";
-import { numberedLines } from "@/lib/textinterpretation";
+import { istVers, numberedLines } from "@/lib/textinterpretation";
 
 /**
  * A story or Textbeilage line by line, exactly as pasted, with a line number every 5 lines (Schreibaufträge). Each
@@ -30,6 +30,8 @@ export function NumberedStory({
   const lines = numberedLines(text, countBlank);
   const H = headingLevel === 2 ? "h2" : "h3";
   const where = [medium, year].filter(Boolean).join(", ");
+  // a Gedicht or a Ballade is counted in verses: „V. 12“
+  const vers = istVers(kind);
   return (
     <div className={`ti-story ${className}`} data-testid="nummerierter-text">
       {title && (
@@ -39,9 +41,9 @@ export function NumberedStory({
           {(author || where) && <p className="ti-story-by">{[author ? `von ${author}` : "", where ? `(${where})` : ""].filter(Boolean).join(" ")}</p>}
         </div>
       )}
-      <ol className="ti-lines" aria-label={`Text mit ${lines.filter((l) => l.n !== null).length} Zeilen`}>
+      <ol className="ti-lines" aria-label={`Text mit ${lines.filter((l) => l.n !== null).length} ${vers ? "Versen" : "Zeilen"}`}>
         {lines.map((l, i) => (
-          <li key={i} className={l.n === null ? "ti-line ti-blank" : "ti-line"} title={l.n !== null ? `Z. ${l.n}` : undefined} data-zeile={l.n ?? undefined}>
+          <li key={i} className={l.n === null ? "ti-line ti-blank" : "ti-line"} title={l.n !== null ? `${vers ? "V." : "Z."} ${l.n}` : undefined} data-zeile={l.n ?? undefined}>
             <span className="ti-nr" aria-hidden={!l.shown}>
               {l.shown ? l.n : ""}
             </span>
@@ -53,7 +55,7 @@ export function NumberedStory({
   );
 }
 
-/** The parts of the Schreibplan with their hint and word budget. */
+/** The parts of the Schreibplan with their hint and word budget; with the Satzbudget the sentences come first. */
 export function SchreibplanList({ plan, className = "" }: { plan: PlanTeil[]; className?: string }) {
   return (
     <ol className={`ti-plan ${className}`} data-testid="schreibplan">
@@ -64,7 +66,10 @@ export function SchreibplanList({ plan, className = "" }: { plan: PlanTeil[]; cl
           </span>
           <span className="min-w-0">
             <span className="ti-plan-title">
-              {p.title} <span className="ti-plan-words num">ca. {p.words} Wörter</span>
+              {p.title}{" "}
+              <span className="ti-plan-words num">
+                {p.saetze ? `${p.saetze} · ` : ""}ca. {p.words} Wörter
+              </span>
             </span>
             <span className="ti-plan-hint">{p.hint}</span>
           </span>
