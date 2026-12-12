@@ -53,7 +53,7 @@ import { SORTEN, type AuftragView } from "./schreibauftrag";
 import { skillFuerText, type SkillInfo } from "./text-note";
 import { blockText, parseDoc } from "./text-doc";
 import { foundNames, levelOfText, maskText, namePattern, namesToHide, startAICorrection, type CorrectionMethod, type StartResult } from "./text-correction";
-import { bareText, cleanStory } from "./textinterpretation";
+import { bareText, cleanStory, istVers } from "./textinterpretation";
 import { getText, setTextStatus, type TextView } from "./texts";
 import { pruefgrundlage, type GefundenerBeleg } from "./zitatpruefung";
 
@@ -205,7 +205,7 @@ export function erwartungVorschlagen(textId: number, teacherId: number | null): 
     const geht = kiStatus("erwartung", text.student_id);
     if (!geht.moeglich) return { ok: false, error: geht.grund! };
     const muster = namenMuster(text, a);
-    const g = pruefgrundlage({ beilage: a.text, countBlank: a.countBlank, titel: a.title, medium: a.medium });
+    const g = pruefgrundlage({ beilage: a.text, countBlank: a.countBlank, titel: a.title, medium: a.medium, vers: istVers(a.kind) });
     const out = await kiErwartung(auftragDaten(text, a, muster), g, { teacherId, studentId: text.student_id, trigger: "erwartung" });
     if (!out.ok) return { ok: false, error: out.error };
     ensureErwartung(textId);
@@ -645,7 +645,7 @@ export async function runAufgabenPruefung(textId: number, teacherId: number | nu
         .run(o.kriterien.length ? JSON.stringify(o.kriterien) : "", text.version, o.verworfen, o.kriterien.length ? now : null, o.callId, o.note, o.ohneInhalt ? 1 : 0, textId);
     if (a) {
       const e = erwartungInfo(textId)!;
-      const pg = pruefgrundlage({ beilage: a.text, countBlank: a.countBlank, schueler: absaetze, titel: a.title, medium: a.medium });
+      const pg = pruefgrundlage({ beilage: a.text, countBlank: a.countBlank, schueler: absaetze, titel: a.title, medium: a.medium, vers: istVers(a.kind) });
       const out = await kiBewertung({ ...auftragDaten(text, a, muster), erwartung: e.gespeichert ?? e.vorlage, erwartungGespeichert: e.gespeichert !== null, absaetze, woerter: text.words, punkte: punkte.map(masked), sprache }, pg, meta);
       if (!out.ok) return void fail(out.error);
       ergebnis = { auftraege: out.auftraege, verworfen: out.auftraegeVerworfen, fehlte: g.fehlend.zeilen };

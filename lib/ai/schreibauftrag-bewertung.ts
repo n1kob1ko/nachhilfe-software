@@ -79,6 +79,7 @@ const KRITERIEN_TEXT = kriterienText(KRITERIEN);
 const ZITIEREN = [
   "Zitate: Setze nur wörtliche Zitate in Anführungszeichen „…“, Buchstabe für Buchstabe aus dem Text kopiert, sonst keine Anführungszeichen (auch nicht für Begriffe).",
   "Zeilenangaben (Z. 12) nur aus den mitgeschickten Zeilennummern der Textbeilage und nur dort, wo das Zitat wirklich steht. Erfinde nie ein Zitat oder eine Zeile; bist du unsicher, lass Zitat und Zeile weg.",
+  "Bei einem Gedicht oder einer Ballade sind die Zeilennummern die Verse: schreib dort (V. 12) statt (Z. 12).",
   "Die App sucht jedes Zitat und jede Zeilenangabe im Text und streicht, was sie nicht findet.",
 ].join("\n");
 

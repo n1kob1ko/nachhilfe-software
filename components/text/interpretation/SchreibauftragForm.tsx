@@ -110,7 +110,7 @@ export function SchreibauftragForm({ sorte, action, defaults: saved, device, nam
   const words = cleanTarget(target, s.target);
   const auto = arbeitsauftrag({ sorte, title: title.trim() || "…", author, year, medium, kind, target: words, situation, aufbau });
   // the word target follows the Aufbau while it is still the one the old Aufbau started with
-  const aufbauStart = (a: Aufbau) => (a === "operatoren" ? AUFBAU_TARGET.operatoren : saved ? AUFBAU_TARGET.teile : emptyDefaults(sorte, stufe).target);
+  const aufbauStart = (a: Aufbau) => (a !== "teile" ? AUFBAU_TARGET[a] : saved ? AUFBAU_TARGET.teile : emptyDefaults(sorte, stufe).target);
   const changeAufbau = (a: Aufbau) => {
     if (Number(target) === aufbauStart(aufbau)) setTarget(String(aufbauStart(a)));
     setAufbau(a);
@@ -188,7 +188,11 @@ export function SchreibauftragForm({ sorte, action, defaults: saved, device, nam
                 ))}
               </select>
               <span className="text-[13px] text-ink-2">
-                {aufbau === "operatoren" ? "Einleitung in einem Satz, dann OP1 Inhalt, OP2 Form und Sprache, OP3 Deuten, OP4 Aktualität. Ca. 550 Wörter." : "Einleitung, Inhalt, Form, Sprache, Figur, Deutung und Schluss, wie bei der Matura."}
+                {aufbau === "operatoren"
+                  ? "Einleitung in einem Satz, dann OP1 Inhalt, OP2 Form und Sprache, OP3 Deuten, OP4 Aktualität. Ca. 550 Wörter."
+                  : aufbau === "saetze"
+                    ? "Für alle, die nicht wissen, wie sie auf die Länge kommen: in Sätzen rechnen. Einleitung 1–2 Sätze, Inhalt 6, je Arbeitsauftrag 2 Absätze mit 5 Sätzen, Schluss 3. Ca. 600 Wörter (540 bis 660). Dazu Hinweise zur 5-Satz-Kette und zu langen Sätzen und der Korrekturdurchgang vor der Abgabe."
+                    : "Einleitung, Inhalt, Form, Sprache, Figur, Deutung und Schluss, wie bei der Matura."}
               </span>
             </label>
           </div>

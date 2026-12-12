@@ -15,11 +15,14 @@ import { BEISPIEL_AUTORIN, BEISPIEL_GESCHICHTE, BEISPIEL_JAHR, BEISPIEL_TITEL } 
 
 /** Die Lesemethode in vier Schritten (aus dem Überblick der Lehrkraft). */
 export const LESEMETHODE = [
-  "Zuerst Aufgabenstellung und Titel lesen.",
-  "1. Durchgang ganz durch, danach in 2 Sätzen sagen: Wer? Was passiert am Ende?",
-  "2. Durchgang: Randnotizen pro Absatz (3–5 Wörter) und Stellen für OP2 / OP3 markieren.",
+  "Zuerst die Aufgabe und den Titel lesen.",
+  "Einmal ganz durchlesen, danach in 2 Sätzen sagen: Wer? Was passiert am Ende?",
+  "Dann in Stücken lesen: nach jedem Stück mündlich nacherzählen und eine Randnotiz schreiben (3–5 Wörter). Stellen für Form, Sprache und Deutung markieren.",
   "Lange Sätze zerlegen: Wer tut was?",
 ] as const;
+
+/** Die vier Lesefragen nach jedem Text, zu jedem Text (niko, 12.12.2026): erst mündlich, dann schreiben. */
+export const LESEFRAGEN = ["Was passiert?", "Warum tut die Figur das?", "Sagt jemand nicht die Wahrheit?", "Was will der Text uns beibringen?"] as const;
 
 export const FRAGE_KEYS = ["wer", "ende", "thema", "titel", "figur", "wendepunkt", "symbol", "sprache", "erzaehler", "offen"] as const;
 export type FrageKey = (typeof FRAGE_KEYS)[number];

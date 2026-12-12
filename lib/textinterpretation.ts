@@ -29,16 +29,31 @@ export const MIN_STORY_LINES = 5;
 
 /** Kinds of text that are interpreted, with the forms the Arbeitsauftrag needs. */
 export const STORY_KINDS = {
-  Kurzgeschichte: { zu: "zur", des: "der Kurzgeschichte" },
-  Erzählung: { zu: "zur", des: "der Erzählung" },
-  Parabel: { zu: "zur", des: "der Parabel" },
-  Anekdote: { zu: "zur", des: "der Anekdote" },
-  Fabel: { zu: "zur", des: "der Fabel" },
-  Märchen: { zu: "zum", des: "des Märchens" },
-  Romanauszug: { zu: "zum", des: "des Romanauszugs" },
+  Kurzgeschichte: { zu: "zur", des: "der Kurzgeschichte", nom: "Die Kurzgeschichte" },
+  Erzählung: { zu: "zur", des: "der Erzählung", nom: "Die Erzählung" },
+  Parabel: { zu: "zur", des: "der Parabel", nom: "Die Parabel" },
+  Anekdote: { zu: "zur", des: "der Anekdote", nom: "Die Anekdote" },
+  Fabel: { zu: "zur", des: "der Fabel", nom: "Die Fabel" },
+  Märchen: { zu: "zum", des: "des Märchens", nom: "Die Geschichte" },
+  Romanauszug: { zu: "zum", des: "des Romanauszugs", nom: "Die Geschichte" },
+  Gedicht: { zu: "zum", des: "des Gedichts", nom: "Das Gedicht" },
+  Ballade: { zu: "zur", des: "der Ballade", nom: "Die Ballade" },
 } as const;
 export type StoryKind = keyof typeof STORY_KINDS;
 export const isStoryKind = (x: unknown): x is StoryKind => typeof x === "string" && x in STORY_KINDS;
+
+/** Gedicht and Ballade are quoted by verse: „…“ (V. 12) instead of (Z. 12) (niko, 12.12.2026). */
+export const istVers = (k: unknown): boolean => k === "Gedicht" || k === "Ballade";
+/** The words for a place in the text: Zeile or Vers. */
+export const stelleWort = (vers: boolean) =>
+  vers
+    ? ({ kurz: "V.", ein: "Vers", mehr: "Verse", mit: "Versen", angabe: "Versangabe", angaben: "Versangaben" } as const)
+    : ({ kurz: "Z.", ein: "Zeile", mehr: "Zeilen", mit: "Zeilen", angabe: "Zeilenangabe", angaben: "Zeilenangaben" } as const);
+/** What to look at in the form of a poem; a Ballade tells a story. */
+const versForm = (k: StoryKind) =>
+  k === "Ballade"
+    ? "Strophen, Verse, Reimschema und Rhythmus. Merkmale der Ballade: erzählendes Gedicht, wörtliche Rede, Spannung, dramatisches Ende"
+    : "Strophen, Verse, Reimschema, Metrum oder Rhythmus, lyrisches Ich, Enjambement, Refrain";
 
 // ---------- the story and its line numbers ----------
 
@@ -80,11 +95,12 @@ export function numberedLines(text: string, countBlank = false): StoryLine[] {
 /** The number of the last line. */
 export const lastLine = (lines: StoryLine[]) => lines.reduce((m, l) => (l.n !== null && l.n > m ? l.n : m), 0);
 
-/** "Z. 5", "Z. 38f.", "Z. 11–13". */
-export function lineLabel(from: number, to = from): string {
-  if (to <= from) return `Z. ${from}`;
-  if (to === from + 1) return `Z. ${from}f.`;
-  return `Z. ${from}–${to}`;
+/** "Z. 5", "Z. 38f.", "Z. 11–13"; for a poem "V. 5". */
+export function lineLabel(from: number, to = from, vers = false): string {
+  const z = vers ? "V." : "Z.";
+  if (to <= from) return `${z} ${from}`;
+  if (to === from + 1) return `${z} ${from}f.`;
+  return `${z} ${from}–${to}`;
 }
 
 // ---------- Schreibplan and word budget ----------
@@ -92,27 +108,35 @@ export function lineLabel(from: number, to = from): string {
 export type TeilKey = "einleitung" | "inhalt" | "form" | "sprache" | "figur" | "deutung" | "schluss";
 /** The parts of the Aufbau „Einleitung und vier Operatoren“. */
 export type OpKey = "einleitung" | "op1" | "op2" | "op3" | "op4";
-export type PlanPart = { key: TeilKey | OpKey; title: string; hint: string; words: number };
+/** The parts of the Aufbau „Arbeitsaufträge mit Satzbudget“. */
+export type SatzKey = "einleitung" | "inhalt" | "formsprache" | "deuten" | "aktualitaet" | "schluss";
+/** `saetze`: how many sentences the part has, only with the Satzbudget. */
+export type PlanPart = { key: TeilKey | OpKey | SatzKey; title: string; hint: string; words: number; saetze?: string };
 
 /**
  * How the interpretation is built: the seven parts of the SRDP ("teile", the default), or a short Einleitung and the
  * four Operatoren many schools use (niko, 17.11.2026, from a Professorin of an HTL): OP1 Inhalt, OP2 Form und Sprache,
  * OP3 Deuten, OP4 Aktualität und Stellungnahme, about 550 words.
+ *
+ * "saetze" (niko, 12.12.2026, from the Gesamtüberblick of a Lehrkraft): for someone who does not know how to reach the
+ * length, the plan counts sentences instead of words. Einleitung 1–2 sentences, Inhalt 6, each of the three other
+ * Arbeitsaufträge two paragraphs of 5 sentences (the 5-Satz-Kette), Schluss 3: about 41 sentences for 600 words, the
+ * 540 to 660 words of a Schularbeit.
  */
-export type Aufbau = "teile" | "operatoren";
-export const AUFBAU_NAMEN: Record<Aufbau, string> = { teile: "Sieben Teile (Matura)", operatoren: "Einleitung und 4 Operatoren" };
-export const isAufbau = (x: unknown): x is Aufbau => x === "teile" || x === "operatoren";
+export type Aufbau = "teile" | "operatoren" | "saetze";
+export const AUFBAU_NAMEN: Record<Aufbau, string> = { teile: "Sieben Teile (Matura)", operatoren: "Einleitung und 4 Operatoren", saetze: "Arbeitsaufträge mit Satzbudget" };
+export const isAufbau = (x: unknown): x is Aufbau => x === "teile" || x === "operatoren" || x === "saetze";
 export const cleanAufbau = (x: unknown): Aufbau => (isAufbau(x) ? x : "teile");
 /** The word target an Aufbau starts with. */
-export const AUFBAU_TARGET: Record<Aufbau, number> = { teile: 500, operatoren: 550 };
+export const AUFBAU_TARGET: Record<Aufbau, number> = { teile: 500, operatoren: 550, saetze: 600 };
 
 /** The seven parts of a school interpretation, with their share of the words. */
 const PARTS: { key: TeilKey; title: string; share: number; hint: (k: StoryKind) => string }[] = [
   { key: "einleitung", title: "Einleitung", share: 0.1, hint: () => "Autor oder Autorin, Titel, Textsorte, Thema, wenn bekannt das Erscheinungsjahr. Am Ende deine Deutungshypothese: Was will der Text wohl zeigen?" },
   { key: "inhalt", title: "Inhaltsangabe", share: 0.15, hint: () => "Kurz und im Präsens. Nur das Wichtigste, ohne Zitate und ohne Wertung." },
-  { key: "form", title: "Form und Aufbau", share: 0.15, hint: (k) => `Erzählform und Aufbau (z. B. kreisförmig: Anfang und Ende spiegeln sich). Merkmale ${STORY_KINDS[k].des}. Abschnitte mit Zeilen, z. B. Z. 1–23, Z. 24–40, Z. 41 ff.` },
-  { key: "sprache", title: "Sprache", share: 0.2, hint: () => "Wortwahl (z. B. Dialekt, veraltete Wörter), Satzbau (lange und kurze Sätze), Stilmittel. Immer: Zitat, Zeile und Wirkung." },
-  { key: "figur", title: "Figur", share: 0.15, hint: () => "Charakterisiere die Hauptfigur: Wie ist sie, was tut sie, warum? Belege mit Zitaten und Zeilen." },
+  { key: "form", title: "Form und Aufbau", share: 0.15, hint: (k) => (istVers(k) ? `${versForm(k)}. Abschnitte mit Versen, z. B. V. 1–8, V. 9–16.` : `Erzählform und Aufbau (z. B. kreisförmig: Anfang und Ende spiegeln sich). Merkmale ${STORY_KINDS[k].des}. Abschnitte mit Zeilen, z. B. Z. 1–23, Z. 24–40, Z. 41 ff.`) },
+  { key: "sprache", title: "Sprache", share: 0.2, hint: (k) => `Wortwahl (z. B. Dialekt, veraltete Wörter), Satzbau (lange und kurze Sätze), Stilmittel. Immer: Zitat, ${stelleWort(istVers(k)).ein} und Wirkung.` },
+  { key: "figur", title: "Figur", share: 0.15, hint: (k) => (k === "Gedicht" ? "Wer spricht (das lyrische Ich), in welcher Stimmung und zu wem? Belege mit Zitaten und Versen." : `Charakterisiere die Hauptfigur: Wie ist sie, was tut sie, warum? Belege mit Zitaten und ${stelleWort(istVers(k)).mit}.`) },
   { key: "deutung", title: "Deutung", share: 0.15, hint: () => "Was will der Text aussagen? Welche Kritik steckt darin? Was bedeutet der Titel?" },
   { key: "schluss", title: "Schluss", share: 0.1, hint: () => "Fasse deine Deutung zusammen und nimm begründet Stellung: Wie wirkt der Text auf dich?" },
 ];
@@ -132,16 +156,49 @@ export function cleanTarget(v: unknown, fallback = DEFAULT_TARGET): number {
 
 /** Einleitung and the four Operatoren: 30, 80, 180, 180 and 80 of 550 words. */
 const OP_PARTS: { key: OpKey; title: string; share: number; hint: (k: StoryKind) => string }[] = [
-  { key: "einleitung", title: "Einleitung", share: 30 / 550, hint: (k) => `Ein Satz: „Die ${k === "Märchen" || k === "Romanauszug" ? "Geschichte" : k} „Titel“ von … behandelt die Thematik …“ oder „… beschäftigt sich mit der Problematik …“. Kein Zitat.` },
+  { key: "einleitung", title: "Einleitung", share: 30 / 550, hint: (k) => `Ein Satz: „${STORY_KINDS[k].nom} „Titel“ von … behandelt die Thematik …“ oder „… beschäftigt sich mit der Problematik …“. Kein Zitat.` },
   { key: "op1", title: "OP1 Inhalt", share: 80 / 550, hint: () => "Kurz und im Präsens, ohne Zitate und ohne Wertung. Was vorher passiert ist, im Perfekt." },
-  { key: "op2", title: "OP2 Form und Sprache", share: 180 / 550, hint: (k) => `Merkmale ${STORY_KINDS[k].des}, Aufbau mit Zeilen (z. B. Z. 1–15), Sprache (Satzbau, Wortwahl) und 3–4 Stilmittel. Immer: Zitat mit Zeile, dann „Dadurch wird deutlich, dass …“.` },
-  { key: "op3", title: "OP3 Deuten", share: 180 / 550, hint: () => "Das Verhalten aller Figuren aus der Aufgabe, nicht nur der Hauptfigur, und der Titel. Jede Aussage mit Beleg: Behauptung, Zitat mit Zeile, Wirkung, Bedeutung." },
+  { key: "op2", title: "OP2 Form und Sprache", share: 180 / 550, hint: (k) => (istVers(k) ? `${versForm(k)}. Aufbau mit Versen (z. B. V. 1–8), Sprache (Satzbau, Wortwahl) und 3–4 Stilmittel. Immer: Zitat mit Vers, dann „Dadurch wird deutlich, dass …“.` : `Merkmale ${STORY_KINDS[k].des}, Aufbau mit Zeilen (z. B. Z. 1–15), Sprache (Satzbau, Wortwahl) und 3–4 Stilmittel. Immer: Zitat mit Zeile, dann „Dadurch wird deutlich, dass …“.`) },
+  { key: "op3", title: "OP3 Deuten", share: 180 / 550, hint: (k) => `${k === "Gedicht" ? "Die Aussage des Gedichts und der Titel" : "Das Verhalten aller Figuren aus der Aufgabe, nicht nur der Hauptfigur, und der Titel"}. Jede Aussage mit Beleg: Behauptung, Zitat mit ${stelleWort(istVers(k)).ein}, Wirkung, Bedeutung.` },
   { key: "op4", title: "OP4 Aktualität und Stellungnahme", share: 80 / 550, hint: () => "1–2 Parallelen zu heute: Wo gibt es das Problem noch? Dann deine begründete Meinung, sachlich." },
 ];
 
-/** The parts with a rough word budget each (rounded to 5): the seven parts, or Einleitung and the four Operatoren. */
+/** The 5-Satz-Kette every paragraph of a deutender Arbeitsauftrag follows. */
+export const kette = (kind: StoryKind = "Kurzgeschichte") => `Behauptung, Zitat mit ${stelleWort(istVers(kind)).ein}, Erklärung, Wirkung, Bedeutung`;
+
+/** The Satzbudget: sentences per part (2, 6, three times 2 × 5, 3). The words follow the sentences. */
+const SATZ_PARTS: { key: SatzKey; title: string; n: number; saetze: string; hint: (k: StoryKind) => string }[] = [
+  { key: "einleitung", title: "Einleitung", n: 2, saetze: "1–2 Sätze", hint: (k) => `„${STORY_KINDS[k].nom} „Titel“ von … behandelt die Thematik …“ oder „… beschäftigt sich mit der Problematik …“. Kein Zitat.` },
+  { key: "inhalt", title: "Inhalt", n: 6, saetze: "6 Sätze", hint: (k) => (k === "Gedicht" ? "Im Präsens, ohne Zitate und ohne Wertung: Worum geht es, Strophe für Strophe?" : "Im Präsens, ohne Zitate und ohne Wertung. Ein Satz für jeden Schritt der Handlung.") },
+  {
+    key: "formsprache",
+    title: "Form und Sprache",
+    n: 10,
+    saetze: "2 Absätze mit je 5 Sätzen",
+    hint: (k) => `Absatz 1: ${istVers(k) ? `${versForm(k)}, Abschnitte mit Versen (z. B. V. 1–8)` : `Aufbau und Merkmale ${STORY_KINDS[k].des}, Abschnitte mit Zeilen (z. B. Z. 1–15)`}. Absatz 2: Sprache und 2–3 Stilmittel. Jeder Absatz ist die Kette: ${kette(k)}.`,
+  },
+  {
+    key: "deuten",
+    title: "Deuten",
+    n: 10,
+    saetze: "2 Absätze mit je 5 Sätzen",
+    hint: (k) => `Absatz 1: ${k === "Gedicht" ? "Was will das Gedicht sagen?" : "das Verhalten der Figuren aus der Aufgabe."} Absatz 2: der Titel oder ein Symbol. Jeder Absatz ist die Kette: ${kette(k)}.`,
+  },
+  { key: "aktualitaet", title: "Aktualität", n: 10, saetze: "2 Absätze mit je 5 Sätzen", hint: () => "1–2 Parallelen zu heute, je ein Absatz: Wo gibt es das noch? Ein Beispiel, die Erklärung und der Vergleich mit dem Text." },
+  { key: "schluss", title: "Schluss", n: 3, saetze: "3 Sätze", hint: () => "Fasse deine Deutung in einem Satz zusammen und sag sachlich deine begründete Meinung. Nichts Neues mehr." },
+];
+const SATZ_SUMME = SATZ_PARTS.reduce((s, p) => s + p.n, 0);
+
+/** About how many sentences a text of this length has with the Satzbudget: 41 for 600 words. */
+export const satzZiel = (target: number) => Math.round((cleanTarget(target) * SATZ_SUMME) / AUFBAU_TARGET.saetze);
+
+/**
+ * The parts with a rough word budget each (rounded to 5): the seven parts, Einleitung and the four Operatoren, or the
+ * Arbeitsaufträge with their Satzbudget.
+ */
 export function schreibplan(target = DEFAULT_TARGET, kind: StoryKind = "Kurzgeschichte", aufbau: Aufbau = "teile"): PlanPart[] {
   const t = cleanTarget(target);
+  if (aufbau === "saetze") return SATZ_PARTS.map((p) => ({ key: p.key, title: p.title, hint: p.hint(kind), words: round5((t * p.n) / SATZ_SUMME), saetze: p.saetze }));
   const parts = aufbau === "operatoren" ? OP_PARTS : PARTS;
   return parts.map((p) => ({ key: p.key, title: p.title, hint: p.hint(kind), words: round5(t * p.share) }));
 }
@@ -150,16 +207,25 @@ export function schreibplan(target = DEFAULT_TARGET, kind: StoryKind = "Kurzgesc
  * „Vor der Abgabe“: what to check before handing in, as at the Schularbeit. The student ticks it off; nothing is
  * saved or graded.
  */
-export function abgabeCheckliste(aufbau: Aufbau = "teile"): string[] {
-  return [
+export function abgabeCheckliste(aufbau: Aufbau = "teile", kind: StoryKind = "Kurzgeschichte"): string[] {
+  const basis = [
     "Alle Arbeitsaufträge bearbeitet?",
-    aufbau === "operatoren" ? "Einleitung ein Satz mit „Thematik“ oder „Problematik“?" : "Einleitung mit Autor oder Autorin, Titel, Textsorte und Thema?",
+    aufbau !== "teile" ? "Einleitung ein Satz mit „Thematik“ oder „Problematik“?" : "Einleitung mit Autor oder Autorin, Titel, Textsorte und Thema?",
     "Inhalt im Präsens, ohne Zitate und ohne Wertung?",
     "Autor oder Autorin richtig?",
-    "Jedes Zitat mit Zeile, nach jedem Zitat die Wirkung erklärt?",
+    `Jedes Zitat mit ${stelleWort(istVers(kind)).ein}, nach jedem Zitat die Wirkung erklärt?`,
     "Sachlicher Ton, keine Umgangssprache?",
-    "Fälle geprüft: unterstützen + Akkusativ, helfen + Dativ, wirkt sich auf … aus?",
   ];
+  // the Korrekturdurchgang: read the text three times, each time with one question only
+  if (aufbau === "saetze")
+    return [
+      ...basis,
+      "Lange Sätze geteilt? Faustregel: höchstens ein Beistrich pro Satz.",
+      "1. Lesen, nur Endungen und Fälle: unterstützen + Akkusativ, helfen + Dativ, wirkt sich auf … aus?",
+      "2. Lesen, nur die Zeit: Inhalt im Präsens, kein Wechsel ins Präteritum?",
+      "3. Lesen, nur die Verben: Hat jeder Satz sein Verb, und stimmt die Form (hat gelesen, wird gezeigt)?",
+    ];
+  return [...basis, "Fälle geprüft: unterstützen + Akkusativ, helfen + Dativ, wirkt sich auf … aus?"];
 }
 
 /** The range the Arbeitsauftrag names: 10 % below and above the target, in tens (500: 450 to 550). */
@@ -187,13 +253,26 @@ export function storyReference(s: Pick<StoryInfo, "title" | "author" | "year">):
 export function defaultArbeitsauftrag(s: StoryInfo): string {
   const k = STORY_KINDS[s.kind] ?? STORY_KINDS.Kurzgeschichte;
   const { min, max } = wordRange(s.target);
+  const angaben = stelleWort(istVers(s.kind)).angaben;
+  const deute = s.kind === "Gedicht" ? "Deute die Aussage des Gedichts und den Titel" : "Deute das Verhalten der Figuren und den Titel";
+  if (s.aufbau === "saetze") {
+    return [
+      `Verfasse eine Textinterpretation ${k.zu} ${s.kind} ${storyReference(s)}.`,
+      "Beginne mit einer Einleitung in einem Satz, bearbeite dann die folgenden Arbeitsaufträge und schließ mit einem kurzen Schluss:",
+      `• Gib den Inhalt ${k.des} im Präsens wieder.`,
+      `• Untersuche Form und Sprache. Belege deine Aussagen mit Zitaten und ${angaben} und erkläre ihre Wirkung.`,
+      `• ${deute}. Belege deine Aussagen mit Zitaten.`,
+      "• Begründe die Aktualität des Textes mit ein bis zwei Parallelen zu heute.",
+      `Schreib zwischen ${min} und ${max} Wörter.`,
+    ].join("\n");
+  }
   if (s.aufbau === "operatoren") {
     return [
       `Verfasse eine Textinterpretation ${k.zu} ${s.kind} ${storyReference(s)}.`,
       "Beginne mit einer Einleitung in einem Satz und bearbeite dann die folgenden Arbeitsaufträge:",
       `• OP1: Fasse den Inhalt ${k.des} kurz zusammen.`,
-      "• OP2: Untersuche Form und Sprache. Belege deine Aussagen mit Zitaten und Zeilenangaben und erkläre ihre Wirkung.",
-      "• OP3: Deute das Verhalten der Figuren und den Titel.",
+      `• OP2: Untersuche Form und Sprache. Belege deine Aussagen mit Zitaten und ${angaben} und erkläre ihre Wirkung.`,
+      `• OP3: ${deute}.`,
       "• OP4: Zeige, was der Text mit unserer Zeit zu tun hat, und nimm begründet Stellung.",
       `Schreib zwischen ${min} und ${max} Wörter.`,
     ].join("\n");
@@ -202,8 +281,8 @@ export function defaultArbeitsauftrag(s: StoryInfo): string {
     `Verfasse eine Textinterpretation ${k.zu} ${s.kind} ${storyReference(s)}.`,
     "Bearbeite dabei die folgenden Arbeitsaufträge:",
     `• Fasse den Inhalt ${k.des} kurz zusammen.`,
-    "• Untersuche den Aufbau und die sprachliche Gestaltung. Belege deine Aussagen mit Zitaten und Zeilenangaben.",
-    "• Charakterisiere die Hauptfigur und deute die Aussageabsicht des Textes, auch mit Blick auf den Titel.",
+    `• Untersuche den Aufbau und die sprachliche Gestaltung. Belege deine Aussagen mit Zitaten und ${angaben}.`,
+    s.kind === "Gedicht" ? "• Deute die Aussageabsicht des Gedichts, auch mit Blick auf den Titel." : "• Charakterisiere die Hauptfigur und deute die Aussageabsicht des Textes, auch mit Blick auf den Titel.",
     "• Nimm begründet Stellung zur Wirkung des Textes.",
     `Schreib zwischen ${min} und ${max} Wörter.`,
   ].join("\n");
@@ -288,13 +367,13 @@ export type Quote = { text: string; paragraph: number; refs: LineRef[]; hasRef: 
 const CLOSERS: Record<string, string[]> = { "„": ["“", "”", '"'], "“": ["”", "“", '"'], '"': ['"', "“", "”"], "»": ["«"], "«": ["»"] };
 const MAX_QUOTE = 600;
 
-/** Line references in a piece of text: "Z. 12", "Z. 100f.", "Z. 12 ff.", "Z. 11–13", "Zeile 5 bis 7", "Z. 20, 61". */
+/** Line references in a piece of text: "Z. 12", "Z. 100f.", "Z. 12 ff.", "Z. 11–13", "Zeile 5 bis 7", "Z. 20, 61"; verses too: "V. 12", "Vers 3 bis 5". */
 export function parseLineRefs(s: string): LineRef[] {
-  const start = s.search(/\b(?:Z|Zl|Zeilen?)\.?\s*(?=\d)/i);
+  const start = s.search(/\b(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*(?=\d)/i);
   if (start < 0) return [];
   const out: LineRef[] = [];
-  const rest = s.slice(start).replace(/^(?:Z|Zl|Zeilen?)\.?\s*/i, "");
-  for (const m of rest.matchAll(/(\d{1,4})\s*(?:(ff\.?)|(f\.)|(?:[-–]|bis)\s*(?:Z\.\s*|Zeile\s*)?(\d{1,4}))?/g)) {
+  const rest = s.slice(start).replace(/^(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*/i, "");
+  for (const m of rest.matchAll(/(\d{1,4})\s*(?:(ff\.?)|(f\.)|(?:[-–]|bis)\s*(?:[ZV]\.\s*|Zeile\s*|Vers\s*)?(\d{1,4}))?/g)) {
     const from = Number(m[1]);
     if (m[2]) out.push({ from, to: "ff" });
     else if (m[3]) out.push({ from, to: from + 1 });
@@ -302,7 +381,7 @@ export function parseLineRefs(s: string): LineRef[] {
     else out.push({ from, to: from });
     // stop after the reference: "(Z. 12) und 3 Sätze" does not make 3 a line
     const after = rest.slice((m.index ?? 0) + m[0].length);
-    if (!/^\s*(?:,|und|u\.)\s*(?:Z\.\s*)?\d/.test(after)) break;
+    if (!/^\s*(?:,|und|u\.)\s*(?:[ZV]\.\s*)?\d/.test(after)) break;
   }
   return out;
 }
@@ -334,8 +413,8 @@ function quotesIn(p: string, paragraph: number): Quote[] {
     const text = p.slice(i + 1, end).trim();
     const after = p.slice(end + 1, end + 70);
     const paren = after.match(/^\s*[,.;:!?]?\s*\(([^()]{0,60})\)/);
-    const bare = after.match(/^\s*[,;:]?\s*(?:in\s+|vgl\.\s*)?((?:Z|Zl|Zeilen?)\.?\s*\d{1,4}(?:\s*(?:ff?\.|[-–]\s*\d{1,4}|bis\s*\d{1,4}))?)/i);
-    const before = p.slice(Math.max(0, i - 60), i).match(/((?:Z|Zl|Zeilen?)\.?\s*\d{1,4}(?:\s*(?:ff?\.|[-–]\s*\d{1,4}))?)[^„“”"»«()]{0,40}$/i);
+    const bare = after.match(/^\s*[,;:]?\s*(?:in\s+|vgl\.\s*)?((?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d{1,4}(?:\s*(?:ff?\.|[-–]\s*\d{1,4}|bis\s*\d{1,4}))?)/i);
+    const before = p.slice(Math.max(0, i - 60), i).match(/((?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d{1,4}(?:\s*(?:ff?\.|[-–]\s*\d{1,4}))?)[^„“”"»«()]{0,40}$/i);
     const refText = paren && REF_MARK.test(paren[1]) ? paren[1] : bare ? bare[1] : before ? before[1] : "";
     if (text) out.push({ text, paragraph, refs: parseLineRefs(refText), hasRef: Boolean(refText) });
     i = end + 1;
@@ -351,9 +430,9 @@ export function quotesOf(doc: TextDoc): Quote[] {
 // ---------- Hinweise ----------
 
 export type HinweisTone = "gut" | "tipp" | "info";
-export type Hinweis = { key: "umfang" | "einleitung" | "thema" | "zitate" | "zeilen" | "stelle" | "wirkung" | "zitatort" | "ton" | "autor" | "absaetze"; tone: HinweisTone; text: string };
+export type Hinweis = { key: "umfang" | "einleitung" | "thema" | "zitate" | "zeilen" | "stelle" | "wirkung" | "zitatort" | "ton" | "autor" | "absaetze" | "saetze" | "kette" | "langsatz"; tone: HinweisTone; text: string };
 
-export type HinweisInfo = { title: string; author: string; target: number; lines: StoryLine[]; aufbau?: Aufbau };
+export type HinweisInfo = { title: string; author: string; target: number; lines: StoryLine[]; aufbau?: Aufbau; kind?: StoryKind };
 
 export const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 export const plural = (n: number, one: string, many: string) => `${n.toLocaleString("de-AT")} ${n === 1 ? one : many}`;
@@ -410,22 +489,24 @@ export function umfangHinweis(words: number, target: number): Hinweis {
  * word for word at another place than given. A quote that is not found word for word is never questioned. `title`
  * (and `medium`, the newspaper of a Textbeilage) in quotation marks is no quote.
  */
-export function zitatHinweise(doc: TextDoc, words: number, info: { title: string; medium?: string; lines: StoryLine[] }): Hinweis[] {
+export function zitatHinweise(doc: TextDoc, words: number, info: { title: string; medium?: string; lines: StoryLine[]; vers?: boolean }): Hinweis[] {
   const out: Hinweis[] = [];
+  const vers = Boolean(info.vers);
+  const w = stelleWort(vers);
   const last = lastLine(info.lines);
   const names = [info.title, info.medium ?? ""].map(bareText).filter(Boolean);
   const quotes = quotesOf(doc).filter((q) => bareText(q.text) && !names.includes(bareText(q.text)));
   const withRef = quotes.filter((q) => q.hasRef);
   if (!quotes.length) {
-    if (words >= 100) out.push({ key: "zitate", tone: "tipp", text: "Noch keine Zitate. Belege deine Aussagen mit Zitat und Zeile, z. B. „…“ (Z. 12)." });
+    if (words >= 100) out.push({ key: "zitate", tone: "tipp", text: `Noch keine Zitate. Belege deine Aussagen mit Zitat und ${w.ein}, z. B. „…“ (${w.kurz} 12).` });
   } else if (withRef.length === quotes.length) {
-    out.push({ key: "zitate", tone: "gut", text: quotes.length === 1 ? "Dein Zitat hat eine Zeilenangabe." : `Alle ${quotes.length} Zitate haben eine Zeilenangabe.` });
+    out.push({ key: "zitate", tone: "gut", text: quotes.length === 1 ? `Dein Zitat hat eine ${w.angabe}.` : `Alle ${quotes.length} Zitate haben eine ${w.angabe}.` });
   } else {
     const missing = quotes.filter((q) => !q.hasRef);
     out.push({
       key: "zitate",
       tone: "tipp",
-      text: `${withRef.length} von ${quotes.length} Zitaten haben eine Zeilenangabe. Ohne Angabe: ${missing.slice(0, 3).map((q) => `„${short(q.text)}“`).join(", ")}${missing.length > 3 ? " …" : ""}`,
+      text: `${withRef.length} von ${quotes.length} Zitaten haben eine ${w.angabe}. Ohne Angabe: ${missing.slice(0, 3).map((q) => `„${short(q.text)}“`).join(", ")}${missing.length > 3 ? " …" : ""}`,
     });
   }
 
@@ -433,7 +514,7 @@ export function zitatHinweise(doc: TextDoc, words: number, info: { title: string
     // line numbers the story does not have (anywhere in the text, not only after quotes)
     const all = paragraphs(doc).join("\n");
     const tooHigh = new Set<number>();
-    for (const m of all.matchAll(/\b(?:Z|Zl|Zeilen?)\.?\s*\d{1,4}[^„“”"»«()\n]{0,30}/gi)) {
+    for (const m of all.matchAll(/\b(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d{1,4}[^„“”"»«()\n]{0,30}/gi)) {
       for (const r of parseLineRefs(m[0])) {
         if (r.from > last) tooHigh.add(r.from);
         else if (r.to !== "ff" && r.to > last) tooHigh.add(r.to);
@@ -441,7 +522,7 @@ export function zitatHinweise(doc: TextDoc, words: number, info: { title: string
     }
     if (tooHigh.size) {
       const list = [...tooHigh].sort((a, b) => a - b).slice(0, 3);
-      out.push({ key: "zeilen", tone: "tipp", text: `Der Text hat ${last} Zeilen. Prüf ${list.length === 1 ? "die Angabe" : "die Angaben"} ${list.map((n) => `Z. ${n}`).join(", ")}.` });
+      out.push({ key: "zeilen", tone: "tipp", text: `${vers ? "Das Gedicht" : "Der Text"} hat ${last} ${w.mehr}. Prüf ${list.length === 1 ? "die Angabe" : "die Angaben"} ${list.map((n) => `${w.kurz} ${n}`).join(", ")}.` });
     }
 
     // a quote found word for word, but not where the line number says (one line either way is fine)
@@ -455,10 +536,10 @@ export function zitatHinweise(doc: TextDoc, words: number, info: { title: string
         return found.some((f) => f.to >= r.from - 1 && f.from <= to + 1);
       });
       if (near || q.refs.every((r) => r.from > last)) continue;
-      const where = found.slice(0, 2).map((f) => lineLabel(f.from, f.to)).join(" und ");
+      const where = found.slice(0, 2).map((f) => lineLabel(f.from, f.to, vers)).join(" und ");
       moved.push(`„${short(q.text, 40)}“ steht in ${where}`);
     }
-    if (moved.length) out.push({ key: "stelle", tone: "tipp", text: `Schau bei diesen Zeilenangaben noch einmal nach: ${moved.slice(0, 3).join("; ")}.` });
+    if (moved.length) out.push({ key: "stelle", tone: "tipp", text: `Schau bei diesen ${w.angaben} noch einmal nach: ${moved.slice(0, 3).join("; ")}.` });
   }
   return out;
 }
@@ -473,7 +554,7 @@ export function absaetzeHinweis(doc: TextDoc, words: number, target: number, min
 // ---------- Hinweise for the Kette: Behauptung → Zitat mit Zeile → Wirkung → Bedeutung ----------
 
 /** A Beleg: a line reference in brackets, „…“ (Z. 12) or (vgl. Z. 37–40). */
-const BELEG = /\((?:[^()]{0,20}?\b)?(?:vgl\.\s*)?(?:Z|Zl|Zeilen?)\.?\s*\d[^()]{0,30}\)/gi;
+const BELEG = /\((?:[^()]{0,20}?\b)?(?:vgl\.\s*)?(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d[^()]{0,30}\)/gi;
 /** The text without what stands in quotation marks: quoted words are not the writer's own. */
 const ohneZitate = (s: string) => s.replace(/[„“"»«][^„“”"»«]{0,600}[“”"«»]/g, " ");
 const eigeneWoerter = (s: string) => (ohneZitate(s).match(/[\p{L}\p{N}]+/gu) ?? []).length;
@@ -481,7 +562,7 @@ const eigeneWoerter = (s: string) => (ohneZitate(s).match(/[\p{L}\p{N}]+/gu) ?? 
 const absaetze = (doc: TextDoc) => doc.filter((b) => b.t !== "h").map(blockText).filter((t) => t.trim());
 
 /** A quote in a paragraph, with the line reference that follows it: „…“ (Z. 12), „…“ (vgl. Z. 3), „…“ (ebd.). */
-const ZITAT_MIT_BELEG = /[„“"»«]([^„“”"»«]{1,600})[“”"«»](?:[.,;:!?]?\s*\((?:[^()]{0,20}?\b)?(?:vgl\.\s*)?(?:(?:Z|Zl|Zeilen?)\.?\s*\d[^()]{0,30}|ebd\.?)\))?/g;
+const ZITAT_MIT_BELEG = /[„“"»«]([^„“”"»«]{1,600})[“”"«»](?:[.,;:!?]?\s*\((?:[^()]{0,20}?\b)?(?:vgl\.\s*)?(?:(?:Z|Zl|Zeilen?|V|Vers(?:en?)?)\.?\s*\d[^()]{0,30}|ebd\.?)\))?/g;
 
 /**
  * Wirkung: after the last quote of a paragraph comes a sentence that explains it („Dadurch wird deutlich, dass …“).
@@ -511,7 +592,7 @@ export function wirkungHinweis(doc: TextDoc, words: number, title = ""): Hinweis
 }
 
 /** Zitatort: Einleitung and Inhalt (the first two paragraphs) have no quotes and no lines, when the text has four paragraphs or more. */
-export function zitatortHinweis(doc: TextDoc, title: string): Hinweis | null {
+export function zitatortHinweis(doc: TextDoc, title: string, vers = false): Hinweis | null {
   const ps = absaetze(doc);
   if (ps.length < 4) return null;
   const name = bareText(title);
@@ -520,7 +601,7 @@ export function zitatortHinweis(doc: TextDoc, title: string): Hinweis | null {
     return [...p.matchAll(/[„“"»«]([^„“”"»«]{1,600})[“”"«»]/g)].some((m) => bareText(m[1]) !== name && bareText(m[1]).split(" ").length >= 3);
   });
   if (!mit.length) return null;
-  return { key: "zitatort", tone: "tipp", text: "In Einleitung und Inhalt stehen keine Zitate und keine Zeilen. Heb sie dir für Form, Sprache und Deutung auf." };
+  return { key: "zitatort", tone: "tipp", text: `In Einleitung und Inhalt stehen keine Zitate und keine ${stelleWort(vers).mehr}. Heb sie dir für Form, Sprache und Deutung auf.` };
 }
 
 /** Words of everyday speech, with what fits an interpretation better. `klein`: only written small (Halt, Ur… are other words). */
@@ -576,12 +657,95 @@ export function themaHinweis(doc: TextDoc): Hinweis {
   return { key: "thema", tone: "tipp", text: "Nenn in der Einleitung das Thema: „… behandelt die Thematik …“ oder „… beschäftigt sich mit der Problematik …“." };
 }
 
+// ---------- Hinweise for the Satzbudget: sentences, the 5-Satz-Kette, long sentences ----------
+
+const ABKUERZUNG = /\b(?:z\.\s?B\.|d\.\s?h\.|u\.\s?a\.|o\.\s?Ä\.|(?:vgl|bzw|ca|usw|etc|Nr|Abs|evtl|ggf|Jh|Zl|ebd|Z|V|S|ff|f)\.)/g;
+const FUELL = "¤";
+
+/**
+ * A paragraph with everything hidden that is not the writer's own sentence structure: what stands in quotation marks
+ * or brackets, the dots of abbreviations („Z. 12“, „z. B.“) and of ordinals („am 3. Mai“). Same length as the paragraph.
+ */
+function maske(p: string): string {
+  const zu = (m: string) => m[0] + FUELL.repeat(Math.max(0, m.length - 2)) + (m.length > 1 ? m[m.length - 1] : "");
+  return p
+    .replace(/[„“"»«][^„“”"»«]{0,600}[“”"«»]/g, zu)
+    .replace(/\([^()]{0,80}\)/g, zu)
+    .replace(ABKUERZUNG, (m) => m.replace(/\./g, FUELL))
+    .replace(/(\d)\.(?=\s+\p{Ll})/gu, `$1${FUELL}`);
+}
+
+type Satz = { text: string; beistriche: number; woerter: number };
+
+/** The sentences of one paragraph: a sentence ends with . ! ? outside quotes and brackets. */
+function saetzeVon(p: string): Satz[] {
+  const m = maske(p);
+  const out: Satz[] = [];
+  let from = 0;
+  const nimm = (to: number) => {
+    const roh = m.slice(from, to);
+    if (/\p{L}{2}/u.test(roh)) out.push({ text: p.slice(from, to).trim(), beistriche: (roh.match(/,/g) ?? []).length, woerter: (roh.match(/[\p{L}\p{N}]+/gu) ?? []).length });
+    from = to;
+  };
+  for (const e of m.matchAll(/[.!?…]+(?=\s|$)/g)) nimm(e.index! + e[0].length);
+  if (from < m.length) nimm(m.length);
+  return out;
+}
+
+/** How many sentences the text has (headings do not count). */
+export const satzZahl = (doc: TextDoc) => absaetze(doc).reduce((n, p) => n + saetzeVon(p).length, 0);
+
+/** Sätze: the sentences against the Satzbudget (about 41 for 600 words). */
+export function satzHinweis(doc: TextDoc, target: number): Hinweis {
+  const n = satzZahl(doc);
+  const ziel = satzZiel(target);
+  if (n >= Math.round(ziel * 0.9)) return { key: "saetze", tone: "gut", text: `${n} von etwa ${ziel} Sätzen: Das Satzbudget ist erreicht.` };
+  return { key: "saetze", tone: "info", text: `${n} von etwa ${ziel} Sätzen. Rechne in Sätzen: Einleitung 1–2, Inhalt 6, je Arbeitsauftrag 2 Absätze mit 5 Sätzen, Schluss 3.` };
+}
+
+/**
+ * Kette: a paragraph after Einleitung and Inhalt that quotes but has fewer than four sentences only names or describes.
+ * The hint names the paragraph and the whole 5-Satz-Kette. The title in quotation marks is no quote.
+ */
+export function ketteHinweis(doc: TextDoc, title = "", kind: StoryKind = "Kurzgeschichte"): Hinweis | null {
+  const name = bareText(title);
+  const kurz: number[] = [];
+  let mit = 0;
+  absaetze(doc).forEach((p, i) => {
+    if (i < 2) return;
+    const zitate = [...p.matchAll(ZITAT_MIT_BELEG)].filter((m) => bareText(m[1]) && bareText(m[1]) !== name);
+    if (!zitate.length) return;
+    mit++;
+    if (saetzeVon(p).length < 4) kurz.push(i + 1);
+  });
+  if (!mit) return null;
+  if (!kurz.length) return { key: "kette", tone: "gut", text: "Deine Absätze mit Zitat haben genug Sätze für die ganze Kette." };
+  return {
+    key: "kette",
+    tone: "tipp",
+    text: `${kurz.length === 1 ? `Absatz ${kurz[0]} hat` : `Die Absätze ${kurz.slice(0, 4).join(", ")} haben`} ein Zitat, aber weniger als vier Sätze. Die Kette hat fünf: ${kette(kind)}.`,
+  };
+}
+
+/** Lange Sätze: three commas or more, or more than 35 words, outside quotes. Long sentences are where the verb gets lost. */
+export function langsatzHinweis(doc: TextDoc): Hinweis | null {
+  const lang = absaetze(doc).flatMap(saetzeVon).filter((s) => s.beistriche >= 3 || s.woerter > 35);
+  if (!lang.length) return null;
+  return {
+    key: "langsatz",
+    tone: "tipp",
+    text: `${lang.length === 1 ? "Ein Satz ist sehr lang oder hat viele Beistriche" : `${lang.length} Sätze sind sehr lang oder haben viele Beistriche`}: ${lang.slice(0, 2).map((s) => `„${short(s.text, 40)}“`).join(", ")}${lang.length > 2 ? " …" : ""}. Teil ${lang.length === 1 ? "ihn" : "sie"}. Faustregel: höchstens ein Beistrich pro Satz.`,
+  };
+}
+
 /**
  * Hinweise on a written interpretation, without KI. They only point at things to look at again: the
  * length against the target, whether the opening names author and title (and, with the Operatoren, the Thema),
  * how many quotes have a line number, line numbers the story does not have, quotes found word for word at another
  * place than given, a Beleg without an explaining sentence after it, quotes in Einleitung and Inhalt, words of
  * everyday speech, „Autor“ and „Autorin“ in one text, and the number of paragraphs. A quote that is not found word for word is never questioned.
+ * With the Satzbudget also: the sentences against the budget, paragraphs with a quote but too few sentences for the
+ * 5-Satz-Kette, and very long sentences. A Gedicht or a Ballade is quoted by verse (V. 12).
  */
 export function hinweise(doc: TextDoc, info: HinweisInfo): Hinweis[] {
   const words = countWords(doc);
@@ -599,11 +763,15 @@ export function hinweise(doc: TextDoc, info: HinweisInfo): Hinweis[] {
   else if (!author) out.push({ key: "einleitung", tone: "tipp", text: `Im ersten Absatz finde ich den Namen ${name} nicht. Nenn ihn in der Einleitung.` });
   else out.push({ key: "einleitung", tone: "tipp", text: `Im ersten Absatz finde ich den Titel „${info.title.trim()}“ nicht. Nenn ihn in der Einleitung.` });
 
-  if (info.aufbau === "operatoren") out.push(themaHinweis(doc));
+  const satzbudget = info.aufbau === "saetze";
+  const vers = istVers(info.kind);
+  if (info.aufbau === "operatoren" || satzbudget) out.push(themaHinweis(doc));
+  if (satzbudget) out.push(satzHinweis(doc, target));
 
-  out.push(...zitatHinweise(doc, words, { title: info.title, lines: info.lines }));
-  for (const h of [wirkungHinweis(doc, words, info.title), zitatortHinweis(doc, info.title), tonHinweis(doc, words), autorHinweis(doc)]) if (h) out.push(h);
-  out.push(absaetzeHinweis(doc, words, target));
+  out.push(...zitatHinweise(doc, words, { title: info.title, lines: info.lines, vers }));
+  for (const h of [wirkungHinweis(doc, words, info.title), satzbudget ? ketteHinweis(doc, info.title, info.kind) : null, zitatortHinweis(doc, info.title, vers), satzbudget ? langsatzHinweis(doc) : null, tonHinweis(doc, words), autorHinweis(doc)]) if (h) out.push(h);
+  // with the Satzbudget every Arbeitsauftrag has two paragraphs: nine in all
+  out.push(absaetzeHinweis(doc, words, target, satzbudget ? 8 : 5));
   return out;
 }
 
@@ -657,6 +825,17 @@ const TEIL_LINES: Record<TeilKey, number> = { einleitung: 6, inhalt: 8, form: 8,
 export const TEIL_ORDER: TeilKey[] = ["einleitung", "inhalt", "sprache", "form", "figur", "deutung", "schluss"];
 export const TEIL_VARIANTS = 2;
 
+/** The wording of a Teilübung about a Gedicht or a Ballade: verses instead of lines. */
+const versWorte = (t: string, vers: boolean) =>
+  vers
+    ? t
+        .replace(/Zeilenangabe/g, "Versangabe")
+        .replace(/die Zeilen an/g, "die Verse an")
+        .replace(/\bZeilen\b/g, "Versen")
+        .replace(/\bZeile\b/g, "Vers")
+        .replace(/\bZ\. (?=\d)/g, "V. ")
+    : t;
+
 /**
  * One Teilübung: a free answer about one part of an interpretation, with the story as shared text with
  * line numbers (data.passage, data.zeilen). Its Erwartungshorizont says what a good answer has; for the
@@ -665,7 +844,8 @@ export const TEIL_VARIANTS = 2;
 export function teiluebung(s: TeilSource, teil: TeilKey, variant = 0, o: { skillId?: string; difficulty?: TaskDraft["difficulty"] } = {}): TaskDraft {
   const prompts = TEIL_PROMPTS[teil];
   const ref = [`„${s.title}“`, s.author ? `von ${s.author}` : ""].filter(Boolean).join(" ");
-  const prompt = prompts[((variant % prompts.length) + prompts.length) % prompts.length](s, ref);
+  const vers = istVers(s.kind);
+  const prompt = versWorte(prompts[((variant % prompts.length) + prompts.length) % prompts.length](s, ref), vers);
   const skillId = o.skillId ?? TEXTINTERPRETATION_SKILL;
   const sample = s.samples?.[teil]?.trim() ?? "";
   return {
@@ -676,7 +856,7 @@ export function teiluebung(s: TeilSource, teil: TeilKey, variant = 0, o: { skill
     difficulty: o.difficulty ?? "mittel",
     prompt,
     data: { passage: cleanStory(s.text), passageTitle: storyReference(s), lines: TEIL_LINES[teil], zeilen: true, ...(s.countBlank ? { leerzeilen: true } : {}), teil, textsorte: s.kind },
-    answer: { sample, criteria: TEIL_CRITERIA[teil] },
+    answer: { sample, criteria: TEIL_CRITERIA[teil].map((c) => versWorte(c, vers)) },
     solution: "",
     hints: [schreibplan(DEFAULT_TARGET, s.kind).find((p) => p.key === teil)!.hint],
     errorMap: [],
