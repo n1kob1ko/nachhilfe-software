@@ -38,6 +38,11 @@ export type AnswerSpec = {
   /** Cloze: accepted alternatives per gap (gaps are written as ___ in the prompt). */
   blanks?: string[][];
   /**
+   * Cloze: the gaps are the solutions of one equation (x₁, x₂). They count in any order: −1 and −9 is the same answer as
+   * −9 and −1 (niko, 12.12.2026). Each solution still has to be there, a double solution twice. See `falscheLuecken`.
+   */
+  reihenfolgeEgal?: boolean;
+  /**
    * Cloze: the gaps are word endings (Adjektivdeklination). „en“ and „-en“ count the same, and an empty
    * gap or „-“ means „keine Endung“; the Solver then also takes an answer with empty gaps.
    */
@@ -288,6 +293,63 @@ export const endingOf = (s: string) => s.trim().replace(/^[-‐–—]+/, "").tr
 type Same = (given: string, expected: string, mode: AnswerSpec["mode"], contractions?: boolean, satzzeichen?: boolean) => boolean;
 const sameEnding: Same = (given, expected, mode, contractions, satzzeichen) => sameAnswer(endingOf(given), endingOf(expected), mode, contractions, satzzeichen);
 
+/** So stand es bis 12.12.2026 in den Aufgaben zu quadratischen Gleichungen; in gespeicherten Aufgaben nimmt lib/db.ts es heraus. */
+export const ALT_KLEINERE_LOESUNG = "(die kleinere Lösung)";
+
+/** Eine Lücke, die „x₁ = ___“ heißt (auch x1, x_2 …). */
+const X_LUECKE = /x\s*_?[₁-₉1-9]\s*=\s*___/g;
+
+/**
+ * Ob die Lücken einer Aufgabe die Lösungen einer Gleichung sind und darum in jeder Reihenfolge zählen: so gekennzeichnet
+ * (`answer.reihenfolgeEgal`, die Generatoren), oder jede Lücke heißt x₁, x₂ … (eine Aufgabe der KI oder der Lehrkraft, und
+ * was vor dem 12.12.2026 gesendet wurde). „x = ___   y = ___“ behält seine Reihenfolge.
+ */
+export function reihenfolgeEgal(task: { answer: Pick<AnswerSpec, "blanks" | "reihenfolgeEgal">; prompt?: string }): boolean {
+  if ((task.answer.blanks?.length ?? 0) < 2) return false;
+  if (task.answer.reihenfolgeEgal === true) return true;
+  const prompt = task.prompt ?? "";
+  const luecken = prompt.split("___").length - 1;
+  return luecken > 1 && (prompt.match(X_LUECKE)?.length ?? 0) === luecken;
+}
+
+/**
+ * Welche Lösung (Stelle in `blanks`) jede Lücke des Kindes abbekommt, oder -1. Mit fester Reihenfolge: jede Lücke ihre eigene.
+ * Sind die Lücken die Lösungen einer Gleichung (`egal`), wird jeder eingetragene Wert einer noch freien Lösung zugeordnet, so dass
+ * möglichst viele passen (zweimal dieselbe Zahl bekommt also nur einmal eine Lösung).
+ */
+export function lueckenZuordnung(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean): number[] {
+  const ok = (i: number, j: number) => blanks[j].some((alt) => passt(values[i] ?? "", alt));
+  if (!egal) return blanks.map((_, i) => (ok(i, i) ? i : -1));
+  // hat[j]: welche Eingabe die Lösung j hat; ein Weg, der eine frühere Eingabe auf eine andere Lösung umlegt, zählt auch
+  const hat: number[] = blanks.map(() => -1);
+  const lege = (i: number, gesehen: Set<number>): boolean => {
+    for (let j = 0; j < blanks.length; j++) {
+      if (gesehen.has(j) || !ok(i, j)) continue;
+      gesehen.add(j);
+      if (hat[j] < 0 || lege(hat[j], gesehen)) {
+        hat[j] = i;
+        return true;
+      }
+    }
+    return false;
+  };
+  blanks.forEach((_, i) => lege(i, new Set()));
+  return blanks.map((_, i) => hat.indexOf(i));
+}
+
+/** Die falschen Lücken (ab 0), so wie das Kind sie ausgefüllt hat: die, die keine Lösung abbekommen (`lueckenZuordnung`). */
+export function falscheLuecken(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean): number[] {
+  return lueckenZuordnung(blanks, values, passt, egal)
+    .map((j, i) => (j < 0 ? i : -1))
+    .filter((i) => i >= 0);
+}
+
+/** Alle Reihenfolgen einer kurzen Liste (bis vier Einträge), die gegebene zuerst; eine längere nur so, wie sie ist. */
+function reihenfolgen<T>(xs: T[]): T[][] {
+  if (xs.length <= 1 || xs.length > 4) return [xs];
+  return xs.flatMap((x, i) => reihenfolgen([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest])).sort((a, b) => Number(b.every((x, i) => x === xs[i])) - Number(a.every((x, i) => x === xs[i])));
+}
+
 function labelFor(task: Pick<TaskDraft, "errorMap" | "answer">, given: string, same: Same = sameAnswer) {
   for (const e of task.errorMap) {
     if (same(given, e.answer, task.answer.mode, task.answer.contractions, task.answer.satzzeichen)) return e.label;
@@ -463,9 +525,9 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
     }
     // Endungen: „-en“ wie „en“, eine leere Lücke wie „-“ (keine Endung)
     const same = a.endings ? sameEnding : sameAnswer;
-    const wrong = a.blanks
-      .map((alts, i) => (alts.some((alt) => same(values[i] ?? "", alt, a.mode ?? "text", a.contractions, a.satzzeichen)) ? -1 : i))
-      .filter((i) => i >= 0);
+    // die Lösungen einer Gleichung (x₁, x₂) zählen in jeder Reihenfolge
+    const egal = reihenfolgeEgal(task);
+    const wrong = falscheLuecken(a.blanks, values, (g, alt) => same(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), egal);
     const correct = wrong.length === 0;
     if (correct && kuerzen && values.some(nichtGekuerzt)) return NICHT_GEKUERZT;
     // genau verglichen (mode exact) und jedes falsche Wort stimmt bis auf Groß- und Kleinschreibung: das sagen
@@ -476,7 +538,7 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
       // Lückentext zum Ankreuzen: derselbe Satzteil kann in beiden Lücken stehen, die Fehlerliste nennt die Lücke („② 36“)
       errorLabel: correct
         ? null
-        : (labelFor(task, values.join(" | ")) ??
+        : ((egal ? reihenfolgen(values.slice(0, a.blanks.length)) : [values]).map((v) => labelFor(task, v.join(" | "))).find(Boolean) ??
           wrong.map((i) => (task.data.gapOptions ? labelFor(task, `${kreisZahl(i + 1)} ${values[i] ?? ""}`, same) : null) ?? labelFor(task, values[i] ?? "", same)).find(Boolean) ??
           null),
       feedback: task.data.gapOptions
