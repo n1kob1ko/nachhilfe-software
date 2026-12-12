@@ -1289,6 +1289,11 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
 
 ## Federwacht (nur zum Spielen)
 
+**Vorerst ausgeblendet** (niko 2026-12-12: „Blende das federwacht Spiel aus daweil da es noch in Arbeit ist“):
+`FEDERWACHT_FUER_ALLE = false` in `lib/federwacht.ts`. Schüler sehen keine Kachel, die Spielseite führt zurück zu den
+Spielen, auch am Tablet. Nur der Test-Schüler (Mehr › Spiele testen) sieht es weiter. Dateien, Tabellen und
+Spielstände bleiben. Wieder einblenden: die Konstante auf `true`.
+
 niko 2026-12-11: „da gibts ein spiel federwacht. ich will es in die app implementieren als spiel“ (sein eigenes Spiel
 aus dem Repo `n1kob1ko/NNN`, Ordner `federwacht`). Auf die Frage, wie es mit dem Lernen verbunden sein soll, wählte
 er **„Nur das Spiel“**: unverändert, ohne Fragen, ohne Wirkung auf den Lernstand. Es ist damit das einzige Spiel ohne

@@ -15,7 +15,7 @@ import { Geometrie } from "@/components/lernen/geometrie/Geometrie";
 import { Reported } from "@/components/lernen/reported/Reported";
 import { bioLevelStand, bioSicher, bioThemenStand, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaSitzt, europaVerwechsler, europaWahl, blaetterWahl, geseheneBlaetter, sichereBlaetter, bloeckeRekord, endlosRekord, glasThemen, phantomWahl, punkteBestenliste, vorlageGeschafft, punkteRekord, serie, torHeuteRichtig, skillFuerSpiel, spielAntwort, spielVorschau, spielVorschlaege, spielWoher, wortThemen } from "@/lib/lernspiele";
 import { offenesBlockwerk } from "@/lib/blockwerk-stand";
-import { federGeloescht, federSchluessel, federStand } from "@/lib/federwacht";
+import { federGeloescht, federSchluessel, federSichtbar, federStand } from "@/lib/federwacht";
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
@@ -34,6 +34,8 @@ export default async function SpielSeite({ params, searchParams }: { params: Pro
   if (!student) notFound();
   // Federwacht (lib/federwacht.ts): nikos Vogel-Spiel, nur zum Spielen; es braucht weder Stoff noch Lernstand
   if (modus === "feder" || gewuenscht === "feder") {
+    // vorerst ausgeblendet (lib/federwacht.ts `FEDERWACHT_FUER_ALLE`): ein alter Link führt zu den Spielen
+    if (!federSichtbar(student)) redirect(`/lernen/${token}/spiele`);
     return <FederWacht token={token} schluessel={federSchluessel(student.id)} stand={federStand(student.id)} geloescht={federGeloescht(student.id)} zurueck={von === "start" ? `/lernen/${token}` : `/lernen/${token}/spiele`} />;
   }
   const heute = wienerDatum();
