@@ -30,3 +30,23 @@ allgemeine Form, Wurzelfunktion mit Wertetabelle und Skizze).
    Nullstelle, in Scheitelform die Beiwerte der allgemeinen Form.
 
 Wer im Editor den Term in der Angabe ändert, bekommt keine Vorlage mehr (`zeichnenDer` vergleicht den Term).
+
+## In der Schüler-App: Erklärung und Übungen (niko 2026-12-12)
+
+niko: „es soll für ihn in seiner Schüler App drin sein. Ein Erklärungs pdf wo er lernt was das ist und dann die Übungen halt die er
+dort machen kann“. Unter `/lernen/[token]/graphen`:
+
+| Seite | Inhalt |
+|---|---|
+| `/graphen` | Eingang: Schritt 1 Erklärung, Schritt 2 Üben, Stand (gezeichnet, davon beim ersten Mal ganz richtig) |
+| `/graphen/erklaerung` | `components/lernen/graphen/Erklaerung.tsx`: vier Schritte zum Graphen, Art am Term erkennen, Parabel (Scheitelform, a, allgemeine Form, xₛ = −b/(2a)), Hyperbel, Wurzelfunktion √(x − 2) − 1 mit Nullstelle, typische Fehler. Alle Bilder aus den Termen gezeichnet. „Als PDF speichern“ druckt nur die Erklärung |
+| `/graphen/ueben` | `components/lernen/graphen/GraphenUeben.tsx`: Art (gemischt, Parabel, Hyperbel, Wurzelfunktion, Gerade) und Stufe wählen, fünf Funktionen. Je Funktion: Wertetabelle tippen (Tipps zu (−3)², Vorzeichen in der Klammer, mal statt geteilt, Wurzel vergessen), mit Finger oder Stift zeichnen (`pruefeGraph` auf `systemVorlage`), Art und Begründung wählen, Scheitel und allgemeine Form oder Anfangspunkt und Nullstelle. Nach zwei Fehlversuchen „Lösung zeigen“ |
+
+Ohne KI. Gespeichert wird wie ein Lernspiel (`spielrunden`, Art `graphen`, Fähigkeit `mathe.os.funktionen.zeichnen`): eine
+Funktion zählt als richtig, wenn jeder Schritt beim ersten Prüfen stimmte. So steht es im Lernstand, im Profil unter Lernspiele
+und in der Doku der Einheit.
+
+**Wer es sieht** (`graphenWahl` in lib/lernspiele.ts): steht Parabel, Hyperbel, Wurzel- oder Potenzfunktion im Stoff, mit dem
+Grund oben auf dem Start und in Spiele. Sonst Mathematik ab der 9. bis zur 12. Schulstufe: auf dem Start, bis zehn Funktionen
+ganz richtig gezeichnet sind, danach nur unter Spiele. Der Test-Schüler von „Spiele testen“ hat es immer.
+Logik: lib/graphen.ts (+ graphen.test.ts).

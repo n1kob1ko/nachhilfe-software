@@ -250,8 +250,25 @@ export function vorlage(z: Zeichnen): Vorlage {
   z.xs.forEach((x, i) => teile.push({ art: "text", x: tl + KOPF_SPALTE + (i + 0.5) * spalte, y: TABELLE_OBEN + ZEILE / 2 + 10, text: zahl(x), anker: "middle", groesse: 30 }));
 
   // Koordinatensystem
-  const links = 2 * K;
   const oben = TABELLE_OBEN + 2 * ZEILE + 2 * K;
+  const { py } = system(teile, z, 2 * K, oben);
+  const [y0] = z.y;
+
+  // Schreibzeilen: die Art der Kurve, die Begründung, dann was je nach Funktion noch gefragt ist
+  const zeilen = ["Art der Funktion:", "Begründung:", ...zusatzFragen(z.f).map((q) => q.zeile)];
+  let zy = py(y0) + 2 * K;
+  for (const text of zeilen) {
+    zy += 3 * K;
+    teile.push({ art: "text", x: K, y: zy - 6, text, anker: "start", groesse: 26 });
+    linie(K + Math.ceil(([...text].length * 26 * 0.56 + 20) / K) * K, zy, BREITE - K, zy, "schreib");
+  }
+  const hoehe = Math.ceil((zy + 2 * K) / K) * K;
+  return { hoehe, teile, system: { links: 2 * K, oben, einheit: E, x: z.x, y: z.y } };
+}
+
+/** Das Koordinatensystem (Gitter, Achsen mit Pfeilen, Beschriftung) mit der Ecke (x[0] | y[1]) bei (links | oben). */
+function system(teile: VorlageTeil[], z: Zeichnen, links: number, oben: number) {
+  const linie = (x1: number, y1: number, x2: number, y2: number, ton: "gitter" | "achse" | "rahmen" | "schreib") => teile.push({ art: "linie", x1, y1, x2, y2, ton });
   const [x0, x1] = z.x;
   const [y0, y1] = z.y;
   const px = (x: number) => links + (x - x0) * E;
@@ -268,17 +285,19 @@ export function vorlage(z: Zeichnen): Vorlage {
   for (let x = x0; x <= x1; x++) if (x !== 0) teile.push({ art: "text", x: px(x), y: py(0) + 21, text: zahl(x), anker: "middle", groesse: 17, ton: "zahl" });
   for (let y = y0; y <= y1; y++) if (y !== 0) teile.push({ art: "text", x: px(0) - 7, y: py(y) + 6, text: zahl(y), anker: "end", groesse: 17, ton: "zahl" });
   teile.push({ art: "text", x: px(0) - 7, y: py(0) + 21, text: "0", anker: "end", groesse: 17, ton: "zahl" });
+  return { px, py };
+}
 
-  // Schreibzeilen: die Art der Kurve, die Begründung, dann was je nach Funktion noch gefragt ist
-  const zeilen = ["Art der Funktion:", "Begründung:", ...zusatzFragen(z.f).map((q) => q.zeile)];
-  let zy = py(y0) + 2 * K;
-  for (const text of zeilen) {
-    zy += 3 * K;
-    teile.push({ art: "text", x: K, y: zy - 6, text, anker: "start", groesse: 26 });
-    linie(K + Math.ceil(([...text].length * 26 * 0.56 + 20) / K) * K, zy, BREITE - K, zy, "schreib");
-  }
-  const hoehe = Math.ceil((zy + 2 * K) / K) * K;
-  return { hoehe, teile, system: { links, oben, einheit: E, x: [x0, x1], y: [y0, y1] } };
+/**
+ * Nur das Koordinatensystem, ohne Tabelle und Schreibzeilen: zum Üben in der Schüler-App (components/lernen/graphen), wo Tabelle
+ * und Antworten Eingabefelder sind. `breite` ist so breit wie das System mit Rand, nicht die Heftseite.
+ */
+export function systemVorlage(z: Zeichnen): Vorlage & { breite: number } {
+  const teile: VorlageTeil[] = [];
+  const links = 2 * K;
+  const oben = 2 * K;
+  system(teile, z, links, oben);
+  return { breite: links + (z.x[1] - z.x[0]) * E + 2 * K, hoehe: oben + (z.y[1] - z.y[0]) * E + 2 * K, teile, system: { links, oben, einheit: E, x: z.x, y: z.y } };
 }
 
 const FARBE: Record<"gitter" | "achse" | "rahmen" | "schreib", { farbe: string; breite: number }> = {
@@ -504,6 +523,8 @@ export function pruefeGraph(z: Zeichnen, striche: number[][], v: Vorlage = vorla
   // nur die Punkte eingetragen, aber nicht verbunden
   if (soll.length && punkte >= Math.ceil(soll.length * 0.7) && abdeckung < 0.6 && genau >= 0.55) return { urteil: "falsch", grund: "Die Punkte sind eingezeichnet, aber nicht zum Graphen verbunden.", ...mass };
   if (soll.length && punkte >= Math.ceil(soll.length * 0.7)) return { urteil: "falsch", grund: "Die Punkte stimmen, aber die Linie dazwischen passt nicht zur Funktion.", ...mass };
+  // was da ist, liegt richtig, aber es fehlt ein großer Teil der Kurve
+  if (genau >= 0.7 && abdeckung < 0.6) return { urteil: "falsch", grund: "Was gezeichnet ist, liegt richtig, aber der Graph ist noch nicht fertig. Zeichne ihn durch alle Punkte der Wertetabelle.", ...mass };
   return { urteil: "falsch", grund: "Der gezeichnete Graph passt nicht zur Funktion. Rechne die Wertetabelle nach und trag die Punkte noch einmal ein.", ...mass };
 }
 
@@ -538,7 +559,7 @@ function funktion(art: KurvenArt, lv: number, rng: Rng): { f: Funktion; xs: numb
     const [a, v] = pick(rng, lv <= 1 ? ([[1, -1], [1, -2]] as const) : ([[1, -1], [1, -2], [2, -2], [-1, 1], [-1, 2]] as const));
     return { f: { art, a, u, v }, xs: [u, u + 1, u + 4, u + 9] };
   }
-  const a = pick(rng, lv === 0 ? [2, 4] : lv === 1 ? [2, 4, -2, -4] : [3, 6, -6, -3, 4, -4]);
+  const a = pick(rng, lv === 0 ? [2, 4] : lv === 1 ? [1, 2, 4, -1, -2, -4] : [2, 3, 6, -6, -3, 4, -4, -2]);
   return { f: { art, a, c: lv >= 3 ? pick(rng, [-2, -1, 1, 2]) : 0 }, xs: [-4, -2, -1, 1, 2, 4] };
 }
 
@@ -568,20 +589,25 @@ const FEHLER_NAME: Record<KurvenArt, Partial<Record<KurvenArt, string>>> = {
  * Hyperbeln als Geraden). Zum Tippen ein Lückentext (die y-Werte, der Name der Kurve); im Heft kommt die Vorlage dazu.
  */
 export function zeichnenAufgabe(skillId: string, difficulty: Difficulty, rng: Rng = Math.random, art?: KurvenArt): TaskDraft {
-  const lv = LEVEL[difficulty];
   const r = rng();
   const gewaehlt = art ?? (r < 0.4 ? "parabel" : r < 0.7 ? "hyperbel" : r < 0.85 ? "wurzel" : "gerade");
+  return aufgabeAus(skillId, difficulty, zufallsZeichnen(gewaehlt, LEVEL[difficulty], rng));
+}
+
+/** Eine zufällige Funktion dieser Art auf Stufe `lv` (0 bis 3), die ins Heft passt. */
+export function zufallsZeichnen(art: KurvenArt, lv: number, rng: Rng = Math.random): Zeichnen {
   let z: Zeichnen | null = null;
   for (let i = 0; i < 40 && !z; i++) {
-    const { f, xs } = funktion(gewaehlt, lv, rng);
+    const { f, xs } = funktion(art, lv, rng);
     z = zeichnenVon(f, xs);
   }
   // passt immer: die Normalparabel um 4 nach unten, die Hyperbel 4/x, die Gerade x + 1
-  z ??=
-    gewaehlt === "wurzel"
+  return (
+    z ??
+    (art === "wurzel"
       ? zeichnenVon({ art: "wurzel", a: 1, u: 2, v: -1 }, [2, 3, 6, 11])!
-      : zeichnenVon(gewaehlt === "hyperbel" ? { art: "hyperbel", a: 4, c: 0 } : gewaehlt === "gerade" ? { art: "gerade", k: 1, d: 1 } : { art: "parabel", a: 1, b: 0, c: -4 }, gewaehlt === "hyperbel" ? [-4, -2, -1, 1, 2, 4] : reihe(-3, 3))!;
-  return aufgabeAus(skillId, difficulty, z);
+      : zeichnenVon(art === "hyperbel" ? { art: "hyperbel", a: 4, c: 0 } : art === "gerade" ? { art: "gerade", k: 1, d: 1 } : { art: "parabel", a: 1, b: 0, c: -4 }, art === "hyperbel" ? [-4, -2, -1, 1, 2, 4] : reihe(-3, 3))!)
+  );
 }
 
 /** Die Aufgabe zu einer festen Zeichen-Angabe. */
