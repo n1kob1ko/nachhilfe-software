@@ -80,6 +80,7 @@ export type AIFunction =
   | "biko_antwort"
   | "biko_erklaeren"
   | "biko_lesetext"
+  | "biko_auftrag"
   | "aufgaben"
   | "neue_aufgabe"
   | "block"
@@ -164,6 +165,9 @@ export const FUNCTIONS: Record<AIFunction, FunctionSpec> = {
   biko_antwort: { label: "Biko: Antwort beurteilen", area: "REALTIME", tier: "fast", maxTokens: 700, timeoutMs: 15_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
   biko_erklaeren: { label: "Biko: noch einmal erklären", area: "REALTIME", tier: "standard", maxTokens: 900, timeoutMs: 25_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
   biko_lesetext: { label: "Biko: Erklärung als Lesetext", area: "REALTIME", tier: "standard", maxTokens: 4_000, timeoutMs: 45_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
+  // Die Lehrkraft schreibt Biko in der Karte („mehr present perfect“, „weiter“, „wie läuft es?“): die KI liest daraus einen der
+  // festen Aufträge oder beantwortet die Frage aus dem Stand der Einheit. Kurz, der schnelle Tarif; ohne KI gelten Stichwörter.
+  biko_auftrag: { label: "Biko: Nachricht der Lehrkraft verstehen", area: "REALTIME", tier: "fast", maxTokens: 600, timeoutMs: 15_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 0, cache: "aus" },
   block: { label: "Blockauswertung", area: "ANALYSIS", tier: "standard", maxTokens: 1_200, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: true, reuseMs: 60 * MIN, cache: "1h" },
   neue_aufgabe: { label: "Neue Aufgabe in der Einheit", area: "EXERCISE", tier: "standard", maxTokens: 12_000, timeoutMs: 60_000, thinking: "adaptiv", effort: "low", realtime: false, reuseMs: 0, cache: "1h" },
   einheit: { label: "Zusammenfassung der Einheit", area: "ANALYSIS", tier: "standard", maxTokens: 1_500, timeoutMs: 30_000, thinking: "aus", effort: "low", realtime: false, reuseMs: 24 * 60 * MIN, cache: "aus" },

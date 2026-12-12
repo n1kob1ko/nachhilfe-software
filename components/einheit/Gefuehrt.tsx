@@ -177,7 +177,7 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko 
 
 function Karte({ titel, children, testid }: { titel: string; children: React.ReactNode; testid: string }) {
   return (
-    <section className="panel grid gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label={titel} data-testid={testid}>
+    <section id={testid} className="panel grid scroll-mt-24 gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label={titel} data-testid={testid}>
       <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em] sm:text-[24px]">{titel}</h2>
       {children}
     </section>
