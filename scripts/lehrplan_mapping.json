@@ -3611,6 +3611,16 @@
    "mathe.negativ.verbinden",
    "AHS-MAT-3-B1-K1",
    "Rechenoperationen durchführen"
+  ],
+  [
+   "mathe.os.funktionen.zeichnen",
+   "AHS-MAT-5-T3-K3",
+   "Quadratische Funktionen"
+  ],
+  [
+   "mathe.os.funktionen.zeichnen",
+   "AHS-MAT-5-T3-K4",
+   "a/x"
   ]
  ],
  "ahs-deutsch": [
@@ -6552,6 +6562,11 @@
    "mathe.os.wahrscheinlichkeit.normal",
    "HTL-MAT-5-S1-L1-L1",
    "Normalverteilung"
+  ],
+  [
+   "mathe.os.funktionen.zeichnen",
+   "HTL-MAT-2-S1-B1-K2",
+   "Funktionsparameter"
   ]
  ],
  "htl-englisch": [
@@ -8695,6 +8710,11 @@
    "mathe.os.wahrscheinlichkeit.regeln",
    "HAK-MAT-5-S1-L1-L1",
    "Wahrscheinlichkeitsrechnung"
+  ],
+  [
+   "mathe.os.funktionen.zeichnen",
+   "HAK-MAT-2-S2-L1-L3",
+   "quadratische Funktionen"
   ]
  ],
  "hak-englisch": [

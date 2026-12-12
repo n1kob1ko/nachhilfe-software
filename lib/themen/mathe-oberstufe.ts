@@ -412,15 +412,12 @@ const BEREICHE: Bereich[] = [
         name: "Funktionen zeichnen: Parabel, Hyperbel, Wurzelfunktion",
         suchwoerter: ["Graph zeichnen", "Funktionsgraph", "Parabel zeichnen", "Hyperbel zeichnen", "Parabel oder Hyperbel", "Wertetabelle und Graph", "Funktion zeichnen", "Skizze", "Wurzelfunktion zeichnen", "Scheitelform zeichnen"],
         stufen: [8, 11],
-        erklaerung: "Zuerst eine Wertetabelle: jeden x-Wert in den Term einsetzen. Dann die Punkte ins Koordinatensystem eintragen und verbinden. Am Term sieht man schon vorher, welche Kurve entsteht: x ohne Hochzahl ergibt eine Gerade, x² eine Parabel, x im Nenner eine Hyperbel, x unter der Wurzel eine Wurzelfunktion. In der Scheitelform f(x) = a · (x − xs)² + ys liest man den Scheitel S(xs | ys) ab. Beispiel: f(x) = x² − 4 ergibt f(−2) = 0, f(0) = −4, f(2) = 0, also eine Parabel mit dem Scheitel (0 | −4); f(x) = 4/x hat für x = 0 keinen Wert und besteht aus zwei Ästen.",
+        erklaerung: "Zuerst eine Wertetabelle, dann die Punkte eintragen und zu einer Kurve verbinden. Der Term verrät die Kurve: x ohne Hochzahl ergibt eine Gerade, x² eine Parabel, x im Nenner eine Hyperbel, x unter der Wurzel eine Wurzelfunktion. In der Scheitelform f(x) = a · (x − xs)² + ys ist S(xs | ys) der Scheitel. Beispiel: f(x) = 4/x hat bei x = 0 keinen Wert und zwei Äste.",
         fehler: [
           "Parabel und Hyperbel verwechselt",
           "Quadrat einer negativen Zahl falsch berechnet ((−3)² als −9)",
-          "Die Punkte mit dem Lineal zu einem Zickzack verbunden statt zu einer Kurve",
           "Bei der Hyperbel nur einen Ast gezeichnet oder die Äste über die y-Achse verbunden",
-          "x und y beim Eintragen der Punkte vertauscht",
           "Vorzeichen in der Scheitelform falsch gelesen ((x − 2)² mit dem Scheitel bei −2)",
-          "Bei der Wurzelfunktion Werte links vom Anfangspunkt eingesetzt",
         ],
       },
       {
