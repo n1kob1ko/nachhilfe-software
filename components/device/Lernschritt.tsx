@@ -66,14 +66,21 @@ export function Lernschritt({ sicht, deck }: { sicht: TabletSicht; deck: { praes
   return (
     <section className="grid gap-5" aria-label="Erklärung" data-testid="schritt">
       <p className="flex items-center gap-2.5 text-[14.5px] text-ink-2" data-testid="schritt-nr">
-        <span className="flex gap-1" aria-hidden>
-          {Array.from({ length: sicht.von }, (_, i) => (
-            <span key={i} className={`h-2 w-6 rounded-full ${i < sicht.nr ? "bg-accent" : "bg-line"}`} />
-          ))}
-        </span>
+        {sicht.von <= 12 ? (
+          <span className="flex gap-1" aria-hidden>
+            {Array.from({ length: sicht.von }, (_, i) => (
+              <span key={i} className={`h-2 w-6 rounded-full ${i < sicht.nr ? "bg-accent" : "bg-line"}`} />
+            ))}
+          </span>
+        ) : (
+          // eine lange Präsentation (bis 60 Folien): ein Balken statt 60 Striche, die breiter wären als das Tablet
+          <span className="h-2 w-44 shrink-0 overflow-hidden rounded-full bg-line" aria-hidden>
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round((sicht.nr / sicht.von) * 100)}%` }} />
+          </span>
+        )}
         Schritt <span className="num">{sicht.nr}</span> von <span className="num">{sicht.von}</span>
       </p>
-      {deck && <SchuelerDeck praesId={deck.praesId} title={deck.title} src={deck.src} deckOrigin={deck.origin} folie={deck.folie} />}
+      {deck && <SchuelerDeck praesId={deck.praesId} title={deck.title} src={deck.src} deckOrigin={deck.origin} folie={deck.folie} alles />}
       <div className="panel px-6 py-6">
         <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.01em]" data-testid="schritt-titel">
           {sicht.titel}

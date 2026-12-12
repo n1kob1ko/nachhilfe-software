@@ -18,6 +18,7 @@ export function DeckFrame({
   onBereit,
   senden,
   nurFolgen = false,
+  ganzeFolie = false,
 }: {
   src: string;
   deckOrigin: string | null;
@@ -32,6 +33,11 @@ export function DeckFrame({
    * that got through, an auto-advancing slide), it is sent straight back, so the teacher's laptop stays in charge.
    */
   nurFolgen?: boolean;
+  /**
+   * With `nurFolgen`: only the slide counts, not its animation step. For a deck that was sent to „all steps“
+   * (ALLE_SCHRITTE): it reports the number of steps the slide really has, which is no reason to send it back.
+   */
+  ganzeFolie?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   // where the deck last said it is: sending that back would only make it jump
@@ -40,6 +46,8 @@ export function DeckFrame({
   const cb = useRef({ onStelle, onBereit });
   const folgen = useRef(nurFolgen);
   folgen.current = nurFolgen;
+  const ganz = useRef(ganzeFolie);
+  ganz.current = ganzeFolie;
   // when the deck was last sent back: a deck that cannot reach the place must not be sent back in a loop
   const zurueck = useRef(0);
   useEffect(() => {
@@ -62,7 +70,7 @@ export function DeckFrame({
         gemeldet.current = { folie: m.folie, schritt: m.schritt };
         cb.current.onStelle?.({ folie: m.folie, schritt: m.schritt }, m.folien);
         const z = soll.current;
-        if (folgen.current && (m.folie !== z.folie || (z.schritt !== null && m.schritt !== z.schritt)) && Date.now() - zurueck.current > 400) {
+        if (folgen.current && (m.folie !== z.folie || (!ganz.current && z.schritt !== null && m.schritt !== z.schritt)) && Date.now() - zurueck.current > 400) {
           zurueck.current = Date.now();
           post(geheZu(z));
         }

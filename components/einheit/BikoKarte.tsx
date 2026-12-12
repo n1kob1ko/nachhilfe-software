@@ -228,7 +228,7 @@ function AmTablet({ e, name }: { e: NonNullable<ReturnType<typeof lehrerSicht>["
       {praes && src && e.folie && (
         // klein genug, dass das Feld zum Schreiben und das Protokoll darunter am Bildschirm bleiben; „Vollbild“ zeigt sie groß
         <div className="max-w-[520px]">
-          <SchuelerDeck praesId={praes.id} title={praes.title} src={src} deckOrigin={praesentationsOrigin()} folie={e.folie.folie} />
+          <SchuelerDeck praesId={praes.id} title={praes.title} src={src} deckOrigin={praesentationsOrigin()} folie={e.folie.folie} alles />
         </div>
       )}
       {e.frage && (

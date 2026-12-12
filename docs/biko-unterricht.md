@@ -51,20 +51,29 @@ Präsentation wählen (die des Fachs der Einheit stehen oben) und **„Biko nimm
 
 - Aus den Folien wird einmal ein Lernpaket (`lib/praesentation-schritte.ts`): je Folie ein Schritt mit der Nummer der Folie.
   Der Text des Schritts ist der Vortragstext der Folie; hat sie keinen, sind es die Zeilen der Folie.
-- Zeilen „Erwartete Antwort: …“, „Antwort: …“ oder „Lösung: …“ im Vortragstext sind die erwartete Antwort und stehen **nie**
-  im Text fürs Tablet.
-- Steht auf der Folie eine Frage (eine Zeile mit „?“ am Ende), tippt das Kind die Antwort. Eine Frage ohne hinterlegte Antwort
-  wird nur gestellt, wenn die KI Antworten beurteilen kann; ohne KI bleibt sie nur auf der Folie stehen.
+- **Fragen zum Tippen** gibt es nur, wo im Vortragstext die Antwort dazu steht: „Frage: „…?“ Erwartet: …“ in einer Zeile
+  (auch „Antwort:“, „Musterantwort:“, „Lösung:“, und „1. …? Antwort: …“ ohne das Wort „Frage“), oder eine eigene Zeile
+  „Erwartete Antwort: …“ zur Frage auf der Folie. Diese Zeilen fallen aus dem Text und stehen **nie** am Tablet. Hat eine Folie
+  mehrere solche Fragen, bekommt jede ihren Schritt mit derselben Folie. Eine Zeile der Folie, die nur mit „?“ endet, wird nicht
+  gefragt: das ist meist ein Zitat oder eine Überschrift.
+- Die Folie zeigt am Tablet und in der Biko-Karte gleich alles, was sonst Klick für Klick aufgedeckt wird (`SchuelerDeck alles`):
+  niemand klickt sie weiter. Das gilt auch für den Stoff aus „Stoff vorbereiten“.
 - Gibt es zur Präsentation schon ein Lernpaket (aus „Stoff vorbereiten“ oder importiert), nimmt Biko dieses.
 - Wird die Präsentation oder ihr Vortragstext später geändert, baut Biko die Schritte beim nächsten Mal neu.
 - Das Tablet zeigt Folie, Lesetext und die Frage, sonst nichts; nach der letzten Folie kommen die Übungen wie immer
   (Wunsch, Test-Fahrplan, sonst Lernspiele). Die Einheit beendet Biko auch hier nicht.
-- Der Lesetext entsteht bei langen Präsentationen in Blöcken von 8 Schritten: der erste vor der ersten Folie, die nächsten,
-  während das Kind liest (`leseVor`), damit beim Weitertippen niemand wartet.
+- Der Lesetext entsteht bei langen Präsentationen in Blöcken (höchstens 8 Schritte und 5 000 Zeichen): der erste vor der
+  ersten Folie, die nächsten, während das Kind liest (`leseVor`), damit beim Weitertippen niemand wartet.
+- Bei mehr als 12 Schritten zeigt das Tablet oben einen Balken statt eines Strichs je Schritt.
+
+Geprüft am 12.12.2026 mit der echten Präsentation „PUP 7 Sozialpsychologie“ (57 Folien, Vortragstext zu jeder Folie, 60 000
+Zeichen): 57 Folien gelesen, 17 Fragen mit Antwort erkannt, 58 Schritte, keine Antwort einer gestellten Frage im Text.
 
 Grenzen: höchstens 60 Folien; eine Präsentation, deren Folien die App nicht als Text lesen kann (keine Elemente mit der Klasse
-„folie“ und keine `<section>`), kann Biko nicht nehmen und sagt das. Ohne KI steht der Vortragstext unverändert am Tablet,
-auch wenn er für die Lehrkraft geschrieben ist („Ich zeige …“, „dann klicken“).
+„folie“ und keine `<section>`), kann Biko nicht nehmen und sagt das. Der Vortragstext ist für die Lehrkraft geschrieben
+(„Klick für Klick aufdecken“, „das soll sie aufzählen können“): mit KI schreibt Biko ihn zum Lesetext um, ohne KI steht er
+unverändert am Tablet. Ohne KI beurteilt Biko eine getippte Antwort nur nach Stichwörtern, eine richtige Antwort in eigenen
+Worten gilt dann oft nur als „teilweise“.
 
 ## Die Lehrkraft schreibt Biko
 

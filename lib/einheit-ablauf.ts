@@ -284,10 +284,10 @@ export function stoffUebernehmen(unitId: number, teacherId: number): Ergebnis {
  * Folien werden Schritte (lib/praesentation-schritte.ts), das Lernpaket daraus ist der Ablauf dieser Einheit, und „Erklären“
  * beginnt bei der ersten Folie. Ohne KI und ohne Kosten.
  */
-export function praesentationUebernehmen(unitId: number, praesId: number, teacherId: number | null, o: { fragenOhneAntwort: boolean }): { ok: true; titel: string; folien: number; fragen: number } | { fehler: string } {
+export function praesentationUebernehmen(unitId: number, praesId: number, teacherId: number | null): { ok: true; titel: string; folien: number; fragen: number } | { fehler: string } {
   const unit = getUnit(unitId);
   if (unit?.status !== "gestartet") return { fehler: "Diese Einheit läuft nicht mehr." };
-  const r = paketAusPraesentation(praesId, { fach: unit.subject, teacherId, fragenOhneAntwort: o.fragenOhneAntwort });
+  const r = paketAusPraesentation(praesId, { fach: unit.subject, teacherId });
   if ("fehler" in r) return r;
   const n = planNeu(unitId, r.paket.id);
   if ("fehler" in n) return n;

@@ -463,6 +463,7 @@ function imStoff(l: Lauf): Weiter {
 
 /** So viele Schritte schreibt die KI in einem Lauf zum Lesetext um (eine Präsentation kann 60 Folien haben). */
 const LESE_BLOCK = 8;
+const LESE_ZEICHEN = 5_000;
 
 /**
  * Der Lesetext in Blöcken: `bis` Schritte sind schon versucht. Steht der aktuelle Schritt `i` noch nicht am Tablet, muss sein
@@ -485,6 +486,8 @@ async function leseVor(l: Lauf, paketId: number, schritte: LernpaketSchritt[], i
   }
   const von = Math.max(bis, i);
   const block = schritte.slice(von, von + LESE_BLOCK);
+  // die Antwort der KI hat eine Obergrenze: lange Vortragstexte (eine Folie kann 2 000 Zeichen haben) in kleineren Blöcken
+  while (block.length > 1 && block.reduce((n, s) => n + s.lehrer_sagt.length, 0) > LESE_ZEICHEN) block.pop();
   const texte = await lesetexte(r, block.map((s) => ({ id: s.id, titel: s.titel, sagt: s.lehrer_sagt })));
   t.texte = { ...t.texte, ...texte };
   t.bis = von + block.length;
@@ -972,7 +975,7 @@ export function neuerStoff(unitId: number, now = Date.now()): Promise<void> {
 export function nimmPraesentation(unitId: number, praesId: number, teacherId: number | null, now = Date.now()): Promise<void> {
   return nacheinander(unitId, () =>
     laufe(unitId, now, async (l) => {
-      const r = praesentationUebernehmen(unitId, praesId, teacherId, { fragenOhneAntwort: aiEnabled("biko_antwort") });
+      const r = praesentationUebernehmen(unitId, praesId, teacherId);
       if ("fehler" in r) {
         sage(l, r.fehler);
         return;
@@ -984,7 +987,7 @@ export function nimmPraesentation(unitId: number, praesId: number, teacherId: nu
       l.d.warten = null;
       l.d.spielt = false;
       l.geaendert = true;
-      sage(l, `Ich nehme die Präsentation „${r.titel}“ und gehe sie am Tablet Folie für Folie durch: ${r.folien} ${r.folien === 1 ? "Folie" : "Folien"}${r.fragen ? `, bei ${r.fragen} davon mit einer Frage zum Tippen` : ""}. Was danach geübt werden soll, kannst du mir hier schreiben.`);
+      sage(l, `Ich nehme die Präsentation „${r.titel}“ und gehe sie am Tablet Folie für Folie durch: ${r.folien} ${r.folien === 1 ? "Folie" : "Folien"}${r.fragen ? `, dazu ${r.fragen === 1 ? "eine Frage" : `${r.fragen} Fragen`} zum Tippen` : ", ohne Fragen zum Tippen (im Vortragstext steht zu keiner Frage die Antwort)"}. Was danach geübt werden soll, kannst du mir hier schreiben.`);
     }),
   );
 }

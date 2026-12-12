@@ -58,26 +58,29 @@ async function grund() {
   return { repo, units, biko, pr, teacher, sid, unit, hoch, log };
 }
 
-test("aus Folien werden Schritte: Antwortzeilen nie im Text, Fragen ohne Antwort nur mit KI", () => {
+test("aus Folien werden Schritte: gefragt wird nur, wo die Antwort im Vortragstext steht; Antwortzeilen nie im Text", () => {
   const folien = [
     { nr: 1, titel: "Kraft", punkte: ["Eine Kraft verformt."], fragen: [], notiz: "Sprechtext eins." },
     { nr: 2, titel: "Einheit", punkte: ["Newton"], fragen: ["In welcher Einheit?"], notiz: "Text.\nErwartete Antwort: in Newton\nLösung: N" },
-    { nr: 3, titel: "Mond", punkte: ["10 N je kg"], fragen: ["Warum leichter?"], notiz: "" },
+    { nr: 3, titel: "Mond", punkte: ["10 N je kg"], fragen: ["Warum leichter?", "„Hast du die Hausübung schon wieder nicht?“"], notiz: "" },
     { nr: 4, titel: "", punkte: [], fragen: [], notiz: "" },
     { nr: 5, titel: "Ende", punkte: [], fragen: [], notiz: "" },
+    // so schreibt es der Vortragstext der echten Präsentation (PUP 7. Klasse, 12.12.2026)
+    { nr: 6, titel: "Wahrnehmung", punkte: ["subjektiv"], fragen: ["Nettes Abendessen oder volle U-Bahn?"], notiz: "Kernaussage: nie neutral.\nFrage: „Warum ist es ein Problem, dass die Wahrnehmung subjektiv ist?“ Erwartet: weil wir Menschen dann unfair beurteilen.\nKlick für Klick aufdecken.\nDie Einstiegsfrage aus dem Buch: Warum hält man Attraktive für klug? Antwort: Halo-Effekt.\nFrage: „Glaubst du das?“ Antwort offen lassen." },
   ];
-  const ohne = schritteAusFolien(folien, { fragenOhneAntwort: false });
-  assert.deepEqual(ohne.map((s) => [s.folie, s.art, s.lehrer_fragt, s.erwartete_antwort]), [
+  const s = schritteAusFolien(folien);
+  assert.deepEqual(s.map((x) => [x.folie, x.art, x.lehrer_fragt, x.erwartete_antwort]), [
     [1, "erklaerung", "", ""],
     [2, "frage", "In welcher Einheit?", "in Newton"],
     [3, "erklaerung", "", ""],
     [5, "erklaerung", "", ""],
+    [6, "frage", "Warum ist es ein Problem, dass die Wahrnehmung subjektiv ist?", "weil wir Menschen dann unfair beurteilen."],
+    [6, "frage", "Warum hält man Attraktive für klug?", "Halo-Effekt."],
   ]);
-  assert.equal(ohne[1].lehrer_sagt, "Text.");
-  assert.equal(ohne[2].lehrer_sagt, "10 N je kg", "ohne Vortragstext die Zeilen der Folie");
-  assert.ok(ohne.every((s) => !/antwort|lösung/i.test(s.lehrer_sagt ?? "")));
-  const mit = schritteAusFolien(folien, { fragenOhneAntwort: true });
-  assert.deepEqual([mit[2].art, mit[2].lehrer_fragt, mit[2].erwartete_antwort], ["frage", "Warum leichter?", ""]);
+  assert.equal(s[1].lehrer_sagt, "Text.");
+  assert.equal(s[2].lehrer_sagt, "10 N je kg", "ohne Vortragstext die Zeilen der Folie");
+  assert.equal(s[4].lehrer_sagt, "Kernaussage: nie neutral.\nKlick für Klick aufdecken.\nFrage: „Glaubst du das?“ Antwort offen lassen.");
+  assert.ok(s.every((x) => !/unfair|Halo|in Newton/.test(x.lehrer_sagt ?? "")), "keine Antwort im Text fürs Tablet");
 });
 
 test("Biko nimmt eine hochgeladene Präsentation und geht sie am Tablet Folie für Folie durch; am Tablet steht nichts von Biko", async () => {
@@ -87,7 +90,7 @@ test("Biko nimmt eine hochgeladene Präsentation und geht sie am Tablet Folie f�
   assert.deepEqual(biko.schalteEin(unit.id), { ok: true });
   await biko.takt(unit.id);
   await biko.nimmPraesentation(unit.id, praesId, teacher.id);
-  assert.ok(log().some((t) => /Ich nehme die Präsentation „Kräfte“.*4 Folien, bei 1 davon mit einer Frage/.test(t)), log().join("\n"));
+  assert.ok(log().some((t) => /Ich nehme die Präsentation „Kräfte“.*4 Folien, dazu eine Frage zum Tippen/.test(t)), log().join("\n"));
   assert.ok(log().some((t) => t === "Du hast die Präsentation „Kräfte“ gewählt."));
 
   let s = biko.tabletSicht(unit.id)!;
@@ -113,7 +116,7 @@ test("Biko nimmt eine hochgeladene Präsentation und geht sie am Tablet Folie f�
   await biko.kindWeiter(unit.id);
   s = biko.tabletSicht(unit.id)!;
   assert.ok(s.art === "schritt");
-  assert.deepEqual([s.nr, s.frage], [3, null], "ohne KI wird eine Frage ohne hinterlegte Antwort nicht zum Tippen gestellt");
+  assert.deepEqual([s.nr, s.frage], [3, null], "eine Frage ohne hinterlegte Antwort wird nicht zum Tippen gestellt");
   await biko.kindWeiter(unit.id);
   s = biko.tabletSicht(unit.id)!;
   assert.ok(s.art === "schritt" && s.nr === 4 && s.titel === "Zusammenfassung");
@@ -152,7 +155,7 @@ test("eine Präsentation ohne lesbare Folien: Biko sagt es der Lehrkraft, am Tab
   assert.notEqual(biko.tabletSicht(unit.id)?.art, "schritt");
 });
 
-test("mit KI: der Lesetext kommt in Blöcken, Fragen ohne hinterlegte Antwort werden gestellt", async () => {
+test("mit KI: der Lesetext kommt in Blöcken, bei langen Vortragstexten in kleineren", async () => {
   process.env.ANTHROPIC_API_KEY = "test-key";
   try {
     const { biko, teacher, unit, hoch, log } = await grund();
@@ -174,7 +177,7 @@ test("mit KI: der Lesetext kommt in Blöcken, Fragen ohne hinterlegte Antwort we
     const lese = () => gefragt.filter((r) => r.fn === "biko_lesetext").length;
     assert.equal(lese(), 1, "zuerst nur der erste Block");
     assert.ok(log().some((t) => /die ersten 8 von 12 Schritten, die nächsten folgen unterwegs/.test(t)), log().join("\n"));
-    assert.ok(log().some((t) => /12 Folien, bei 1 davon mit einer Frage/.test(t)), "mit KI zählt auch die Frage ohne hinterlegte Antwort");
+    assert.ok(log().some((t) => /12 Folien, ohne Fragen zum Tippen/.test(t)), "auch mit KI: ohne hinterlegte Antwort keine Frage");
     let s = biko.tabletSicht(unit.id)!;
     assert.ok(s.art === "schritt");
     assert.equal(s.text, "Hier geht es um Teil 1, genau und in Ruhe erklärt.");
