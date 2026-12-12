@@ -8,6 +8,7 @@ import type { BankId } from "./banks";
 import { aufgabeSchluessel, ausgeblendet, rueckmeldungZeile, vorbildZeilen } from "./bewertungen";
 import { DIFFICULTIES, categoriesFor, difficultyFor, mixFor, type Category, type Difficulty, type TaskType } from "./curriculum";
 import { aufgabenSchluessel, leseFigur } from "./figur";
+import { leseZeichnen } from "./zeichnen";
 import { generateForSlot, istErklaerVorlage } from "./generators";
 import { expectedFixes } from "./fix-text";
 import { checkOwnSolution } from "./math-task";
@@ -817,6 +818,12 @@ export function normalizeTask(t: TaskDraft): TaskDraft {
     const { figure, ...rest } = out.data;
     const ok = leseFigur(figure);
     out.data = ok ? { ...rest, figure: ok } : rest;
+  }
+  // Funktion zeichnen (lib/zeichnen.ts): ebenso nur eine Angabe, die sich lesen lässt
+  if (out.data.zeichnen !== undefined) {
+    const { zeichnen, ...rest } = out.data;
+    const ok = leseZeichnen(zeichnen);
+    out.data = ok ? { ...rest, zeichnen: ok } : rest;
   }
   return out;
 }

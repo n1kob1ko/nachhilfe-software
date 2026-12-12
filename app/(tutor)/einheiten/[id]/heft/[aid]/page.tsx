@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { HeftLive } from "@/components/einheit/HeftLive";
 import { MathText } from "@/components/MathText";
 import { PageHeader } from "@/components/ui";
 import { ZuBewertenListe } from "@/components/ZuBewerten";
@@ -82,6 +83,12 @@ export default async function HeftPage({ params }: { params: Promise<{ id: strin
           <h2 className="text-[18px] font-semibold">{offen.length === 1 ? "1 Aufgabe wartet auf dich" : `${offen.length} Aufgaben warten auf dich`}</h2>
           <p className="-mt-2 text-[14.5px] text-ink-2">Hier war die KI unsicher. Schau auf die Seite unten und tippe die Bewertung an.</p>
           <ZuBewertenListe zeilen={offen} />
+        </section>
+      )}
+      {h.aufgaben.some((a) => a.vorlage) && (
+        <section className="mb-6 grid gap-3" data-testid="heft-zeichnungen">
+          <h2 className="text-[18px] font-semibold">Gezeichnet und richtig im Vergleich</h2>
+          <HeftLive heft={h} name={name} nurZeichnen />
         </section>
       )}
       <div className="grid gap-4">

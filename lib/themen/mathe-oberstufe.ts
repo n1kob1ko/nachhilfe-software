@@ -408,6 +408,19 @@ const BEREICHE: Bereich[] = [
         ],
       },
       {
+        id: "mathe.os.funktionen.zeichnen",
+        name: "Funktionen zeichnen: Parabel, Hyperbel, Wurzelfunktion",
+        suchwoerter: ["Graph zeichnen", "Funktionsgraph", "Parabel zeichnen", "Hyperbel zeichnen", "Parabel oder Hyperbel", "Wertetabelle und Graph", "Funktion zeichnen", "Skizze", "Wurzelfunktion zeichnen", "Scheitelform zeichnen"],
+        stufen: [8, 11],
+        erklaerung: "Zuerst eine Wertetabelle, dann die Punkte eintragen und zu einer Kurve verbinden. Der Term verrät die Kurve: x ohne Hochzahl ergibt eine Gerade, x² eine Parabel, x im Nenner eine Hyperbel, x unter der Wurzel eine Wurzelfunktion. In der Scheitelform f(x) = a · (x − xs)² + ys ist S(xs | ys) der Scheitel. Beispiel: f(x) = 4/x hat bei x = 0 keinen Wert und zwei Äste.",
+        fehler: [
+          "Parabel und Hyperbel verwechselt",
+          "Quadrat einer negativen Zahl falsch berechnet ((−3)² als −9)",
+          "Bei der Hyperbel nur einen Ast gezeichnet oder die Äste über die y-Achse verbunden",
+          "Vorzeichen in der Scheitelform falsch gelesen ((x − 2)² mit dem Scheitel bei −2)",
+        ],
+      },
+      {
         id: "mathe.os.funktionen.abschnittsweise",
         name: "Abschnittsweise definierte Funktionen",
         stufen: [9, 10],
@@ -2041,6 +2054,7 @@ const VORAUSSETZUNGEN: [string, string][] = [
   ["mathe.os.funktionen.eigenschaften", "mathe.funktionen.darstellungen"],
   ["mathe.os.funktionen.quadratisch", "mathe.funktionen.darstellungen"],
   ["mathe.os.funktionen.scheitel", "mathe.os.funktionen.quadratisch"],
+  ["mathe.os.funktionen.zeichnen", "mathe.funktionen.darstellungen"],
   ["mathe.os.funktionen.quadratisch-aufstellen", "mathe.os.funktionen.scheitel"],
   ["mathe.os.funktionen.quadratisch-sach", "mathe.os.funktionen.scheitel"],
   ["mathe.os.funktionen.umkehr", "mathe.funktionen.linear"],

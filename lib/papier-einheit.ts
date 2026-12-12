@@ -43,6 +43,7 @@ import { punkteDerAufgaben } from "./probeschularbeit";
 import * as repo from "./repo";
 import { ALT_KLEINERE_LOESUNG, checkAnswer, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
 import { getUnit, touchUnit, type UnitView } from "./units";
+import { heftAngabe, KI_HINWEIS_HEFT, zeichnenDer } from "./zeichnen";
 
 /** Ein Blatt, das in dieser Einheit auf Papier gelöst worden sein kann. `key`: „z12“ (Zuweisung) oder „u34“ (Übung, nicht gesendet). */
 export type PapierBlatt = {
@@ -486,7 +487,12 @@ export async function liesPapier(o: { unitId: number | null; studentId?: number;
   const seiten = seitenFuerKi(o.materialIds, r.student.id);
   const tasks = new Map(repo.listTasks(blatt.worksheetId).map((t) => [t.id, t] as const));
   const w = repo.getWorksheet(blatt.worksheetId)!;
-  const aufgaben = blatt.aufgaben.map((a) => ({ angabe: ohneNamen(a.aufgabe, r.student.name), loesung: ohneNamen(a.loesung, r.student.name), punkte: a.max, nummer: a.nr }));
+  // Funktion zeichnen im Heft am Tablet (lib/zeichnen.ts): die Angabe, wie sie im Heft steht, und der Hinweis, dass die App den Graphen misst
+  const heft = blatt.assignmentId !== null && Boolean(db().prepare("SELECT 1 FROM hefte WHERE assignment_id = ?").get(blatt.assignmentId));
+  const aufgaben = blatt.aufgaben.map((a) => {
+    const z = heft ? zeichnenDer(tasks.get(a.taskId)) : null;
+    return { angabe: ohneNamen(z ? heftAngabe(z) : a.aufgabe, r.student.name), loesung: ohneNamen(z ? `${a.loesung}\n${KI_HINWEIS_HEFT}` : a.loesung, r.student.name), punkte: a.max, nummer: a.nr };
+  });
   if (r.unit) touchUnit(r.unit.id);
   const gelesen = await leseBlattMitAufgaben(seiten, { fach: r.unit?.subject || w.subject, aufgaben }, { teacherId: o.teacherId, studentId: r.student.id, unitId: r.unit?.id, trigger: "papier" });
   if (!gelesen) throw new Error("Die KI hat das Blatt nicht gelesen. Trag die Bewertung bitte selbst ein.");

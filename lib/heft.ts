@@ -13,6 +13,7 @@
  * - Ohne KI (aus, Budget, Grenze je Schüler) wird keine Übung als Heft gesendet (`heftMoeglich`).
  */
 import { BLATT_TITEL } from "./blatt-einlesen";
+import type { BlattZeile } from "./blatt-regeln";
 import { frageText } from "./cockpit";
 import { db, json } from "./db";
 import { notifyUnitTablets, pushLive } from "./live";
@@ -22,6 +23,7 @@ import { gelesenerWeg, lesungDerArbeit, liesPapier, papierTor, speicherePapier, 
 import * as repo from "./repo";
 import { getUnit } from "./units";
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag, type Abschnitt } from "./uebungsheft-ansicht";
+import { heftAngabe, kurvenPfad, pruefeGraph, tabellenPunkte, vorlage, zeichnenDer, type GraphUrteil, type Vorlage } from "./zeichnen";
 
 /** Breite einer Heftseite in Heft-Einheiten; Höhen und Striche zählen in derselben Einheit. */
 export const HEFT_BREITE = 1000;
@@ -48,7 +50,11 @@ export type HeftStatus = "schreibt" | "pruefen" | "geprueft" | "fehler";
 export type HeftUrteil = "richtig" | "teilweise" | "falsch" | "offen";
 /** `abschnitt`: beim Übungsheft zu den Fehlern (lib/uebungsheft.ts) der Teil (Merke) und die Übung vor ihrer ersten Aufgabe. */
 /** `weg`: nach dem Prüfen der gelesene Rechenweg mit der ersten falschen Zeile (lib/papier-einheit.ts `gelesenerWeg`). */
-export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null; weg?: GelesenerWeg | null };
+/**
+ * `vorlage`: Funktion zeichnen (lib/zeichnen.ts): Wertetabelle, Koordinatensystem und Schreibzeilen, die im Feld unter den Strichen
+ * liegen (nichts von der Lösung). `hinweis`: nach dem Prüfen ein Satz dazu, was am Graphen oder an der Antwort nicht gepasst hat.
+ */
+export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null; weg?: GelesenerWeg | null; vorlage?: Vorlage; hinweis?: string };
 export type Heft = {
   assignmentId: number;
   unitId: number | null;
@@ -203,15 +209,24 @@ export function getHeft(assignmentId: number): Heft | null {
   // Kästchen für Mathe und für jedes Blatt zum Rechnen (Test-Paket in Physik, Chemie …), sonst Linien zum Schreiben
   const linien = w.subject !== "Mathematik" && !(paketRolle(w.settings) && tasks.filter((t) => RECHNEN.has(t.type)).length * 2 >= tasks.length && tasks.length > 0);
   const lesung = r.status === "geprueft" && r.papier_id ? lesungDerArbeit(r.papier_id) : [];
-  const aufgaben: HeftAufgabe[] = tasks.map((t, i) => ({
-    taskId: t.id,
-    nr: t.data.nummer?.trim() || String(i + 1),
-    // im Übungsheft steht die Anweisung einmal über der Übung, nicht über jeder Aufgabe
-    text: info ? heftText(t, auftragVon(info, t.data.heft)) : frageText(t),
-    urteil: urteilVon(versuche, t.id),
-    ...(lesung.length ? { weg: gelesenerWeg(lesung.find((l) => l.taskId === t.id), t) } : {}),
-    ...(info ? { abschnitt: kopf[i] } : {}),
-  }));
+  // Funktion zeichnen: die Angabe für das Heft (ohne Lücken zum Tippen) und die Vorlage unter den Strichen
+  const zeichnen = tasks.map((t) => (info ? null : zeichnenDer(t)));
+  const vorlagen = zeichnen.map((z) => (z ? vorlage(z) : null));
+  const aufgaben: HeftAufgabe[] = tasks.map((t, i) => {
+    const urteil = urteilVon(versuche, t.id);
+    const hinweis = zeichnen[i] && (urteil === "teilweise" || urteil === "falsch") ? ([...versuche].reverse().find((v) => v.task_id === t.id && v.final)?.feedback ?? "").trim() : "";
+    return {
+      taskId: t.id,
+      nr: t.data.nummer?.trim() || String(i + 1),
+      // im Übungsheft steht die Anweisung einmal über der Übung, nicht über jeder Aufgabe
+      text: info ? heftText(t, auftragVon(info, t.data.heft)) : zeichnen[i] ? heftAngabe(zeichnen[i]!) : frageText(t),
+      urteil,
+      ...(lesung.length ? { weg: gelesenerWeg(lesung.find((l) => l.taskId === t.id), t) } : {}),
+      ...(info ? { abschnitt: kopf[i] } : {}),
+      ...(vorlagen[i] ? { vorlage: vorlagen[i]! } : {}),
+      ...(hinweis ? { hinweis } : {}),
+    };
+  });
   const felder = json<HeftFeld[]>(r.felder, []);
   return {
     assignmentId: a.id,
@@ -222,7 +237,12 @@ export function getHeft(assignmentId: number): Heft | null {
     grund: r.grund,
     version: r.version,
     // je Aufgabe ein Feld, in der Reihenfolge des Blatts
-    felder: aufgaben.map((x, i) => felder.find((f) => f.taskId === x.taskId) ?? { taskId: x.taskId, hoehe: startHoehe(tasks[i].type, linien), striche: [] }),
+    // ein Feld mit Vorlage ist mindestens so hoch wie sie
+    felder: aufgaben.map((x, i) => {
+      const f = felder.find((y) => y.taskId === x.taskId) ?? { taskId: x.taskId, hoehe: startHoehe(tasks[i].type, linien), striche: [] };
+      const mindestens = vorlagen[i]?.hoehe ?? 0;
+      return f.hoehe < mindestens ? { ...f, hoehe: mindestens } : f;
+    }),
     aufgaben,
     materialIds: json<number[]>(r.material_ids, []),
     linien,
@@ -331,7 +351,10 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
     const zeilen = v.zeilen.map((z) => (z.taskId != null && (ohneStrich.has(z.taskId) || (z.bewertung === "leer" && !z.pruefen && !z.offen)) ? { ...z, antwort: "", bewertung: "leer" as const, pruefen: false, offen: false, grund: "", fehler: "" } : z));
     // im Probetest zählt eine nicht bearbeitete Aufgabe wie bei jedem Test als falsch; in einer Übung zählt sie nirgends
     const test = repo.getAssignment(assignmentId)?.mode === "test";
-    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: !test });
+    // Funktion zeichnen: den Graphen misst die App aus den Strichen nach, die Lesung bewertet nur das Geschriebene
+    const graphen = heftGraphen(h);
+    const mitGraph = zeilen.map((z) => (z.taskId != null && graphen.has(z.taskId) ? zeileMitGraph(z, graphen.get(z.taskId)!.mass) : z));
+    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen: mitGraph, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: !test });
     if ("error" in out) return fehler(out.error);
     // wie lange an jeder Aufgabe geschrieben wurde (vom Tablet mitgezählt), an ihre eben gespeicherte Antwort
     const zeit = db().prepare("UPDATE attempts SET time_ms = ?, active_ms = ? WHERE id = (SELECT MAX(id) FROM attempts WHERE assignment_id = ? AND task_id = ?)");
@@ -345,6 +368,43 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
     const satz = (e instanceof Error ? e.message : "").replace(/\s*\(.*$/s, "").trim();
     fehler(`${satz || "Das Heft konnte nicht geprüft werden"}${/[.!?]$/.test(satz) ? "" : "."} Tippe auf „Noch einmal prüfen“.`);
   }
+}
+
+/** Was die Lehrkraft zu einer Zeichen-Aufgabe sieht: die richtige Kurve, die Punkte der Tabelle und die Messung des Gezeichneten. */
+export type HeftGraph = { pfad: string; punkte: { x: number; y: number }[]; mass: GraphUrteil };
+
+/**
+ * Je Zeichen-Aufgabe eines Hefts (lib/zeichnen.ts) die richtige Kurve in Heft-Einheiten und die Messung der Striche. **Nur für die
+ * Lehrkraft und den Server**: ans Tablet geht davon nichts (dort liegt nur die leere Vorlage, `HeftAufgabe.vorlage`).
+ */
+export function heftGraphen(h: Heft): Map<number, HeftGraph> {
+  const out = new Map<number, HeftGraph>();
+  const a = repo.getAssignment(h.assignmentId);
+  if (!a) return out;
+  for (const t of repo.listTasks(a.worksheet_id)) {
+    const v = h.aufgaben.find((x) => x.taskId === t.id)?.vorlage;
+    const z = v ? zeichnenDer(t) : null;
+    if (!z || !v) continue;
+    out.set(t.id, { pfad: kurvenPfad(z, v), punkte: tabellenPunkte(z, v), mass: pruefeGraph(z, h.felder.find((f) => f.taskId === t.id)?.striche ?? [], v) });
+  }
+  return out;
+}
+
+const GRAPH_KURZ: Record<GraphUrteil["urteil"], string> = { passt: "Graph richtig gezeichnet", falsch: "Graph passt nicht", fehlt: "Graph nicht gezeichnet" };
+
+/**
+ * Lesung und Messung zusammen: die Lesung sagt, ob Wertetabelle, Name und Begründung stimmen, die Messung, ob der Graph stimmt.
+ * Beides richtig ist richtig; eines von beiden ist teilweise. Eine unsichere Zeile bleibt bei der Lehrkraft, eine leere bleibt leer
+ * (außer der Graph ist da). Vorne in der Antwort steht, was die App gemessen hat.
+ */
+export function zeileMitGraph(z: BlattZeile, g: GraphUrteil): BlattZeile {
+  const antwort = [GRAPH_KURZ[g.urteil], z.antwort].filter(Boolean).join(" · ");
+  if (z.bewertung === "leer") return g.urteil === "passt" ? { ...z, antwort, bewertung: "teilweise", fehler: "Der Graph stimmt. Die Wertetabelle und die Antwort fehlen noch." } : z;
+  if (z.pruefen || z.offen) return { ...z, antwort };
+  if (z.bewertung === "richtig" && g.urteil !== "passt") return { ...z, antwort, bewertung: "teilweise", fehler: g.grund };
+  if (z.bewertung === "falsch" && g.urteil === "passt") return { ...z, antwort, bewertung: "teilweise", fehler: [z.fehler, "Der Graph ist richtig gezeichnet."].filter(Boolean).join(" ") };
+  if (z.bewertung === "teilweise" && g.urteil !== "passt") return { ...z, antwort, fehler: [z.fehler, g.grund].filter(Boolean).join(" ") };
+  return { ...z, antwort };
 }
 
 /** Das Heft dieser Einheit, das gerade läuft oder zuletzt geprüft wurde (für die Karte „Üben“). */

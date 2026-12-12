@@ -31,6 +31,7 @@ import { ENGLISCH_TEIL, istEnglischMatura } from "./englisch-matura-formate";
 import { aufgabenSchluessel } from "./figur";
 import { expectedFixes } from "./fix-text";
 import { figurAufgabe, figurFaehigkeit, type FigurFormat } from "./generators-figur";
+import { istZeichnenSkill, zeichnenAufgabe, type KurvenArt } from "./zeichnen";
 import { rechenwegTask, sachaufgabeTask } from "./generators-mathe";
 import { MATHE_MATURA, istMatheMatura, matheMaturaFuerKategorie, matheMaturaFuerTyp } from "./mathe-matura";
 import { MATHE_GRUNDLAGEN } from "./mathe-grundlagen";
@@ -1032,6 +1033,8 @@ export function generateForSlot(slot: Slot, rng: Rng = Math.random, variant = 0)
   // Vokabeln: aus den Themenlisten (lib/vokabeln-themen.ts); null bei „Freie Antwort“
   const vokabel = vokabelFuerSlot(slot, rng);
   if (vokabel) return vokabel;
+  // Funktion zeichnen und erkennen (lib/zeichnen.ts): immer die Zeichen-Aufgabe, abwechselnd Parabel, Hyperbel und Gerade
+  if (istZeichnenSkill(slot.skillId)) return { ...zeichnenAufgabe(slot.skillId, slot.difficulty, rng, ZEICHNEN_FOLGE[variant % ZEICHNEN_FOLGE.length]), category: "lueckentext" };
   const genId = GEN[slot.skillId] ? slot.skillId : slot.generatorSkillId && GEN[slot.generatorSkillId] ? slot.generatorSkillId : null;
   // Aufgaben mit Bild (Zahlenstrahl, Koordinatensystem, Figur): lib/generators-figur.ts
   const figId = figurFaehigkeit(slot.skillId) ?? figurFaehigkeit(slot.generatorSkillId);
@@ -1138,7 +1141,11 @@ function mulberry32(seed: number): Rng {
   };
 }
 
+/** Die Kurven der Zeichen-Aufgaben eines Blatts der Reihe nach: vor allem Parabel und Hyperbel, dazwischen Wurzelfunktion und Gerade. */
+const ZEICHNEN_FOLGE: KurvenArt[] = ["parabel", "hyperbel", "parabel", "wurzel", "hyperbel", "gerade"];
+
 export function hasBuiltInGenerator(skillId: string): boolean {
+  if (istZeichnenSkill(skillId)) return true;
   // Teilfähigkeiten (ids "parent.suffix") use the generator of their skill
   const parent = skillId.split(".").slice(0, 3).join(".");
   if (parent !== skillId && hasBuiltInGenerator(parent)) return true;
@@ -1212,6 +1219,9 @@ export function generateBuiltIn(req: GenerateRequest): TaskDraft[] {
     if (isWortartenSkill(skill.id)) {
       const setting = req.wortarten ?? wortartenFor(req.skills.map((s) => s.id), req.grade ?? 5)!;
       t = wortartenTask({ skillId: skill.id, setting, difficulty: req.difficulty, category: WORTART_CATEGORY[req.taskType] ?? null, variant: runde + guard, benutzt: saetze }, rng);
+    } else if (istZeichnenSkill(skill.id)) {
+      // Funktion zeichnen und erkennen (lib/zeichnen.ts): in jedem Aufgabentyp die Zeichen-Aufgabe, die Kurven wechseln ab
+      t = zeichnenAufgabe(skill.id, req.difficulty, rng, ZEICHNEN_FOLGE[anzahl[k] % ZEICHNEN_FOLGE.length]);
     } else if (maths) {
       t = maths;
     } else if (figId && req.taskType !== "free") {
