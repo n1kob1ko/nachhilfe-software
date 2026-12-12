@@ -170,3 +170,24 @@ test("Dokument: nur mit Bestätigung ohne Namen, Datei nur für den abgeholten A
   const { getStoffpaket } = await import("./stoffpaket");
   assert.equal(getStoffpaket(u.stoffpaketId)!.lernzettel!.einleitung, "Lena, hier lernst du kürzen.");
 });
+
+test("Biko nur für die Verwaltung: ohne die Rolle kein Briefing, kein Auftrag, und Offenes von früher geht nicht mehr hinaus", async () => {
+  const { db, niko, lena } = await aufbau();
+  const biko = await import("./biko");
+  assert.equal(biko.bikoFuer(niko), true);
+  assert.equal(biko.bikoFuer({ is_admin: 0 }), false);
+  assert.equal(biko.bikoFuer(null), false);
+  // dieselbe Lehrkraft ohne die Rolle: heute kommt jemand, trotzdem entsteht kein Briefing
+  db().prepare("UPDATE teachers SET is_admin = 0 WHERE id = ?").run(niko.id);
+  assert.equal(biko.briefingsAnlegen(MORGEN), 0);
+  assert.equal(biko.abholen(MORGEN).length, 0);
+  assert.deepEqual(biko.briefingNeu(niko.id, MORGEN), { error: biko.NUR_VERWALTUNG });
+  assert.deepEqual(biko.materialAnBiko({ materialId: 1, studentId: lena, teacherId: niko.id, wunsch: "", keineNamen: true, now: MORGEN }), { error: biko.NUR_VERWALTUNG });
+  // ein Auftrag von früher, als es Biko noch für alle gab
+  db().prepare("INSERT INTO biko_auftraege (art, teacher_id, datum, anfrage, zuordnung) VALUES ('briefing', ?, '2026-11-26', 'x', '{}')").run(niko.id);
+  assert.equal(biko.abholen(MORGEN).length, 0);
+  assert.equal((db().prepare("SELECT status FROM biko_auftraege").get() as { status: string }).status, "verworfen");
+  // mit der Rolle wieder wie immer
+  db().prepare("UPDATE teachers SET is_admin = 1 WHERE id = ?").run(niko.id);
+  assert.equal(biko.abholen(MORGEN).length, 1);
+});

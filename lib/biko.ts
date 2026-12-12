@@ -58,6 +58,14 @@ const token = () => process.env.BIKO_TOKEN?.trim() ?? "";
 /** Ob die Schnittstelle an ist: nur mit einem Schlüssel von mindestens 24 Zeichen. */
 export const bikoAn = () => token().length >= 24;
 
+/**
+ * Biko gibt es nur für Konten der Verwaltung (niko, 12.12.2026: „Biko nur Verwalter Profil“): das Tagesbriefing, Erweitert ›
+ * Biko, „An Biko geben“ auf der Materialseite und „Biko unterrichtet“ in der Einheit. Eine Lehrkraft ohne diese Rolle sieht
+ * davon nichts, und für sie entsteht auch kein Briefing.
+ */
+export const NUR_VERWALTUNG = "Biko gibt es nur für die Verwaltung.";
+export const bikoFuer = (t: { is_admin: number | boolean } | null | undefined) => Boolean(t?.is_admin);
+
 /** Prüft `Authorization: Bearer …` gegen BIKO_TOKEN, in konstanter Zeit. */
 export function zugangOk(header: string | null | undefined): boolean {
   const t = token();
@@ -239,6 +247,7 @@ export function briefingsAnlegen(now: Date = new Date()): number {
   const datum = wienerDatum(now);
   let neu = 0;
   for (const t of repo.listTeachers()) {
+    if (!bikoFuer(t)) continue;
     const da = db().prepare("SELECT 1 FROM biko_auftraege WHERE art = 'briefing' AND teacher_id = ? AND datum = ? AND status <> 'verworfen'").get(t.id, datum);
     if (da) continue;
     const a = briefingAnfrageFuer(t.id, now);
@@ -252,6 +261,7 @@ export function briefingsAnlegen(now: Date = new Date()): number {
 /** „Neu schreiben lassen“: das heutige Briefing der Lehrkraft verwerfen und mit dem jetzigen Stand neu anlegen. */
 export function briefingNeu(teacherId: number, now: Date = new Date()): { ok: true; id: number } | { error: string } {
   if (!bikoAn()) return { error: "Biko ist nicht verbunden (BIKO_TOKEN fehlt)." };
+  if (!bikoFuer(repo.getTeacher(teacherId))) return { error: NUR_VERWALTUNG };
   const datum = wienerDatum(now);
   const a = briefingAnfrageFuer(teacherId, now);
   if (!a) return { error: "Heute ist niemand eingeplant." };
@@ -293,6 +303,7 @@ export function materialAnfrage(m: Material, studentId: number, wunsch: string, 
 /** „An Biko geben“ auf der Materialseite: legt den Auftrag an, wenn alles passt. */
 export function materialAnBiko(o: { materialId: number; studentId: number; teacherId: number; wunsch: string; keineNamen: boolean; now?: Date }): { ok: true; id: number } | { error: string } {
   if (!bikoAn()) return { error: "Biko ist nicht verbunden (BIKO_TOKEN fehlt)." };
+  if (!bikoFuer(repo.getTeacher(o.teacherId))) return { error: NUR_VERWALTUNG };
   const m = getMaterial(o.materialId);
   if (!m || !hatDatei(m)) return { error: "Dieses Material hat keine Datei." };
   if (!o.keineNamen) return { error: "Bitte bestätigen, dass auf dem Dokument keine Namen, Noten oder anderen persönlichen Angaben stehen." };
@@ -324,6 +335,8 @@ export function abholen(now: Date = new Date()): FuerBiko[] {
   conn.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(SCHLUESSEL_ABRUF, now.toISOString());
   conn.prepare("UPDATE biko_auftraege SET status = 'verworfen' WHERE art = 'briefing' AND datum < ? AND status IN ('offen', 'abgeholt')").run(wienerDatum(now));
   conn.prepare("UPDATE biko_auftraege SET status = 'fehler', fehler = 'Biko hat nach drei Versuchen nicht geantwortet.' WHERE status = 'abgeholt' AND versuche >= ? AND abgeholt_at < ?").run(MAX_VERSUCHE, vorMinuten(now, NEU_ABHOLEN_MIN));
+  // was für eine Lehrkraft ohne die Rolle Verwaltung noch offen ist (von früher), geht nicht mehr zu Biko
+  conn.prepare("UPDATE biko_auftraege SET status = 'verworfen' WHERE status IN ('offen', 'abgeholt') AND teacher_id NOT IN (SELECT id FROM teachers WHERE is_admin = 1)").run();
   briefingsAnlegen(now);
   const rows = conn
     .prepare("SELECT * FROM biko_auftraege WHERE status = 'offen' OR (status = 'abgeholt' AND versuche < ? AND abgeholt_at < ?) ORDER BY id LIMIT ?")

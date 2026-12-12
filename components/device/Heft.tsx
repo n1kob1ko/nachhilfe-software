@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { HeftAbschnitt, HeftKontrolle, HeftVorweg } from "@/components/HeftAbschnitt";
 import { MathText } from "@/components/MathText";
 import type { HeftAufgabe, HeftFeld, HeftStatus, HeftUrteil, Strich } from "@/lib/heft";
+import { strichPfad } from "@/lib/heft-bild";
 
 /** Wie lib/heft.ts (hier ohne Server-Import): Breite der Seite, Platz unter einer Aufgabe, „Mehr Platz“, höchstens. */
 const BREITE = 1000;
@@ -399,25 +400,45 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, aendere }: { feld
   };
 
   return (
-    <canvas
-      ref={ref}
-      className="block w-full"
-      style={{
-        height: hoehe,
-        touchAction: "none",
-        cursor: offen ? (werkzeug === "radierer" ? "cell" : "crosshair") : "default",
-        backgroundColor: "#fff",
-        ...(linien
-          ? { backgroundImage: "linear-gradient(transparent calc(100% - 1px), #c9d3e3 calc(100% - 1px))", backgroundSize: `100% ${LINIE * massstab}px` }
-          : { backgroundImage: "linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)", backgroundSize: `${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px` }),
-      }}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-      onContextMenu={(e) => e.preventDefault()}
-      data-testid="heft-feld"
-    />
+    <div className="relative">
+      <SpiegelSchicht striche={feld.striche} hoehe={feld.hoehe} />
+      <canvas
+        ref={ref}
+        className="block w-full"
+        style={{
+          height: hoehe,
+          touchAction: "none",
+          cursor: offen ? (werkzeug === "radierer" ? "cell" : "crosshair") : "default",
+          backgroundColor: "#fff",
+          ...(linien
+            ? { backgroundImage: "linear-gradient(transparent calc(100% - 1px), #c9d3e3 calc(100% - 1px))", backgroundSize: `100% ${LINIE * massstab}px` }
+            : { backgroundImage: "linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)", backgroundSize: `${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px` }),
+        }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onContextMenu={(e) => e.preventDefault()}
+        data-testid="heft-feld"
+      />
+    </div>
+  );
+}
+
+/**
+ * Die Striche noch einmal als SVG, nur für „Bildschirm von …“ der Lehrkraft (niko, 12.12.2026: „es soll rechts sichtbar sein,
+ * was der Schüler schreibt“). Der Spiegel (components/device/SpiegelAufnahme.tsx) überträgt die Seite als Elemente, eine
+ * Zeichenfläche bleibt dort leer. Am Tablet ist die Schicht unsichtbar (`.heft-spiegel` in globals.css), die Kopie der Lehrkraft
+ * blendet sie ein (components/device/SchuelerBildschirm.tsx). Je Strich ein Element: beim Schreiben geht so nur der neue
+ * Strich über die Leitung. Ein Strich erscheint, sobald der Stift abhebt.
+ */
+function SpiegelSchicht({ striche, hoehe }: { striche: Strich[]; hoehe: number }) {
+  return (
+    <svg className="heft-spiegel" viewBox={`0 0 ${BREITE} ${hoehe}`} preserveAspectRatio="none" aria-hidden data-testid="heft-spiegel">
+      {striche.map((s, k) =>
+        s.length === 2 ? <circle key={k} cx={s[0]} cy={s[1]} r={STIFT / 2} fill={TINTE} /> : <path key={k} d={strichPfad(s)} fill="none" stroke={TINTE} strokeWidth={STIFT} strokeLinecap="round" strokeLinejoin="round" />,
+      )}
+    </svg>
   );
 }
 

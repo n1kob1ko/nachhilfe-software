@@ -58,7 +58,7 @@ import {
   type Ablauf,
   type Auswertung,
 } from "./einheit-ablauf";
-import { alsHeft, gehtAlsHeft, getHeft, heftGeht, pruefeHeft } from "./heft";
+import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, pruefeHeft } from "./heft";
 import { activeLaptop } from "./laptop";
 import { merkeZuordnung, splitTopics, stoffVorschlag, topicTokens } from "./lehrplan";
 import type { LernpaketSchritt } from "./lernpakete";
@@ -1511,6 +1511,13 @@ export type LehrerSicht = {
   /** Wünsche ohne Aufgaben in der App */
   wunschOhne: string[];
   /**
+   * Für die Figur (components/biko/BikoFigur.tsx): „denkt“, solange Biko auf die KI wartet (der Stoff wird vorbereitet, neue
+   * Aufgaben entstehen, ein Heft wird gelesen), sonst „hoert-zu“ (Biko wartet auf das Kind oder auf die Lehrkraft).
+   */
+  lage: "hoert-zu" | "denkt";
+  /** Bikos neueste eigene Meldung im Protokoll: kommt eine neue, „spricht“ die Figur ein paar Sekunden */
+  sagt: Eintrag | null;
+  /**
    * Der Schritt der Erklärung, der gerade am Tablet steht, für die Lehrkraft zum Mitlesen: mit Folie, Frage und der erwarteten
    * Antwort (niko, 12.12.2026: „wo sehe ich die präsentation? warum sehe ich das nicht“; der Spiegel des Tablets zeigt keine Folien).
    */
@@ -1547,10 +1554,15 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
     else if (a.stufe === "stoff") status = d.warten ? "Der Stoff wird vorbereitet. Biko beginnt, sobald er fertig ist." : "Biko wartet auf den Stoff.";
     else status = "Biko arbeitet.";
   }
+  const eintraege = protokoll(unit.id);
+  const heft = z.an && a.stufe === "ueben" ? heftDerEinheit(unit.id) : null;
+  const denkt = z.an && !d.braucht && Boolean(d.entsteht || (a.stufe === "stoff" && d.warten) || heft?.status === "pruefen");
   return {
     an: z.an,
+    lage: denkt ? "denkt" : "hoert-zu",
+    sagt: z.an ? (eintraege.find((e) => e.art === "biko" || e.art === "braucht" || e.art === "hinweis") ?? null) : null,
     moeglich: bikoMoeglich(unit),
-    status, braucht: z.an ? d.braucht : null, protokoll: protokoll(unit.id), kostenEur: kostenDerEinheitUsd(unit.id) / budget().usdPerEur, endeUm: z.an ? d.endeUm : null, aufgehoert: z.an ? null : d.aufgehoert,
+    status, braucht: z.an ? d.braucht : null, protokoll: eintraege, kostenEur: kostenDerEinheitUsd(unit.id) / budget().usdPerEur, endeUm: z.an ? d.endeUm : null, aufgehoert: z.an ? null : d.aufgehoert,
     wuensche: z.an ? d.wuensche.map(wunschName) : [],
     wunschOffen: z.an ? d.wunschOffen.map((o) => ({ wort: o.wort, vorschlaege: o.vorschlaege.map((id) => ({ id, name: skillName(id) })) })) : [],
     wunschOhne: z.an ? d.wunschOhne : [],

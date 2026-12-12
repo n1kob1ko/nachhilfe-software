@@ -5,7 +5,7 @@ import { bikoUebernehmenAction } from "@/app/biko-actions";
 import { BikoBriefing } from "@/components/biko/BikoBriefing";
 import { LernzettelInhalt } from "@/components/Lernzettel";
 import { PageHeader, Pill, SectionTitle, formatDate } from "@/components/ui";
-import { requireTeacher } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { BIKO_STATUS_TEXT, getAuftrag, mitNamen, zettelMitNamen, type MaterialBiko } from "@/lib/biko";
 import { getMaterial } from "@/lib/materials";
 
@@ -15,9 +15,9 @@ const ton = { offen: "amber", abgeholt: "accent", fertig: "green", fehler: "red"
 
 /** Ein Auftrag an Biko: das Briefing oder der Lernzettel mit Zusammenfassung, „Für den Schüler übernehmen“. */
 export default async function BikoAuftragPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ fehler?: string; uebernommen?: string }> }) {
-  const teacher = await requireTeacher();
+  await requireAdmin();
   const a = getAuftrag(Number((await params).id));
-  if (!a || (!teacher.is_admin && a.teacher_id !== teacher.id)) notFound();
+  if (!a) notFound();
   const sp = await searchParams;
   const m = a.material_id ? getMaterial(a.material_id) : null;
   const e = a.art === "material" ? (a.ergebnis as MaterialBiko | null) : null;

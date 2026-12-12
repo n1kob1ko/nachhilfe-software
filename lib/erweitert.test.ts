@@ -28,9 +28,9 @@ test("Lehrkraft: 10 Kacheln Arbeit (mit Spiele testen und Phantombild-Vorlage), 
   assert.equal(verwaltung[1].items.find((i) => i.href === "/mehr/feedback")?.hint, "1 offen. Was Lehrkräfte melden: lesen, abhaken, weitergeben");
 
   for (const g of [lehrkraft, verwaltung]) assert.equal(new Set(hrefs(g)).size, hrefs(g).length, "keine Adresse doppelt");
-  // dieselben Seiten für beide, bis auf Export und Import (nur Verwaltung)
+  // dieselben Seiten für beide, bis auf Export, Import und Biko (nur Verwaltung; Biko seit 12.12.2026, lib/biko.ts `bikoFuer`)
   const nurVerwaltung = hrefs(verwaltung).filter((h) => !hrefs(lehrkraft).includes(h)).sort();
-  assert.deepEqual(nurVerwaltung, ["/export", "/mehr/import"]);
+  assert.deepEqual(nurVerwaltung, ["/export", "/mehr/biko", "/mehr/import"]);
   assert.deepEqual(hrefs(lehrkraft).filter((h) => !hrefs(verwaltung).includes(h)), []);
   assert.equal(hrefs(verwaltung).length, 31);
 });
