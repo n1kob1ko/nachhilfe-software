@@ -121,6 +121,8 @@ test("Heft and paper: the app checks the read answer itself, in either order and
   assert.equal(appUrteil(t, "x₁ = −1, x₂ = −9"), "richtig");
   assert.equal(appUrteil(t, "x1 = -9; x2 = -1"), "richtig");
   assert.equal(appUrteil(t, "−1 und −9"), "richtig");
+  assert.equal(appUrteil(t, "x₁ = –1, x₂ = –9"), "richtig", "read with a dash instead of a minus");
+  assert.equal(appUrteil(t, "x₁=-1 x₂=-9"), "richtig");
   assert.equal(appUrteil(t, "x = −1 oder x = −9"), "richtig");
   assert.equal(appUrteil(t, "L = {−9; −1}"), "richtig");
   assert.equal(appUrteil(t, "x₁ = −1, x₂ = 9"), "teilweise", "one of the two solutions");

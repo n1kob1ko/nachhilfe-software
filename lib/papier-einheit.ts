@@ -41,7 +41,7 @@ import { getMaterial, hatDatei } from "./materials";
 import { gradeMathTask } from "./math-task";
 import { punkteDerAufgaben } from "./probeschularbeit";
 import * as repo from "./repo";
-import { ALT_KLEINERE_LOESUNG, checkAnswer, falscheLuecken, parseNumber, reihenfolgeEgal, sameAnswer, type TaskDraft } from "./tasks";
+import { ALT_KLEINERE_LOESUNG, checkAnswer, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
 import { getUnit, touchUnit, type UnitView } from "./units";
 
 /** Ein Blatt, das in dieser Einheit auf Papier gelöst worden sein kann. `key`: „z12“ (Zuweisung) oder „u34“ (Übung, nicht gesendet). */
@@ -307,34 +307,6 @@ function auswahlIndex(options: string[], antwort: string): number {
 }
 
 /**
- * Die gelesenen Lösungen einer Gleichung als einzelne Zahlen: „x₁ = −1, x₂ = −9“, „−9; −1“, „x = −1 oder x = −9“, „L = {−9; −1}“.
- * null, wenn etwas davon keine Zahl ist („x₁,₂ = −5 ± 4“, Worte): dann zählt die Lesung.
- */
-function geleseneLoesungen(antwort: string): string[] | null {
-  const teile = antwort
-    .trim()
-    .replace(/^L\s*=\s*/i, "")
-    .replace(/[{}]/g, "")
-    .split(/\s*(?:;|\||\boder\b|\bund\b|,\s+|\s+(?=x\s*[_₀-₉0-9]*\s*=))\s*/)
-    .map((x) => x.replace(/^.*=\s*/, "").trim())
-    .filter(Boolean);
-  return teile.length && teile.every((x) => parseNumber(x) !== null) ? teile : null;
-}
-
-/** Die Lösungen einer Gleichung in jeder Reihenfolge: alle da = richtig, keine = falsch, ein Teil = teilweise; nicht als Zahlen lesbar = null. */
-function urteilLoesungen(task: Pick<TaskDraft, "type" | "data" | "answer" | "errorMap">, antwort: string): AppUrteil {
-  const blanks = task.answer.blanks!;
-  let werte = geleseneLoesungen(antwort);
-  if (!werte) return null;
-  // eine Doppellösung steht oft nur einmal da („x = 3“)
-  const eineZahl = blanks.every((b) => b.every((alt) => blanks[0].some((x) => sameAnswer(alt, x, "value"))));
-  if (werte.length === 1 && eineZahl) werte = blanks.map(() => werte![0]);
-  if (werte.length !== blanks.length) return null;
-  const falsch = falscheLuecken(blanks, werte, (g, alt) => sameAnswer(g, alt, task.answer.mode ?? "value"), true).length;
-  return falsch === 0 ? "richtig" : falsch === blanks.length ? "falsch" : "teilweise";
-}
-
-/**
  * Was die App selbst zur gelesenen Antwort sagt, wo sie es kann: akzeptierte Antworten und Zahlen (wie am Gerät), eine
  * Auswahl, eine einzelne Lücke, die Lösungen einer Gleichung in jeder Reihenfolge, der Rechenweg (lib/math-task.ts mit den gelesenen Zeilen). Sonst null: dann zählt die Lesung,
  * und die Lehrkraft sieht sie in der Vorschau.
@@ -354,7 +326,7 @@ export function appUrteil(task: Pick<TaskDraft, "type" | "data" | "answer" | "er
       const i = auswahlIndex(task.data.options, antwort);
       return i < 0 ? null : ja(checkAnswer(task, String(i)).correct);
     }
-    if (a.blanks && reihenfolgeEgal(task)) return urteilLoesungen(task, antwort);
+    if (a.blanks && reihenfolgeEgal(task)) return loesungenUrteil(task, antwort);
     if (a.blanks) return a.blanks.length === 1 && !a.maxWords && !task.data.editing && !task.data.wortliste && !a.teilpunkte ? ja(checkAnswer(task, JSON.stringify([antwort.trim()])).correct) : null;
     if (a.accepted?.length) return ja(checkAnswer(task, antwort.trim()).correct);
   } catch {
