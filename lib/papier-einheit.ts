@@ -41,7 +41,7 @@ import { getMaterial, hatDatei } from "./materials";
 import { gradeMathTask } from "./math-task";
 import { punkteDerAufgaben } from "./probeschularbeit";
 import * as repo from "./repo";
-import { checkAnswer, type TaskDraft } from "./tasks";
+import { ALT_KLEINERE_LOESUNG, checkAnswer, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
 import { getUnit, touchUnit, type UnitView } from "./units";
 import { heftAngabe, KI_HINWEIS_HEFT, zeichnenDer } from "./zeichnen";
 
@@ -86,6 +86,22 @@ function punkteVon(w: repo.Worksheet, tasks: repo.Task[]): Map<number, number | 
   return new Map(rows.map((r) => [r.id, r.points]));
 }
 
+const REIHENFOLGE_EGAL = "Die Reihenfolge der Lösungen ist egal: beide Lösungen in jeder Reihenfolge sind richtig.";
+
+/** Die Angabe einer Aufgabe für die Lesung und die Vorschau; eine ältere Aufgabe verlangt dabei nicht mehr „die kleinere Lösung“ zuerst. */
+export function angabeFuerLesung(t: Pick<TaskDraft, "prompt" | "data">): string {
+  return frageText({ ...t, prompt: t.prompt.replace(` ${ALT_KLEINERE_LOESUNG}`, "").replace(ALT_KLEINERE_LOESUNG, "") });
+}
+
+/**
+ * Die Lösung einer Aufgabe für die Lesung und die Vorschau. Sind die Lücken die Lösungen einer Gleichung, steht dabei, dass
+ * ihre Reihenfolge egal ist: sonst liest die KI „x₁ = −1, x₂ = −9“ gegen „x₁ = −9, x₂ = −1“ als teilweise richtig (niko, 12.12.2026).
+ */
+export function loesungFuerLesung(t: Pick<TaskDraft, "prompt" | "answer" | "data" | "solution" | "solutionSteps">): string {
+  const l = loesungText(t);
+  return reihenfolgeEgal(t) ? `${l}\n${REIHENFOLGE_EGAL}` : l;
+}
+
 function blattAus(w: repo.Worksheet, student: repo.Student, art: PapierBlatt["art"], am: string, assignmentId: number | null): PapierBlatt | null {
   if (w.archived_at) return null;
   // never the sheet of another student
@@ -98,7 +114,7 @@ function blattAus(w: repo.Worksheet, student: repo.Student, art: PapierBlatt["ar
     .map((t, i) => ({ t, nr: String(i + 1) }))
     .filter(({ t }) => !fertig.has(t.id))
     // an own Probeschularbeit keeps the numbers of its sheet („1a“), so the reading finds them on the photo
-    .map(({ t, nr }) => ({ taskId: t.id, nr: t.data.nummer?.trim() || nr, aufgabe: frageText(t), loesung: loesungText(t), max: punkte.get(t.id) ?? null, skillId: t.skillId }));
+    .map(({ t, nr }) => ({ taskId: t.id, nr: t.data.nummer?.trim() || nr, aufgabe: angabeFuerLesung(t), loesung: loesungFuerLesung(t), max: punkte.get(t.id) ?? null, skillId: t.skillId }));
   if (!aufgaben.length) return null;
   return { key: assignmentId ? `z${assignmentId}` : `u${w.id}`, worksheetId: w.id, assignmentId, titel: blattTitel(w, student), art, am, aufgaben, schonFertig: fertig.size };
 }
@@ -293,10 +309,10 @@ function auswahlIndex(options: string[], antwort: string): number {
 
 /**
  * Was die App selbst zur gelesenen Antwort sagt, wo sie es kann: akzeptierte Antworten und Zahlen (wie am Gerät), eine
- * Auswahl, eine einzelne Lücke, der Rechenweg (lib/math-task.ts mit den gelesenen Zeilen). Sonst null: dann zählt die Lesung,
+ * Auswahl, eine einzelne Lücke, die Lösungen einer Gleichung in jeder Reihenfolge, der Rechenweg (lib/math-task.ts mit den gelesenen Zeilen). Sonst null: dann zählt die Lesung,
  * und die Lehrkraft sieht sie in der Vorschau.
  */
-export function appUrteil(task: Pick<TaskDraft, "type" | "data" | "answer" | "errorMap">, antwort: string, weg: string[] = []): AppUrteil {
+export function appUrteil(task: Pick<TaskDraft, "type" | "data" | "answer" | "errorMap"> & { prompt?: string }, antwort: string, weg: string[] = []): AppUrteil {
   const a = task.answer;
   if (!antwort.trim() && !weg.some((z) => z.trim())) return null;
   const ja = (c: boolean | null | undefined): AppUrteil => (c === true ? "richtig" : c === false ? "falsch" : null);
@@ -311,6 +327,7 @@ export function appUrteil(task: Pick<TaskDraft, "type" | "data" | "answer" | "er
       const i = auswahlIndex(task.data.options, antwort);
       return i < 0 ? null : ja(checkAnswer(task, String(i)).correct);
     }
+    if (a.blanks && reihenfolgeEgal(task)) return loesungenUrteil(task, antwort);
     if (a.blanks) return a.blanks.length === 1 && !a.maxWords && !task.data.editing && !task.data.wortliste && !a.teilpunkte ? ja(checkAnswer(task, JSON.stringify([antwort.trim()])).correct) : null;
     if (a.accepted?.length) return ja(checkAnswer(task, antwort.trim()).correct);
   } catch {
