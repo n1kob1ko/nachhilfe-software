@@ -2,17 +2,15 @@ import { Camera, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Pr
 import Link from "next/link";
 import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { BikoFigur } from "@/components/biko/BikoFigur";
 import { FormKnopf } from "@/components/FormKnopf";
 import { SchuelerDeck } from "@/components/praesentation/SchuelerDeck";
 import { euroKlein } from "@/lib/ai/einheit-budget";
 import { aiEnabled } from "@/lib/ai";
 import { lehrerSicht, type Eintrag } from "@/lib/biko-unterricht";
-import { uebenStand } from "@/lib/einheit-ablauf";
-import { heftDerEinheit, type Heft } from "@/lib/heft";
 import { deckUrl, praesentationsOrigin } from "@/lib/praesentation-host";
 import { dateienDa, getPraesentation, listPraesentationen } from "@/lib/praesentationen";
 import type { UnitView } from "@/lib/units";
-import { HeftLive } from "./HeftLive";
 
 /** Aufträge zum Antippen, ohne zu schreiben (dieselben Worte versteht Biko auch getippt und ohne KI). */
 const KURZ = ["Wie läuft es?", "Weiter", "Noch einmal erklären", "Zu den Übungen", "Lernspiele"];
@@ -26,12 +24,9 @@ const uhr = (iso: string) => new Date(iso).toLocaleTimeString("de-AT", { hour: "
  * hängt, was du geschrieben hast) und in einem Satz, wie man Biko bedient. Alles hier sieht nur die Lehrkraft. Braucht Biko die Lehrkraft, steht der Grund oben in Gelb, und die Karte des geführten Ablaufs darunter
  * zeigt den Knopf dazu.
  */
-export function BikoKarte({ unit }: { unit: UnitView }) {
+export function BikoKarte({ unit, darf = true }: { unit: UnitView; darf?: boolean }) {
   const s = lehrerSicht(unit);
   const name = unit.student_name.split(" ")[0];
-  // das Heft der Übung, die gerade am Tablet ist: solange Biko führt, steht die Karte „Üben“ nicht da, also zeigt Biko es selbst
-  const heft = s.an && !s.braucht && !s.erklaert ? heftDerEinheit(unit.id) : null;
-  const heftLaeuft = heft && heft.status === "schreibt" && heft.assignmentId === uebenStand(unit.id).letzte?.assignmentId ? heft : null;
   if (!s.an) {
     const geht = "ok" in s.moeglich;
     return (
@@ -44,7 +39,7 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
             </span>
           </p>
         )}
-        <img src="/brand/biko.svg" width={44} height={44} alt="" className="shrink-0 select-none" draggable={false} />
+        <BikoFigur groesse={52} />
         <div className="min-w-0 flex-1 basis-[240px]">
           <p className="text-[15.5px] font-semibold">Biko unterrichten lassen</p>
           <p className="text-[14px] text-ink-2">
@@ -70,7 +65,7 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
     <section className="panel grid gap-4 px-5 py-5 sm:px-7 sm:py-6" aria-label="Biko unterrichtet" data-testid="biko-karte">
       <AutoRefresh seconds={4} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <img src="/brand/biko.svg" width={56} height={56} alt="" className="shrink-0 select-none" draggable={false} />
+        <BikoFigur lage={s.lage} sagt={s.sagt} groesse={84} />
         <div className="min-w-0 flex-1 basis-[220px]">
           <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">Biko unterrichtet</h2>
           <p className="mt-0.5 text-[15.5px] text-ink-2" aria-live="polite" data-testid="biko-status">
@@ -89,7 +84,8 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
         </p>
       )}
       {s.erklaert && <AmTablet e={s.erklaert} name={name} />}
-      {heftLaeuft && <HeftAmTablet heft={heftLaeuft} name={name} />}
+      {darf && (
+      <>
       <form action={bikoSchreibAction.bind(null, unit.id)} className="grid gap-2" data-testid="biko-schreiben">
         <label htmlFor={`biko-schreiben-${unit.id}`} className="text-[15px] font-semibold">
           Schreib Biko, was zu tun ist
@@ -159,6 +155,13 @@ export function BikoKarte({ unit }: { unit: UnitView }) {
           Zu {s.wunschOhne.map((w) => `„${w}“`).join(", ")} hat die App keine fertigen Aufgaben. Dafür „Neuen Stoff hochladen“ tippen und es dort hineinschreiben: daraus entstehen Erklärung und Übungen, und Biko nimmt sie von selbst.
         </p>
       )}
+      </>
+      )}
+      {!darf && (
+        <p className="text-[14.5px] text-ink-2" data-testid="biko-nur-verwaltung">
+          Die Verwaltung hat Biko in dieser Einheit eingeschaltet. Mit „Biko stoppen“ führst du wieder selbst.
+        </p>
+      )}
       <Protokoll eintraege={s.protokoll} />
       <p className="text-[13.5px] text-ink-3">
         {s.endeUm ? `Biko arbeitet bis zum geplanten Ende um ${uhr(s.endeUm)} und hört dann auf.` : "Biko hört auf, wenn alles von heute geübt ist."} Die Einheit beendest du selbst. „Biko stoppen“ hält Biko sofort an, die Einheit läuft
@@ -215,22 +218,6 @@ function PraesWahl({ unit, name, laeuft }: { unit: UnitView; name: string; laeuf
         Aus Mehr › Präsentationen. {name} sieht am Tablet Folie für Folie mit dem Vortragstext zum Lesen; steht auf einer Folie eine Frage, tippt {name} die Antwort. Das Tablet beginnt bei der ersten Folie.
       </p>
     </form>
-  );
-}
-
-/** Während im Heft geschrieben wird: die Aufgaben mit dem, was bisher mit dem Stift dasteht (components/einheit/HeftLive.tsx). */
-function HeftAmTablet({ heft, name }: { heft: Heft; name: string }) {
-  return (
-    <div className="grid gap-3 rounded-2xl border border-line px-4 py-4" data-testid="biko-heft">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase">Gerade am Tablet von {name}: Heft</span>
-        <span className="num text-[13.5px] text-ink-2">
-          {heft.aufgaben.length} {heft.aufgaben.length === 1 ? "Aufgabe" : "Aufgaben"}
-        </span>
-      </p>
-      <p className="text-[17px] leading-snug font-semibold">{heft.titel}</p>
-      <HeftLive heft={heft} name={name} />
-    </div>
   );
 }
 

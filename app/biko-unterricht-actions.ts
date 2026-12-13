@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTeacher } from "@/lib/auth";
+import { NUR_VERWALTUNG, bikoFuer } from "@/lib/biko";
 import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, nimmPraesentation, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
 import { deviceContext } from "@/lib/device-context";
 import { canManageUnit, getUnit } from "@/lib/units";
@@ -19,12 +20,21 @@ async function meineEinheit(unitId: number) {
   return unit;
 }
 
+/**
+ * Biko gibt es nur für die Verwaltung (niko, 12.12.2026: „Biko nur Verwalter Profil“; lib/biko.ts `bikoFuer`): einschalten,
+ * Biko schreiben, eine Präsentation geben, neuen Stoff hochladen. „Biko stoppen“ darf jede Lehrkraft der Einheit.
+ */
+async function meineEinheitMitBiko(unitId: number) {
+  const unit = await meineEinheit(unitId);
+  const t = await requireTeacher();
+  if (!bikoFuer(t)) redirect(`/einheiten/${unitId}?ablauf=${encodeURIComponent(NUR_VERWALTUNG)}`);
+  return unit;
+}
+
 /** „Biko unterrichten lassen“: Biko beginnt dort, wo der geführte Ablauf steht. */
 export async function bikoAnAction(unitId: number) {
-  await meineEinheit(unitId);
-  // Stufe 1: den Schalter hat vorerst nur die Verwaltung (components/einheit/Gefuehrt.tsx)
-  const t = await requireTeacher();
-  const out = t.is_admin ? schalteEin(unitId) : { fehler: "Biko unterrichten lassen kann vorerst nur die Verwaltung." };
+  await meineEinheitMitBiko(unitId);
+  const out = schalteEin(unitId);
   if ("ok" in out) await takt(unitId);
   revalidatePath(`/einheiten/${unitId}`);
   redirect("fehler" in out ? `/einheiten/${unitId}?ablauf=${encodeURIComponent(out.fehler)}` : `/einheiten/${unitId}`);
@@ -43,7 +53,7 @@ export async function bikoAusAction(unitId: number) {
  * Üben, „weiter“, „wie läuft es?“ … Biko antwortet im Protokoll der Karte; am Tablet erscheint davon nichts.
  */
 export async function bikoSchreibAction(unitId: number, formData: FormData) {
-  await meineEinheit(unitId);
+  await meineEinheitMitBiko(unitId);
   const t = await requireTeacher();
   const text = String(formData.get("kurz") || formData.get("nachricht") || "").trim();
   if (text && bikoAn(unitId)) await schreibBiko(unitId, text, t.id);
@@ -56,7 +66,7 @@ export async function bikoSchreibAction(unitId: number, formData: FormData) {
  * Einheit, Biko geht sie am Tablet Folie für Folie durch.
  */
 export async function bikoPraesentationAction(unitId: number, formData: FormData) {
-  await meineEinheit(unitId);
+  await meineEinheitMitBiko(unitId);
   const t = await requireTeacher();
   const id = Number(formData.get("praes"));
   if (Number.isInteger(id) && id > 0 && bikoAn(unitId)) await nimmPraesentation(unitId, id, t.id);
@@ -66,7 +76,7 @@ export async function bikoPraesentationAction(unitId: number, formData: FormData
 
 /** „Neuen Stoff hochladen“ auf Bikos Karte: darunter erscheint die Karte zum Hochladen; Biko nimmt den Stoff, sobald er fertig ist. */
 export async function bikoNeuerStoffAction(unitId: number) {
-  await meineEinheit(unitId);
+  await meineEinheitMitBiko(unitId);
   if (bikoAn(unitId)) await neuerStoff(unitId);
   revalidatePath(`/einheiten/${unitId}`);
   redirect(`/einheiten/${unitId}#ablauf-stoff`);
@@ -74,7 +84,7 @@ export async function bikoNeuerStoffAction(unitId: number) {
 
 /** Ein Vorschlag zu einem unsicheren Wunsch ist angetippt; `skillId` leer = „keines davon“. */
 export async function bikoWunschWahlAction(unitId: number, wort: string, skillId: string) {
-  await meineEinheit(unitId);
+  await meineEinheitMitBiko(unitId);
   const t = await requireTeacher();
   if (bikoAn(unitId)) await waehleWunsch(unitId, wort, skillId || null, t.id);
   revalidatePath(`/einheiten/${unitId}`);

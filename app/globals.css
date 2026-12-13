@@ -2534,3 +2534,46 @@ html [data-sonner-toast].meldung[data-type="error"] {
 .schueler-spiegel .replayer-mouse:not(.touch-device) {
   display: none;
 }
+
+/* Heft am Tablet: die Striche als SVG über der Zeichenfläche, nur für die Kopie in „Bildschirm von …“ der Lehrkraft
+   (components/device/Heft.tsx `SpiegelSchicht`). Am Tablet unsichtbar; die Kopie blendet sie ein. */
+.heft-spiegel {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Biko im Anzug (components/biko/BikoFigur.tsx): ein runder Ausschnitt, darin das Standbild und drei Schleifen übereinander;
+   sichtbar ist die Schleife, die zur Lage passt. Der helle Grund gehört zum Bild und bleibt auch im dunklen Modus. */
+.biko-figur {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff7ec;
+  box-shadow: 0 0 0 1px var(--line);
+  user-select: none;
+}
+.biko-figur img,
+.biko-figur video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.28) translateY(4%);
+  pointer-events: none;
+}
+.biko-figur video {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+.biko-figur[data-zeigt="hoert-zu"] video[data-art="hoert-zu"],
+.biko-figur[data-zeigt="denkt"] video[data-art="denkt"],
+.biko-figur[data-zeigt="spricht"] video[data-art="spricht"] {
+  opacity: 1;
+}

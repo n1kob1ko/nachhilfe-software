@@ -158,19 +158,28 @@ darunter das Protokoll als Gespräch, das Neueste oben (was Biko gezeigt und ges
 es beurteilt wurde, gelb: wo es hängt, umrandet: was die Lehrkraft geschrieben hat), bis wann Biko arbeitet und was die KI in
 dieser Einheit bisher gekostet hat. Sie lädt sich alle paar Sekunden neu.
 
-**Das Heft zum Mitlesen (12.12.2026).** Rechnet das Kind im Heft, steht in der Karte „Gerade am Tablet: Heft“: jede Aufgabe
-mit dem, was bisher mit dem Stift dasteht (components/einheit/HeftLive.tsx, lib/heft-bild.ts), auf demselben karierten oder
-linierten Papier wie am Tablet, ein paar Sekunden nach dem Stift. Bis dahin war das Heft erst nach „Fertig“ zu sehen, und
-auch „Bildschirm von …“ zeigt keine Stiftstriche (der Spiegel überträgt keine Zeichenflächen). Das Tablet speichert die
-Striche ohnehin kurz nach jedem Strich; das Bild entsteht aus diesen gespeicherten Strichen, es kostet keine KI und ändert
-am Tablet nichts. Ohne Biko steht dasselbe in der Karte „… rechnet im Heft“ des geführten Ablaufs.
+**Das Heft im Fenster „Bildschirm von …“ (12.12.2026).** Rechnet das Kind im Heft, zeigt das Fenster „Bildschirm von …“
+die Stiftschrift mit: jeder Strich erscheint, sobald der Stift abhebt. Der Spiegel überträgt die Seite als Elemente, eine
+Zeichenfläche bliebe dort leer; darum liegen die Striche am Tablet zusätzlich als unsichtbares SVG über der Zeichenfläche
+(components/device/Heft.tsx `SpiegelSchicht`, `.heft-spiegel`), und die Kopie der Lehrkraft blendet es ein
+(components/device/SchuelerBildschirm.tsx). Am Tablet ändert sich nichts. In Bikos Karte steht das Heft nicht (niko: „sonst
+steht viel zu viel da“); eine Box dort gab es nur wenige Minuten am 12.12.
+
+**Die Figur.** Biko im Anzug (components/biko/BikoFigur.tsx, Bilder in public/brand/biko/, verkleinerte Kopien von /chef
+im Biko-Bot; die Originale liegen dort unter bilder/biko/chef/). Drei stumme Schleifen von 3 Sekunden: **hört zu**
+(Biko wartet auf das Kind oder auf die Lehrkraft), **denkt** (Biko wartet auf die KI: der Stoff wird vorbereitet, neue
+Aufgaben entstehen, ein Heft wird gelesen; `lehrerSicht().lage`), **spricht** (eine neue Meldung von Biko steht im
+Protokoll, 3 bis 8 Sekunden je nach Länge). Bei „weniger Bewegung“ am Gerät bleibt das Standbild. Dieselbe Figur steht
+beim Tagesbriefing (Heute, Erweitert › Biko); dort denkt Biko, solange er am Briefing schreibt.
 
 - **„Biko stoppen“** (bis 12.12.2026 „Übernehmen“) schaltet Biko sofort aus. Der Ablauf steht genau dort, wo Biko war, mit
   den gewohnten Knöpfen; die Einheit läuft weiter.
 - **„Biko starten“** macht dort weiter. Das Protokoll bleibt.
 - „Einheit beenden“ beendet auch Biko. Biko selbst beendet die Einheit nie.
 - Hat Biko von selbst aufgehört, steht der Grund blau über der Zeile „Biko unterrichten lassen“.
-- Den Schalter sieht vorerst nur die Verwaltung.
+- **Biko gibt es nur für die Verwaltung** (niko, 12.12.2026: „Biko nur Verwalter Profil“; lib/biko.ts `bikoFuer`). Eine
+  Lehrkraft ohne diese Rolle sieht den Schalter nicht. Hat die Verwaltung Biko in ihrer Einheit eingeschaltet, sieht sie
+  nur den Stand, „Biko stoppen“ und das Protokoll; schreiben, Präsentation und Stoff gehen nur mit der Rolle.
 
 ## Zeit
 

@@ -1,4 +1,5 @@
 import { CalendarClock, ListChecks } from "lucide-react";
+import { BikoFigur } from "@/components/biko/BikoFigur";
 import { mitNamen, type BikoAuftrag, type BriefingBiko } from "@/lib/biko";
 
 /**
@@ -11,7 +12,10 @@ export function BikoBriefing({ a, kompakt = false }: { a: BikoAuftrag; kompakt?:
   const n = (t: string) => mitNamen(t, a.zuordnung);
   return (
     <div className="grid gap-4" data-testid="biko-briefing">
-      {b.ueberblick && <p className="text-[15px] leading-relaxed">{n(b.ueberblick)}</p>}
+      <div className="flex items-center gap-3.5">
+        <BikoFigur groesse={kompakt ? 52 : 64} />
+        {b.ueberblick && <p className="min-w-0 flex-1 text-[15px] leading-relaxed">{n(b.ueberblick)}</p>}
+      </div>
       {b.hinweise.length > 0 && (
         <ul className="grid gap-1.5 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent">
           {b.hinweise.map((h, i) => (

@@ -6,7 +6,7 @@ import { analyzeMaterialAction, classifyMaterialAction, deleteMaterialAction, se
 import { Info } from "@/components/Info";
 import { PageHeader, Pill, Reveal, SectionTitle, formatDate } from "@/components/ui";
 import { aiEnabled } from "@/lib/ai";
-import { BIKO_STATUS_TEXT, bikoAn, listAuftraege, mitNamen } from "@/lib/biko";
+import { BIKO_STATUS_TEXT, bikoAn, bikoFuer, listAuftraege, mitNamen } from "@/lib/biko";
 import { requireTeacher } from "@/lib/auth";
 import { DIFFICULTIES } from "@/lib/curriculum";
 import { alleFachNamen, fachNamen } from "@/lib/faecher";
@@ -40,7 +40,7 @@ const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)
  * Claude (suggestions only) and taking over checked tasks into the library.
  */
 export default async function MaterialPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params> }) {
-  await requireTeacher();
+  const teacher = await requireTeacher();
   const m = getMaterial(Number((await params).id));
   if (!m) notFound();
   // Ein Druckblatt hat keine Datei und keine Herkunft: Diese Seite ist für Uploads. Das Blatt öffnet
@@ -341,6 +341,8 @@ export default async function MaterialPage({ params, searchParams }: { params: P
         </section>
       </div>
 
+      {/* Biko gibt es nur für die Verwaltung (lib/biko.ts `bikoFuer`) */}
+      {bikoFuer(teacher) && (
       <section id="biko" aria-label="Biko" className="mb-10 max-w-[760px] scroll-mt-24">
         <SectionTitle>
           <span>
@@ -395,6 +397,7 @@ export default async function MaterialPage({ params, searchParams }: { params: P
           </form>
         )}
       </section>
+      )}
 
       <section id="uebernehmen" aria-label="Aufgabe in die Bibliothek" className="mb-10 max-w-[760px] scroll-mt-24">
         <SectionTitle>Aufgabe in die Bibliothek</SectionTitle>

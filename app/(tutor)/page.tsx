@@ -10,7 +10,7 @@ import { TestsInSichtListe } from "@/components/heute/TestsInSicht";
 import { TodoListe } from "@/components/heute/TodoListe";
 import { Avatar } from "@/components/Art";
 import { BikoBriefing } from "@/components/biko/BikoBriefing";
-import { briefingHeute } from "@/lib/biko";
+import { bikoFuer, briefingHeute } from "@/lib/biko";
 import { Restzeit } from "@/components/Elapsed";
 import { Empty, MasteryBar, TrendBadge, formatTime } from "@/components/ui";
 import { requireTeacher } from "@/lib/auth";
@@ -100,8 +100,8 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
   const woche = meineWoche(teacher.id, now);
   const fortschritt = schuelerFortschritt(teacher.id, now.getTime());
   const tests = testsInSicht(teacher.id, now);
-  // das Tagesbriefing von Biko (lib/biko.ts), nur wenn es für heute fertig ist
-  const biko = briefingHeute(teacher.id, now);
+  // das Tagesbriefing von Biko (lib/biko.ts), nur für die Verwaltung und nur wenn es für heute fertig ist
+  const biko = bikoFuer(teacher) ? briefingHeute(teacher.id, now) : null;
 
   return (
     <>

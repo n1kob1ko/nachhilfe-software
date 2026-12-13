@@ -2,8 +2,9 @@ import Link from "next/link";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { bikoBriefingNeuAction } from "@/app/biko-actions";
 import { BikoBriefing } from "@/components/biko/BikoBriefing";
+import { BikoFigur } from "@/components/biko/BikoFigur";
 import { Empty, PageHeader, Pill, SectionTitle, formatDate, formatTime } from "@/components/ui";
-import { requireTeacher } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { BIKO_STATUS_TEXT, bikoAn, briefingAb, briefingHeute, letzterAbruf, listAuftraege, mitNamen, type BikoAuftrag, type MaterialBiko } from "@/lib/biko";
 import { getMaterial } from "@/lib/materials";
 
@@ -17,12 +18,13 @@ const dollar = (x: number) => `${x.toFixed(2).replace(".", ",")} $`;
  * lassen“), darunter die Aufträge: Briefings und Lernzettel aus Dokumenten. Die Verwaltung sieht alle Aufträge.
  */
 export default async function BikoPage({ searchParams }: { searchParams: Promise<{ fehler?: string; neu?: string }> }) {
-  const teacher = await requireTeacher();
+  // nur die Verwaltung (lib/biko.ts `bikoFuer`)
+  const teacher = await requireAdmin();
   const sp = await searchParams;
   const an = bikoAn();
   const abruf = letzterAbruf();
   const heute = briefingHeute(teacher.id);
-  const liste = listAuftraege({ teacherId: teacher.is_admin ? undefined : teacher.id, limit: 40 });
+  const liste = listAuftraege({ limit: 40 });
   return (
     <>
       <PageHeader
@@ -66,10 +68,14 @@ export default async function BikoPage({ searchParams }: { searchParams: Promise
         </SectionTitle>
         {heute?.status === "fertig" ? (
           <BikoBriefing a={heute} />
-        ) : heute ? (
-          <p className="text-[15px] text-ink-2">{heute.status === "fehler" ? `Das hat nicht geklappt: ${heute.fehler}` : `${BIKO_STATUS_TEXT[heute.status]}.`}</p>
         ) : (
-          <p className="text-[15px] text-ink-2">Noch keins. Biko schreibt es ab {briefingAb()} Uhr, wenn heute jemand eingeplant ist.</p>
+          <div className="flex items-center gap-3.5">
+            {/* Biko denkt, solange er am Briefing schreibt */}
+            <BikoFigur groesse={64} lage={heute && (heute.status === "offen" || heute.status === "abgeholt") ? "denkt" : "hoert-zu"} />
+            <p className="min-w-0 flex-1 text-[15px] text-ink-2">
+              {heute ? (heute.status === "fehler" ? `Das hat nicht geklappt: ${heute.fehler}` : `${BIKO_STATUS_TEXT[heute.status]}.`) : `Noch keins. Biko schreibt es ab ${briefingAb()} Uhr, wenn heute jemand eingeplant ist.`}
+            </p>
+          </div>
         )}
       </section>
 

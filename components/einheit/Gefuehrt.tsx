@@ -59,7 +59,6 @@ import {
   type TextFehler,
 } from "@/lib/einheit-ablauf";
 import { gehtAlsHeft, heftDerEinheit, stiftGeht, type Heft } from "@/lib/heft";
-import { HeftLive } from "./HeftLive";
 import { textUebungPlan } from "@/lib/text-uebung";
 import { heftInfo, heftLaufZumText, heftMoeglich } from "@/lib/uebungsheft";
 import { getLernpaket, type LernpaketMitSchritten } from "@/lib/lernpakete";
@@ -97,7 +96,8 @@ const SCHREIB_FAECHER = new Set(["Deutsch", "Englisch"]);
 export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko = false }: { unit: UnitView; student: repo.Student; folien: number | null; stoffHand?: boolean; biko?: boolean }) {
   const a = leseAblauf(unit.id);
   // „Biko unterrichtet“ (lib/biko-unterricht.ts): ist Biko an, steht seine Karte oben, und die Karte der Stufe kommt nur, wenn
-  // Biko die Lehrkraft braucht (Weg wählen, Stoff hochladen). Den Schalter sieht vorerst nur die Verwaltung (`biko`).
+  // Biko die Lehrkraft braucht (Weg wählen, Stoff hochladen). Biko gibt es nur für die Verwaltung (`biko`, lib/biko.ts `bikoFuer`): alle anderen sehen den Schalter nicht, und hat die Verwaltung
+  // Biko in ihrer Einheit eingeschaltet, nur den Stand, „Biko stoppen“ und das Protokoll.
   const b = leseBiko(unit.id);
   const bikoFuehrt = b.an && !b.daten.braucht;
   const name = first(student.name);
@@ -153,7 +153,7 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko 
         </p>
       )}
 
-      {b.an && <BikoKarte unit={unit} />}
+      {b.an && <BikoKarte unit={unit} darf={biko} />}
 
       {!bikoFuehrt && a.stufe === "start" && <StartKarte unit={unit} name={name} faecher={student.subjects} mitFahrplan={Boolean(fahrplan)} />}
       {!bikoFuehrt && a.stufe === "kurztest" && <KurztestKarte unit={unit} a={a} name={name} />}
@@ -162,7 +162,7 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko 
       {!bikoFuehrt && a.stufe === "ueben" && <UebenKarte unit={unit} a={a} name={name} mitFahrplan={Boolean(fahrplan)} />}
       {!bikoFuehrt && a.stufe === "schluss" && <SchlussKarte unit={unit} name={name} />}
 
-      {!b.an && (biko || b.anSeit) && <BikoKarte unit={unit} />}
+      {!b.an && biko && <BikoKarte unit={unit} />}
 
       <form action={ansichtAction.bind(null, unit.id, true)} className="border-t border-line pt-2">
         <button className="treffer mx-auto flex min-h-[44px] items-center gap-2 text-[14.5px] text-ink-2 hover:text-ink" data-testid="mehr-werkzeuge">
@@ -1238,10 +1238,9 @@ function HeftKarte({ unit, name, heft }: { unit: UnitView; name: string; heft: H
       {heft.status === "schreibt" ? (
         <>
           <p className="text-[16px] leading-relaxed text-ink-2">
-            {name} schreibt frei mit dem Stift. Wenn {name} auf „Fertig“ tippt, prüft die KI alle Aufgaben auf einmal. Du musst nichts tun.
+            {name} schreibt frei mit dem Stift. Wenn {name} auf „Fertig“ tippt, prüft die KI alle Aufgaben auf einmal. Du musst nichts tun. Was {name} schreibt, siehst du in „Bildschirm von {name}“.
           </p>
-          <HeftLive heft={heft} name={name} />
-          <AutoRefresh seconds={5} />
+          <AutoRefresh seconds={8} />
         </>
       ) : heft.status === "pruefen" ? (
         <>

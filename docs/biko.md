@@ -16,6 +16,13 @@ und über die KI der App, ohne diesen Server.
 | Tagesbriefing | ab 6 Uhr (Wien, `BIKO_BRIEFING_UHR`), je Lehrkraft mit Terminen heute einmal | Karte „Briefing von Biko“ auf Heute, Erweitert › Biko, „Neu schreiben lassen“ |
 | Lernzettel aus einem Dokument | wenn die Lehrkraft beim Material „An Biko geben“ tippt (Schüler wählen, Haken „keine Namen“) | Zusammenfassung für die Lehrkraft und Lernzettel unter Erweitert › Biko; „Für … übernehmen“ legt ihn in die Schüler-App (Deine Unterlagen) und zum Drucken |
 
+## Nur für die Verwaltung
+
+Seit 12.12.2026 (niko: „Biko nur Verwalter Profil“) gibt es Biko nur für Konten mit der Rolle Verwaltung (`bikoFuer` in
+lib/biko.ts): das Briefing auf Heute, Erweitert › Biko, „An Biko geben“ auf der Materialseite. Für Lehrkräfte ohne die
+Rolle entsteht kein Briefing mehr, die Seiten führen zurück zu Heute, und ein Auftrag, der für sie noch offen war, wird
+beim nächsten Abruf verworfen. Dasselbe gilt für „Biko unterrichtet“ (docs/biko-unterricht.md).
+
 ## Namen
 
 Die App baut jeden Text für Biko selbst (`lib/biko.ts`) und speichert ihn genau so (`biko_auftraege.anfrage`):
