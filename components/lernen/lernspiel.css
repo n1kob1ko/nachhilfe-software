@@ -3370,3 +3370,41 @@
     transition: none;
   }
 }
+
+/* „Zuerst lesen“: der Lernzettel zu den Spielkarten (components/lernen/StoffWahl.tsx, lib/spielkarten-lernzettel.ts) */
+.ls-lesen {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ls-on);
+  text-align: left;
+  text-decoration: none;
+}
+.ls-lesen:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+.ls-lesen:focus-visible {
+  outline: 3px solid var(--ls-gold);
+  outline-offset: 2px;
+}
+.ls-lesen > span {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+.ls-lesen b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+}
+.ls-lesen small {
+  color: var(--ls-on-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}

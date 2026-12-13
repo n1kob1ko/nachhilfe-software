@@ -19,7 +19,7 @@ import { federGeloescht, federSchluessel, federSichtbar, federStand } from "@/li
 import { hatEndlos, istSpielArt, torTauglich, type SpielArt } from "@/lib/lernspiele-typen";
 import { wienerDatum } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
-import { stoffAuswahl } from "@/lib/spielkarten";
+import { setzeStoffWahl, stoffAuswahl } from "@/lib/spielkarten";
 import { analyzeStudent } from "@/lib/service";
 
 /**
@@ -27,11 +27,13 @@ import { analyzeStudent } from "@/lib/service";
  * gespielt wird über der Seite (components/lernen/Lernspiel.tsx). Das Kreuz führt zum Tab „Spiele“, mit `?von=start`
  * (Karte auf dem Start) zurück zum Start.
  */
-export default async function SpielSeite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ art?: string; von?: string; modus?: string; thema?: string; teil?: string; weiter?: string }> }) {
+export default async function SpielSeite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ art?: string; von?: string; modus?: string; thema?: string; teil?: string; weiter?: string; satz?: string }> }) {
   const { token } = await params;
-  const { art: gewuenscht, von, modus, thema, teil, weiter } = await searchParams;
+  const { art: gewuenscht, von, modus, thema, teil, weiter, satz } = await searchParams;
   const student = repo.getStudentByToken(token);
   if (!student) notFound();
+  // vom Lernzettel eines Satzes Spielkarten („Jetzt die Fragen beantworten“): genau diesen Satz spielen
+  if (gewuenscht === "stoff" && satz && /^\d+$/.test(satz)) setzeStoffWahl(student.id, Number(satz));
   // Federwacht (lib/federwacht.ts): nikos Vogel-Spiel, nur zum Spielen; es braucht weder Stoff noch Lernstand
   if (modus === "feder" || gewuenscht === "feder") {
     // vorerst ausgeblendet (lib/federwacht.ts `FEDERWACHT_FUER_ALLE`): ein alter Link führt zu den Spielen

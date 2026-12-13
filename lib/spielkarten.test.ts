@@ -225,3 +225,96 @@ test("Mehrere Sätze im Spiel: alle gemischt, bis der Schüler einen wählt; die
   sk.setzeStoffWahl(student.id, 99999);
   assert.equal(sk.stoffWahl(student.id), "alle");
 });
+
+test("Auch: was beim selbst Schreiben auch stimmt; nur unter einer Auswahl-Karte, nie eine falsche Antwort", async () => {
+  const t = await import("./spielkarten-text");
+  const s = await import("./antwort-schreiben");
+  const g = t.leseKarten(
+    [
+      "Kraftwerk der Zelle = Mitochondrium | Chloroplast | Zellkern | Ribosom",
+      "Auch: Mitochondrien",
+      "Merke: Mitochondrien liefern Energie (ATP).",
+      "Ort der Fotosynthese = Chloroplasten | Mitochondrien | Ribosomen",
+      "Merke: Fotosynthese im Chloroplasten.",
+      "Auch: Chloroplast | Chloroplasten",
+    ].join("\n"),
+  );
+  assert.deepEqual(g.fehler, []);
+  const [kraft, foto] = g.karten;
+  assert.ok(kraft.art === "wahl" && foto.art === "wahl");
+  assert.deepEqual(kraft.auch, ["Mitochondrien"]);
+  assert.equal(kraft.merke, "Mitochondrien liefern Energie (ATP).");
+  // unter dem Merke geht es auch; die richtige Antwort selbst wird nicht doppelt gemerkt
+  assert.deepEqual(foto.auch, ["Chloroplast"]);
+  // zurück als Text und wieder gelesen: dasselbe
+  assert.deepEqual(
+    t.leseKarten(t.kartenAlsText(g.karten)).karten.map(({ zeile: _z, ...k }) => k),
+    g.karten.map(({ zeile: _z, ...k }) => k),
+  );
+  // im Spiel: nur die erste steht zur Auswahl, geschrieben zählt auch die Mehrzahl
+  const karte = t.alsSpielKarte(kraft, "stoff.eigen");
+  assert.ok(!karte.faecher.includes("Mitochondrien"));
+  assert.equal(s.pruefeKarte("stoff", karte, "Mitochondrien"), "richtig");
+  assert.equal(s.pruefeKarte("stoff", karte, "Chloroplast"), "falsch");
+
+  const schlecht = t.leseKarten(["Auch: ohne Karte", "Ordne: A > B > C", "Auch: B", "Frage = Ja | Nein | Vielleicht", "Auch: Nein"].join("\n"));
+  assert.deepEqual(
+    schlecht.fehler.map((f) => f.zeile),
+    [1, 3, 5],
+  );
+});
+
+test("Lernzettel: Überschriften, Punkte, Kästen, Bilder nur aus /spiele/; gespeichert und nur im Spiel für den Schüler", async () => {
+  const z = await import("./spielkarten-lernzettel");
+  const { teile, fehler } = z.leseLernzettel(
+    [
+      "# Bio Test",
+      "## Frage 1: Endosymbionten-Theorie",
+      "Ein **großer Prokaryot** nimmt einen kleinen auf.",
+      "Er wird nicht verdaut.",
+      "",
+      "- Schritt 1: Mitochondrium",
+      "- Schritt 2: Chloroplast",
+      "  - nur bei Pflanzen",
+      "1. Bakterien",
+      "2. Archaeen",
+      "Merke: endo = innen",
+      "Test-Tipp: Pfeile nicht vergessen",
+      "Bild: /spiele/lernzettel/zelle.png | Die Zelle",
+      "Bild: https://example.com/x.png",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    teile.map((t) => t.art),
+    ["titel", "ueberschrift", "absatz", "liste", "liste", "kasten", "kasten", "bild"],
+  );
+  assert.equal(teile[2].art === "absatz" && teile[2].text, "Ein **großer Prokaryot** nimmt einen kleinen auf. Er wird nicht verdaut.");
+  assert.deepEqual(teile[3].art === "liste" && teile[3].punkte.map((p) => p.tief), [false, false, true]);
+  assert.equal(teile[4].art === "liste" && teile[4].nummeriert, true);
+  assert.equal(teile[6].art === "kasten" && teile[6].titel, "Test-Tipp");
+  assert.equal(fehler.length, 1);
+  assert.deepEqual(z.fettStuecke("ein **großer** Prokaryot"), [
+    { text: "ein ", fett: false },
+    { text: "großer", fett: true },
+    { text: " Prokaryot", fett: false },
+  ]);
+  assert.deepEqual(z.zettelAbschnitte(teile), ["Frage 1: Endosymbionten-Theorie"]);
+
+  const { student, teacher, sk } = await setup();
+  const kaputt = sk.speichereSatz({ studentId: student.id, teacherId: teacher.id, titel: "Bio", fach: "Biologie", text: BIO, lernzettel: "Bild: /etc/passwd.png" });
+  assert.ok(!kaputt.ok && kaputt.fehler.some((f) => f.startsWith("Lernzettel")));
+  const bio = sk.speichereSatz({ studentId: student.id, teacherId: teacher.id, titel: "Bio", fach: "Biologie", text: BIO, lernzettel: "## Frage 1\nMerke: endo = innen" });
+  assert.ok(bio.ok);
+  assert.equal(sk.kartenLernzettel(student.id, bio.id)?.lernzettel, "## Frage 1\nMerke: endo = innen");
+  assert.deepEqual(sk.kartenLernzettelFuer(student.id).map((x) => x.titel), ["Bio"]);
+  assert.equal(sk.stoffAuswahl(student.id).liste.find((x) => x.id === bio.id)?.lesen, true);
+  // ohne lernzettel gespeichert (Übernehmen aus „Stoff vorbereiten“): der Zettel bleibt
+  assert.ok(sk.speichereSatz({ id: bio.id, studentId: student.id, teacherId: teacher.id, titel: "Bio", fach: "Biologie", text: BIO }).ok);
+  assert.ok(sk.kartenLernzettel(student.id, bio.id));
+  // aus dem Spiel: kein Zettel mehr für den Schüler; ein fremder Schüler sieht ihn nie
+  sk.setzeAktiv(bio.id, false);
+  assert.equal(sk.kartenLernzettel(student.id, bio.id), null);
+  assert.deepEqual(sk.kartenLernzettelFuer(student.id), []);
+  sk.setzeAktiv(bio.id, true);
+  assert.equal(sk.kartenLernzettel(student.id + 999, bio.id), null);
+});

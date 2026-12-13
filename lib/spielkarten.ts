@@ -11,6 +11,7 @@
 import { db, json } from "./db";
 import type { Kandidat } from "./lernspiele-karten";
 import * as repo from "./repo";
+import { leseLernzettel } from "./spielkarten-lernzettel";
 import { alsSpielKarte, KARTEN_MIN, leseKarten, type EigeneKarte } from "./spielkarten-text";
 
 export type SpielkartenRow = {
@@ -20,6 +21,8 @@ export type SpielkartenRow = {
   titel: string;
   fach: string;
   text: string;
+  /** Lernzettel zum Lesen vor dem Quiz (lib/spielkarten-lernzettel.ts); '' = keiner */
+  lernzettel: string;
   skill_id: string | null;
   stoffpaket_id: number | null;
   aktiv: number;
@@ -56,6 +59,8 @@ export function speichereSatz(input: {
   titel: string;
   fach: string;
   text: string;
+  /** undefined: bleibt, wie er ist (beim Übernehmen aus „Stoff vorbereiten“ gibt es keinen) */
+  lernzettel?: string;
   aktiv?: boolean;
   skillId?: string | null;
   stoffpaketId?: number | null;
@@ -69,18 +74,20 @@ export function speichereSatz(input: {
   const gelesen = leseKarten(text);
   fehler.push(...gelesen.fehler.map((m) => m.text));
   if (!gelesen.fehler.length && !gelesen.karten.length) fehler.push("Schreib mindestens eine Karte, zum Beispiel: Wer sagte „Arten sind unveränderlich“? = Cuvier | Lamarck | Darwin");
+  const lernzettel = input.lernzettel === undefined ? undefined : input.lernzettel.replace(/\r\n?/g, "\n").trim();
+  if (lernzettel) fehler.push(...leseLernzettel(lernzettel).fehler.map((f) => `Lernzettel, ${f}`));
   if (!repo.getStudent(input.studentId)) fehler.push("Diese Schülerin bzw. diesen Schüler gibt es nicht mehr.");
   if (fehler.length) return { ok: false, fehler };
   const aktiv = input.aktiv === false ? 0 : 1;
   if (input.id) {
     const alt = getSatz(input.id);
     if (!alt || alt.student_id !== input.studentId) return { ok: false, fehler: ["Diese Spielkarten gibt es nicht mehr."] };
-    db().prepare("UPDATE spielkarten SET titel = ?, fach = ?, text = ?, aktiv = ?, updated_at = datetime('now') WHERE id = ?").run(titel, fach, text, aktiv, input.id);
+    db().prepare("UPDATE spielkarten SET titel = ?, fach = ?, text = ?, lernzettel = ?, aktiv = ?, updated_at = datetime('now') WHERE id = ?").run(titel, fach, text, lernzettel ?? alt.lernzettel, aktiv, input.id);
     return { ok: true, id: input.id };
   }
   const r = db()
-    .prepare("INSERT INTO spielkarten (student_id, teacher_id, titel, fach, text, aktiv, skill_id, stoffpaket_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(input.studentId, input.teacherId, titel, fach, text, aktiv, input.skillId ?? null, input.stoffpaketId ?? null);
+    .prepare("INSERT INTO spielkarten (student_id, teacher_id, titel, fach, text, lernzettel, aktiv, skill_id, stoffpaket_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(input.studentId, input.teacherId, titel, fach, text, lernzettel ?? "", aktiv, input.skillId ?? null, input.stoffpaketId ?? null);
   return { ok: true, id: Number(r.lastInsertRowid) };
 }
 
@@ -206,6 +213,22 @@ export function spielkartenVon(stoffpaketId: number): Spielkarten[] {
 }
 
 /** Für die Wahl im Spiel (components/lernen/StoffWahl.tsx): die Sätze im Spiel und was der Schüler gewählt hat. */
-export function stoffAuswahl(studentId: number): { liste: { id: number; titel: string; fach: string }[]; wahl: StoffWahl } {
-  return { liste: spielSaetze(studentId).map((s) => ({ id: s.id, titel: s.titel, fach: s.fach })), wahl: stoffWahl(studentId) };
+export function stoffAuswahl(studentId: number): { liste: { id: number; titel: string; fach: string; lesen: boolean }[]; wahl: StoffWahl } {
+  return { liste: spielSaetze(studentId).map((s) => ({ id: s.id, titel: s.titel, fach: s.fach, lesen: !!s.lernzettel.trim() })), wahl: stoffWahl(studentId) };
+}
+
+/**
+ * Die Lernzettel der Sätze im Spiel, für „Deine Unterlagen“ in der Schüler-App. Ein Satz, der nicht (mehr) im Spiel ist,
+ * zeigt seinen Zettel nicht: die Lehrkraft nimmt ihn mit „Aus dem Spiel nehmen“ heraus.
+ */
+export function kartenLernzettelFuer(studentId: number): { id: number; titel: string; fach: string }[] {
+  return spielSaetze(studentId)
+    .filter((s) => s.lernzettel.trim())
+    .map((s) => ({ id: s.id, titel: s.titel, fach: s.fach }));
+}
+
+/** Der Lernzettel eines Satzes für diesen Schüler; null, wenn der Satz nicht seiner, nicht im Spiel oder ohne Zettel ist. */
+export function kartenLernzettel(studentId: number, satzId: number): Spielkarten | null {
+  const s = spielSaetze(studentId).find((x) => x.id === satzId);
+  return s && s.lernzettel.trim() ? s : null;
 }

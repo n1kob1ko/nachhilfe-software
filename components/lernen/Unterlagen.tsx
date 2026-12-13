@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpenCheck, ChevronRight, FileText, FolderOpen, Presentation } from "lucide-react";
 import { More, Pill } from "@/components/ui";
 import { lernzettelFuer, praesentationenFuer, uebungenMitLoesung } from "@/lib/schuelerportal";
+import { kartenLernzettelFuer } from "@/lib/spielkarten";
 import { Abschnitt } from "./Abschnitt";
 
 /**
@@ -11,7 +12,11 @@ import { Abschnitt } from "./Abschnitt";
 export function Unterlagen({ studentId, token }: { studentId: number; token: string }) {
   const praes = praesentationenFuer(studentId);
   const uebungen = uebungenMitLoesung(studentId);
-  const zettel = lernzettelFuer(studentId);
+  // zuerst die Lernzettel zu den Spielkarten im Spiel (lib/spielkarten-lernzettel.ts), dann die aus „Stoff vorbereiten“
+  const zettel = [
+    ...kartenLernzettelFuer(studentId).map((z) => ({ key: `k${z.id}`, href: `/lernen/${token}/stoff/${z.id}`, titel: z.titel, fach: z.fach })),
+    ...lernzettelFuer(studentId).map((z) => ({ key: `s${z.id}`, href: `/lernen/${token}/lernzettel/${z.id}`, titel: z.titel, fach: z.fach })),
+  ];
   if (praes.length === 0 && uebungen.length === 0 && zettel.length === 0) return null;
   return (
     <Abschnitt titel="Deine Unterlagen" icon={FolderOpen} anzahl={praes.length + uebungen.length + zettel.length} testId="unterlagen">
@@ -22,7 +27,7 @@ export function Unterlagen({ studentId, token }: { studentId: number; token: str
             limit={3}
             className="divide-y divide-line"
             items={zettel.map((z) => (
-              <Zeile key={z.id} href={`/lernen/${token}/lernzettel/${z.id}`} icon={<FileText size={18} aria-hidden />} titel={z.titel} meta={z.fach} />
+              <Zeile key={z.key} href={z.href} icon={<FileText size={18} aria-hidden />} titel={z.titel} meta={z.fach} />
             ))}
           />
         </div>

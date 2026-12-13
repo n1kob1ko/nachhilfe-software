@@ -1,12 +1,13 @@
 "use client";
 
-import { BookOpen } from "lucide-react";
+import { BookOpen, ChevronRight, FileText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type CSSProperties } from "react";
 import { stoffWahlAction } from "@/app/lernspiel-actions";
 import "./blockwerk.css";
 
-export type StoffSatz = { id: number; titel: string; fach: string };
+export type StoffSatz = { id: number; titel: string; fach: string; lesen?: boolean };
 export type StoffSaetze = { liste: StoffSatz[]; wahl: number | "alle" };
 
 /**
@@ -40,6 +41,31 @@ export function StoffWahl({ token, saetze, n = 3 }: { token: string; saetze: Sto
         {knopf("alle", "Alle gemischt")}
         {saetze.liste.map((s) => knopf(s.id, s.titel))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * „Lernzettel lesen“ am Anfang von „Dein Stoff“ (lib/spielkarten-lernzettel.ts): erst lesen, dann die Fragen. Ein Link je
+ * Satz mit Lernzettel, der gerade gespielt wird (der gewählte oder bei „Alle gemischt“ alle). Nur in der Schüler-App:
+ * am Tablet (`token` leer) gibt es die Seite nicht.
+ */
+export function StoffLesen({ token, saetze, n = 3 }: { token: string; saetze: StoffSaetze; n?: number }) {
+  if (!token) return null;
+  const dran = saetze.liste.filter((s) => s.lesen && (saetze.wahl === "alle" || saetze.wahl === s.id));
+  if (!dran.length) return null;
+  return (
+    <div className="mt-4 grid gap-2" style={{ "--n": n } as CSSProperties} data-testid="stoff-lesen">
+      {dran.map((s) => (
+        <Link key={s.id} href={`/lernen/${token}/stoff/${s.id}?von=spiel`} className="ls-lesen treffer">
+          <FileText size={20} aria-hidden />
+          <span>
+            <b>Zuerst lesen</b>
+            <small>Lernzettel{dran.length > 1 || saetze.liste.length > 1 ? `: ${s.titel}` : ""}</small>
+          </span>
+          <ChevronRight size={18} aria-hidden />
+        </Link>
+      ))}
     </div>
   );
 }
