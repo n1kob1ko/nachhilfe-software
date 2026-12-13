@@ -48,6 +48,7 @@ export function SpieleListe({
   physik,
   funktionen,
   geometrie,
+  graphen,
   reported,
   europa,
   feder,
@@ -89,6 +90,8 @@ export function SpieleListe({
   funktionen?: { href: string; grund?: string; verstanden: number; von: number };
   /** Geometrie verstehen (lib/geometrie.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
   geometrie?: { href: string; grund?: string; verstanden: number; von: number };
+  /** Funktionen zeichnen (lib/graphen.ts): wohin, warum gerade (dann ganz oben), wie viele gezeichnet und davon ganz richtig */
+  graphen?: { href: string; grund?: string; gezeichnet: number; richtig: number };
   /** Reported Speech (lib/reported.ts): wohin, warum gerade (dann ganz oben), wie viele Kapitel verstanden sind */
   reported?: { href: string; grund?: string; verstanden: number; von: number };
   /** Europa (lib/europa.ts): wohin die Kachel führt, warum gerade (dann ganz oben) und wie viele Länder erobert sind */
@@ -188,14 +191,14 @@ export function SpieleListe({
     );
   };
   // offen: „Für dich“, die Spiele mit Anlass, dann die passendsten Spiele bis OFFEN; der Rest hinter „Mehr Spiele“
-  const mitAnlass = [geometrie?.grund, reported?.grund, funktionen?.grund, physik?.grund, oesterreich?.grund, biotest?.grund, bio?.grund, blatt?.grund, europa?.grund, phantom?.grund].filter(Boolean).length;
+  const mitAnlass = [graphen?.grund, geometrie?.grund, reported?.grund, funktionen?.grund, physik?.grund, oesterreich?.grund, biotest?.grund, bio?.grund, blatt?.grund, europa?.grund, phantom?.grund].filter(Boolean).length;
   const alle = [...new Set(vorschlaege.map((v) => v.art))];
   const oben = alle.filter((a) => a !== erstes.art).slice(0, Math.max(0, OFFEN - 1 - mitAnlass));
   const nichtOffen = new Set<SpielArt>([erstes.art, ...oben]);
   const rest = faecher.map((f) => ({ fach: f.fach, spiele: f.spiele.filter((a) => !nichtOffen.has(a)) })).filter((f) => f.spiele.length > 0);
   // Spielhalle: die Spiele mit Punkten in einer Reihe zum Wischen; Test- und Themenspiele ohne Anlass darunter
   const halle = [bloecke && blockArt, tor && torArt, funkel && blockArt, glas, wort, phantom && !phantom.grund].filter(Boolean).length;
-  const weitere = [biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
+  const weitere = [graphen && !graphen.grund, biotest && !biotest.grund, bio && !bio.grund, blatt && !blatt.grund, oesterreich && !oesterreich.grund, physik && !physik.grund, funktionen && !funktionen.grund, geometrie && !geometrie.grund, reported && !reported.grund, europa && !europa.grund].filter(Boolean).length;
   const mehr = halle + rest.reduce((n, f) => n + f.spiele.length, 0) + weitere;
   return (
     <>
@@ -223,6 +226,7 @@ export function SpieleListe({
         <Kaertchen art={erstes.art} gross />
       </section>
 
+      {graphen?.grund && <GraphenKachel {...graphen} className="mt-3" />}
       {geometrie?.grund && <GeometrieKachel {...geometrie} className="mt-3" />}
       {reported?.grund && <ReportedKachel {...reported} className="mt-3" />}
       {funktionen?.grund && <FunktionenKachel {...funktionen} className="mt-3" />}
@@ -424,6 +428,7 @@ export function SpieleListe({
               {bio && !bio.grund && <BioKachel {...bio} />}
               {blatt && !blatt.grund && blattKachel}
               {oesterreich && !oesterreich.grund && <OesterreichKachel {...oesterreich} />}
+              {graphen && !graphen.grund && <GraphenKachel {...graphen} />}
               {geometrie && !geometrie.grund && <GeometrieKachel {...geometrie} />}
               {funktionen && !funktionen.grund && <FunktionenKachel {...funktionen} />}
               {reported && !reported.grund && <ReportedKachel {...reported} />}
@@ -553,6 +558,32 @@ export function FunktionenKachel({ href, grund, verstanden, von, className = "" 
         <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-funktionen-stand">
           {grund ?? (verstanden > 0 ? `${verstanden} von ${von} Kapiteln verstanden` : "Neu")}
           {grund && verstanden > 0 ? ` · ${verstanden} von ${von} verstanden` : ""}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+/** Die Kachel „Funktionen zeichnen“ (lib/graphen.ts): Erklärung und Übungen zu Parabel, Hyperbel und Wurzelfunktion. */
+export function GraphenKachel({ href, grund, gezeichnet, richtig, className = "" }: { href: string; grund?: string; gezeichnet: number; richtig: number; className?: string }) {
+  return (
+    <Link href={href} className={`sp-block panel ${className}`} data-testid="spiele-graphen">
+      <span className="sp-bio-bild sp-fv-bild" aria-hidden>
+        <svg viewBox="0 0 58 64">
+          <path d="M9 12h40M9 22h40M9 32h40M9 42h40M9 52h40M9 8v48M19 8v48M29 8v48M39 8v48M49 8v48" className="sp-fv-gitter" />
+          <path d="M5 42h48M29 4v56" className="sp-fv-achse" />
+          <path d="M13 10Q29 74 45 10" className="sp-fv-linie" />
+          <path d="M33 10Q35 35 52 37" className="sp-fv-linie" style={{ stroke: "#ee7a1e" }} />
+          <path d="M25 58Q23 47 6 46" className="sp-fv-linie" style={{ stroke: "#ee7a1e" }} />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="sp-titel">Funktionen zeichnen</span>
+        <span className="sp-kurz">Parabel, Hyperbel, Wurzelfunktion: Erklärung lesen, dann Wertetabelle ausfüllen, Graph zeichnen und erkennen.</span>
+        <span className="mt-1 block text-[13px] font-semibold text-ink-2" data-testid="spiele-graphen-stand">
+          {grund ?? (gezeichnet > 0 ? `${gezeichnet} gezeichnet, ${richtig} ganz richtig` : "Neu")}
+          {grund && gezeichnet > 0 ? ` · ${gezeichnet} gezeichnet, ${richtig} ganz richtig` : ""}
         </span>
       </span>
       <ChevronRight size={20} className="shrink-0 text-ink-3" aria-hidden />

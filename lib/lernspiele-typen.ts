@@ -55,8 +55,9 @@ import type { EuropaDaten, LandStand, Teil } from "./europa";
 import type { BioDaten } from "./biolabor";
 import type { BiotestDaten } from "./biotest";
 import type { OeDaten } from "./oesterreich";
+import type { Zeichnen } from "./zeichnen";
 
-export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported"] as const;
+export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported", "graphen"] as const;
 export type SpielArt = (typeof SPIEL_ARTEN)[number];
 
 export const istSpielArt = (x: unknown): x is SpielArt => typeof x === "string" && (SPIEL_ARTEN as readonly string[]).includes(x);
@@ -64,7 +65,7 @@ export const istSpielArt = (x: unknown): x is SpielArt => typeof x === "string" 
  * Spiele mit eigenem Spielfeld, die nicht bei den Fächern stehen: Glasklar, Wortschloss und Phantombild (mit „Text
  * lernen“). Sie haben eine eigene Kachel im Tab „Spiele“, kein Duell und kein Blockwerk.
  */
-export const EIGENES_FELD: SpielArt[] = ["glas", "wort", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported"];
+export const EIGENES_FELD: SpielArt[] = ["glas", "wort", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported", "graphen"];
 /** Spiele für ein Duell: „Dein Stoff“ und „Meine Fehler“ hat nur dieser Schüler, Glasklar ist ein Puzzle für einen. */
 /** Spiele mit eigenem Feld gehen nicht als Duell, außer Europa: dafür gibt es eigene Duell-Karten im Kachelfeld (lib/europa.ts). */
 const duellTauglich = (a: SpielArt) => a !== "stoff" && a !== "fehler" && a !== "lernwoerter" && (!EIGENES_FELD.includes(a) || a === "europa");
@@ -113,6 +114,7 @@ export const SPIEL_TITEL: Record<SpielArt, string> = {
   funktionen: "Funktionen verstehen",
   geometrie: "Geometrie verstehen",
   reported: "Reported Speech",
+  graphen: "Funktionen zeichnen",
 };
 
 /** Zu welchem Fach ein Spiel gehört (Abschnitte im Tab „Spiele“). */
@@ -171,6 +173,8 @@ export const SPIEL_FACH: Record<SpielArt, "Deutsch" | "Englisch" | "Mathematik" 
   geometrie: "Mathematik",
   // Reported Speech (lib/reported.ts) hat eine eigene Kachel
   reported: "Englisch",
+  // Funktionen zeichnen (lib/graphen.ts) hat eine eigene Seite
+  graphen: "Mathematik",
 };
 
 /** Eine kurze Zeile für die Kachel im Tab „Spiele“: worum es geht, in Wörtern aus dem Spiel. */
@@ -216,6 +220,7 @@ export const SPIEL_KURZ: Record<SpielArt, string> = {
   funktionen: "Geraden zum Anfassen: Term, Tabelle, Graph",
   geometrie: "Höhensatz und Kathetensatz zum Anfassen",
   reported: "Erzählen, was jemand gesagt hat",
+  graphen: "Parabel, Hyperbel, Wurzelfunktion: Tabelle, Graph, Art",
 };
 
 /** Zwei, drei Wörter, die für das Spiel stehen: blass im Hintergrund der Bühne und als Kärtchen auf der Kachel. */
@@ -261,6 +266,7 @@ export const SPIEL_DEKO: Record<SpielArt, string[]> = {
   funktionen: ["y = k · x + d", "Steigung", "Graph"],
   geometrie: ["h² = p · q", "a² = c · p", "Dreieck"],
   reported: ["She said that …", "the next day", "asked if"],
+  graphen: ["f(x) = x²", "4/x", "√x"],
 };
 
 /** Ein Satz unter dem Titel: was man in dem Spiel tut. */
@@ -306,6 +312,7 @@ export const SPIEL_AUFGABE: Record<SpielArt, string> = {
   funktionen: "Funktionen begreifen: an der Geraden ziehen und sehen, wie Term, Tabelle und Graph zusammenhängen.",
   geometrie: "Höhensatz und Kathetensatz begreifen: am Dreieck ziehen, Quadrate werden zu Rechtecken, dann rechnen wie im Heft.",
   reported: "Reported Speech begreifen und üben: Person, Zeit, Zeitwörter, Fragen und Befehle.",
+  graphen: "Wertetabelle ausfüllen, Graph zeichnen und erkennen: Gerade, Parabel, Hyperbel oder Wurzelfunktion.",
 };
 
 /**
@@ -399,6 +406,8 @@ export type SpielKarte = {
   strahl?: { werte: string[]; beschriftet: number[]; beide?: true };
   /** Nur am Zahlenstrahl: ein Satz zu einer typischen falschen Stelle („Vorzeichen verwechselt“), nach der Nummer des Teilstrichs */
   tipps?: Record<string, string>;
+  /** Nur „Funktionen zeichnen“ (lib/graphen.ts): die Funktion mit Wertetabelle und Ausschnitt */
+  graph?: Zeichnen;
   /** Nur Phantombild (lib/phantombild.ts), an der ersten Karte eines Falls: der Fall und die Zeugenaussage */
   phantom?: PhantomDaten;
   /** Nur „Text lernen“ (lib/phantom-vorlage.ts), an der ersten Karte: Person, Text mit Lücken, Musterlösung */
@@ -587,6 +596,7 @@ export const SPIEL_SEIT: Record<string, string> = {
   funktionen: "2026-12-09",
   geometrie: "2026-12-09",
   reported: "2026-12-09",
+  graphen: "2026-12-12",
   gross: "2026-11-27",
   satzglieder: "2026-11-27",
   nomen: "2026-11-27",

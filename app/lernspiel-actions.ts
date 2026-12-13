@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { deviceContext } from "@/lib/device-context";
-import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
+import { beendeRunde, bioLevelStand, bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, geometrieStand, geometrieWahl, reportedStand, reportedWahl, graphenWahl, europaRekorde, europaRennenThema, europaSitzt, type EuropaWunsch, blaetterWahl, endlosRekord, endlosStand, glasThemen, phantomWahl, sichereBlaetter, wortThemen, laufIst, laufPunkte, PUNKTE_SPIELE, punkteBestenliste, punkteRekord, rundenSkill, serie, skillFuerSpiel, spielVorschlaege, starteRunde, type PunkteSpiel } from "@/lib/lernspiele";
 import { vergibPunkte } from "@/lib/liga";
 import { gueltigePunkte } from "@/lib/blockwerk";
 import { merkeStand, offenesBlockwerk, vergissStand, type BlockwerkStand } from "@/lib/blockwerk-stand";
@@ -20,6 +20,7 @@ import { istStation } from "@/lib/physik";
 import { kapitelVon } from "@/lib/funktionen";
 import { kapitelVon as gvKapitelVon } from "@/lib/geometrie";
 import { kapitelVon as rsKapitelVon } from "@/lib/reported";
+import { istGraphenStufe, istGraphenWahl } from "@/lib/graphen";
 import { setzeStoffWahl } from "@/lib/spielkarten";
 import { federKurz, federSchluessel, federStand, merkeFederStand } from "@/lib/federwacht";
 import { wienerDatum } from "@/lib/planung/zeit";
@@ -117,6 +118,16 @@ export async function reportedStartenAction(token: string, kapitel: string): Pro
   const student = repo.getStudentByToken(token);
   if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
   return reportedStarten(student, String(kapitel ?? ""));
+}
+
+/** Funktionen zeichnen (lib/graphen.ts): eine Runde mit fünf Funktionen dieser Art und Stufe. */
+export async function graphenStartenAction(token: string, wahl: string, stufe: number): Promise<SpielStart> {
+  const student = repo.getStudentByToken(token);
+  if (!student) return { fehler: "Dieser Link gilt nicht mehr." };
+  if (!graphenWahl(student, wienerDatum())) return { fehler: "Das gibt es für dich gerade nicht." };
+  // nur bekannte Werte (die Aktion ist öffentlich)
+  if (!istGraphenWahl(wahl) || !istGraphenStufe(stufe)) return { fehler: "Diese Auswahl gibt es nicht." };
+  return starteRunde(student, "graphen", { graphen: { wahl, stufe } });
 }
 
 /** Physik-Labor (lib/physik.ts): eine Station mit ihren Aufträgen. */

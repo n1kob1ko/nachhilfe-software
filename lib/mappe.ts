@@ -14,7 +14,7 @@ import { englischFormat } from "./englisch-matura-formate";
 import { leseRichtigFalsch } from "./englisch-matura-pruefen";
 import * as repo from "./repo";
 import { klassenLabel, stufeLabel } from "./school";
-import { GAP, sameAnswer } from "./tasks";
+import { GAP, lueckenZuordnung, reihenfolgeEgal, sameAnswer } from "./tasks";
 import { textsForUnit, getText, textDoc, type TextView } from "./texts";
 import type { TextDoc } from "./text-doc";
 import { getPictureStory, storyImages, type PictureStory, type StoryImage } from "./picture-story";
@@ -113,10 +113,15 @@ export function lueckenFuerMappe(
   const werte = a?.art === "luecken" ? a.werte : a && inDieLuecke(t, a) && a.art === "text" ? [a.text] : !a && t.answer.blanks ? [] : undefined;
   if (!werte) return undefined;
   const erwartet = t.answer.blanks ?? [t.answer.accepted ?? []];
+  const passt = (text: string, m: string) => sameAnswer(text, m, t.answer.mode ?? "text", t.answer.contractions, t.answer.satzzeichen);
+  // die Lösungen einer Gleichung zählen in jeder Reihenfolge: falsch ist die Zahl, die keine Lösung ist; daneben steht eine, die noch fehlt
+  const egal = reihenfolgeEgal(t);
+  const hat = egal ? lueckenZuordnung(erwartet, erwartet.map((_, i) => (werte[i] ?? "").trim()), passt, true) : [];
+  const fehlt = erwartet.filter((_, j) => !hat.includes(j));
   return Array.from({ length: Math.max(werte.length, erwartet.length) }, (_, i) => {
     const text = (werte[i] ?? "").trim();
-    const moeglich = erwartet[i] ?? [];
-    if (!o.markieren || !moeglich.length || moeglich.some((m) => sameAnswer(text, m, t.answer.mode ?? "text", t.answer.contractions, t.answer.satzzeichen))) return { text };
+    const moeglich = egal && i < erwartet.length ? (hat[i] >= 0 ? erwartet[hat[i]] : (fehlt.shift() ?? [])) : (erwartet[i] ?? []);
+    if (!o.markieren || !moeglich.length || (egal ? hat[i] >= 0 : moeglich.some((m) => passt(text, m)))) return { text };
     return { text, falsch: true, ...(o.loesung ? { richtig: moeglich[0] } : {}) };
   });
 }

@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import { BestenlisteTafel } from "@/components/lernen/BestenlisteTafel";
 import { Aufklappen } from "@/components/ui";
 import { SeitenKopf } from "@/components/lernen/SeitenKopf";
-import { BioKachel, BioTestKachel, EuropaKachelBild, FederKachel, OesterreichKachel, PhysikKachel, FunktionenKachel, GeometrieKachel, ReportedKachel, SpieleListe } from "@/components/lernen/SpieleListe";
+import { BioKachel, BioTestKachel, EuropaKachelBild, FederKachel, OesterreichKachel, PhysikKachel, FunktionenKachel, GeometrieKachel, GraphenKachel, ReportedKachel, SpieleListe } from "@/components/lernen/SpieleListe";
 import { meineDuelle } from "@/lib/duelle";
-import { bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, FV_KAPITEL, geometrieStand, geometrieWahl, GV_KAPITEL, reportedStand, reportedWahl, RS_KAPITEL, europaSitzt, europaWahl, blaetterWahl, glasThemen, phantomWahl, punkteBestenliste, spielVorschlaege, torHeuteRichtig, wortThemen } from "@/lib/lernspiele";
+import { bioSicher, bioWahl, biotestStand, biotestWahl, oesterreichStand, oesterreichWahl, physikStand, physikWahl, funktionenStand, funktionenWahl, FV_KAPITEL, geometrieStand, geometrieWahl, GV_KAPITEL, graphenStand, graphenWahl, reportedStand, reportedWahl, RS_KAPITEL, europaSitzt, europaWahl, blaetterWahl, glasThemen, phantomWahl, punkteBestenliste, spielVorschlaege, torHeuteRichtig, wortThemen } from "@/lib/lernspiele";
 import { hatEndlos, torTauglich } from "@/lib/lernspiele-typen";
 import { federKurz, federSichtbar, federStand } from "@/lib/federwacht";
 import { ligaTabelle } from "@/lib/liga";
@@ -47,6 +47,7 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
     const nurPh = physikWahl(student, heute);
     const nurFv = funktionenWahl(student, heute);
     const nurGv = geometrieWahl(student, heute);
+    const nurGr = graphenWahl(student, heute);
     const nurRs = reportedWahl(student, heute);
     const nurBlatt = nurBio?.grund ? null : blaetterWahl(student, heute);
     const eu = europaWahl(student, heute);
@@ -54,6 +55,7 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
       <>
         <Frisch />
         <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
+        {nurGr && <GraphenKachel href={`${base}/graphen`} grund={graphenGrund(nurGr)} {...graphenStand(student.id)} className="mt-6" />}
         {nurGv && <GeometrieKachel href={`${base}/spiel?modus=geometrie`} grund={nurGv.grund} verstanden={geometrieStand(student.id).verstanden.length} von={GV_KAPITEL} className="mt-6" />}
         {nurRs && <ReportedKachel href={`${base}/spiel?modus=reported`} grund={nurRs.grund} verstanden={reportedStand(student.id).verstanden.length} von={RS_KAPITEL} className="mt-6" />}
         {nurFv && <FunktionenKachel href={`${base}/spiel?modus=funktionen`} grund={nurFv.grund} verstanden={funktionenStand(student.id).verstanden.length} von={FV_KAPITEL} className="mt-6" />}
@@ -135,6 +137,8 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
   const fv = funktionenWahl(student, heute);
   // Geometrie verstehen: Höhensatz und Kathetensatz zum Begreifen (lib/geometrie.ts)
   const gv = geometrieWahl(student, heute);
+  // Funktionen zeichnen: Erklärung und Übungen zu Parabel, Hyperbel, Wurzelfunktion (lib/graphen.ts)
+  const gr = graphenWahl(student, heute);
   // Reported Speech: Kapitel zum Begreifen und Üben (lib/reported.ts)
   const rs = reportedWahl(student, heute);
   // Europa: für alle (lib/europa.ts)
@@ -180,7 +184,7 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
       <Frisch />
       <SeitenKopf titel="Spiele" text="Kurze Runden zu dem, was du gerade lernst." />
 
-      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} torHeute={torArt ? torHeuteRichtig(student.id) : 0} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} geometrie={gv ? { href: `${base}/spiel?modus=geometrie`, grund: gv.grund, verstanden: geometrieStand(student.id).verstanden.length, von: GV_KAPITEL } : undefined} reported={rs ? { href: `${base}/spiel?modus=reported`, grund: rs.grund, verstanden: reportedStand(student.id).verstanden.length, von: RS_KAPITEL } : undefined} funktionen={fv ? { href: `${base}/spiel?modus=funktionen`, grund: fv.grund, verstanden: funktionenStand(student.id).verstanden.length, von: FV_KAPITEL } : undefined} physik={ph ? { href: `${base}/spiel?modus=physik`, grund: ph.grund, stationen: Object.keys(physikStand(student.id).sterne).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} feder={federSichtbar(student) ? { href: `${base}/spiel?modus=feder`, ...federKurz(federStand(student.id)) } : undefined} />
+      <SpieleListe student={student} heute={heute} lernstand={lernstand} vorschlaege={vorschlaege} href={(art) => `${base}/spiel?art=${art}`} bloecke={blockLink} blockPlatz={bestenliste?.ich ?? null} funkel={funkelLink} funkelPlatz={funkelListe?.ich ?? null} tor={torLink} torPlatz={torListe?.ich ?? null} torHeute={torArt ? torHeuteRichtig(student.id) : 0} glas={glasThema ? { href: glasLink, thema: glasThema.name, platz: glasListe?.ich ?? null } : undefined} wort={wortThema ? { href: wortLink, thema: wortThema.name, platz: wortListe?.ich ?? null } : undefined} phantom={phantom ? { href: phantomLink, grund: phantom.grund, platz: phantomListe?.ich ?? null } : undefined} blatt={blatt ? { href: `${base}/spiel?modus=blatt`, grund: bio?.grund ? undefined : blatt.grund } : undefined} bio={bio ? { href: `${base}/spiel?modus=bio`, grund: biotest?.grund ? undefined : bio.grund, sicher: bioSicher(student.id).length } : undefined} oesterreich={oe ? { href: `${base}/spiel?modus=oesterreich`, grund: oe.grund, erobert: Object.keys(oesterreichStand(student.id).level).length } : undefined} graphen={gr ? { href: `${base}/graphen`, grund: graphenGrund(gr), ...graphenStand(student.id) } : undefined} geometrie={gv ? { href: `${base}/spiel?modus=geometrie`, grund: gv.grund, verstanden: geometrieStand(student.id).verstanden.length, von: GV_KAPITEL } : undefined} reported={rs ? { href: `${base}/spiel?modus=reported`, grund: rs.grund, verstanden: reportedStand(student.id).verstanden.length, von: RS_KAPITEL } : undefined} funktionen={fv ? { href: `${base}/spiel?modus=funktionen`, grund: fv.grund, verstanden: funktionenStand(student.id).verstanden.length, von: FV_KAPITEL } : undefined} physik={ph ? { href: `${base}/spiel?modus=physik`, grund: ph.grund, stationen: Object.keys(physikStand(student.id).sterne).length } : undefined} biotest={biotest ? { href: `${base}/spiel?modus=biotest`, grund: biotest.grund, sicher: biotestStand(student.id).sicher.length } : undefined} europa={{ href: `${base}/spiel?modus=europa`, grund: oe?.grund ? undefined : eu.grund, erobert: Object.values(euSitzt).filter((t) => t.length === 3).length }} feder={federSichtbar(student) ? { href: `${base}/spiel?modus=feder`, ...federKurz(federStand(student.id)) } : undefined} />
 
       {/* Gegeneinander: offen nur, wenn ein Duell wartet; sonst mit Wochenliga und Bestenlisten zugeklappt (niko, 9.12.2026: zu viel) */}
       {dran > 0 && (
@@ -217,4 +221,9 @@ export default async function SpieleSeite({ params }: { params: Promise<{ token:
       )}
     </>
   );
+}
+
+/** Warum „Funktionen zeichnen“ oben steht: der Stoff, oder neu für die Oberstufe, bis zehn Funktionen ganz richtig waren. */
+function graphenGrund(w: { grund?: string; start: boolean }): string | undefined {
+  return w.grund ?? (w.start ? "Erklärung und Übungen" : undefined);
 }

@@ -52,6 +52,8 @@ import { europaKarte } from "./europa";
 import { levelStand as oeLevelStandAus, OE_SKILL, oeRunde, oeStand as oeStandAus, type OeWunsch } from "./oesterreich";
 import { PH_SKILL, phStand, stationsKarten, type StationId } from "./physik";
 import { fvStand, kapitelKarten, THEMEN as FV_THEMEN, type FvStand } from "./funktionen";
+import { graphenKarten, type GraphenStufe, type GraphenWahl } from "./graphen";
+import { ZEICHNEN_SKILL } from "./zeichnen";
 import { gvStand, kapitelKarten as gvKarten, THEMEN as GV_THEMEN, type GvStand } from "./geometrie";
 import { KAPITEL as RS_KAPITEL_LISTE, kapitelKarten as rsKarten, RS_SKILL, rsStand, type RsStand } from "./reported";
 import { BIO_SKILL, bioRunde, bioStand, levelStand, themenStand, vonKey as bioVonKey, type BioAuswahl, type BioModus } from "./biolabor";
@@ -121,6 +123,8 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   geometrie: "mathe.pythagoras.hoehensatz",
   // Reported Speech (lib/reported.ts): die Fähigkeit hängt am Kapitel und steht auf jeder Karte
   reported: RS_SKILL,
+  // Funktionen zeichnen (lib/graphen.ts): Parabel, Hyperbel, Wurzelfunktion
+  graphen: ZEICHNEN_SKILL,
   // Quiz: die Fähigkeit hängt am Thema der Runde (themenPlan); diese hier hat niemand im Lernstand
   quizmathe: "spiel.quiz.mathe",
   quizdeutsch: "spiel.quiz.deutsch",
@@ -131,7 +135,7 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   fehler: FEHLER_SKILL,
 };
 /** Ab welcher Schulstufe ein Spiel zum Weiterüben angeboten wird (der Stoff selbst kann es früher bringen). */
-const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99, reported: 99 };
+const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99, reported: 99, graphen: 99 };
 /** Fähigkeiten im Stoff und die Spiele dazu, das passendste zuerst. Unterfähigkeiten („….ersatzprobe“) zählen mit. */
 const FUEHRT_ZU: Record<string, SpielArt[]> = {
   "deutsch.grammatik.artikel": ["artikel"],
@@ -217,7 +221,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
   if (eigeneLernwoerter(student.id).length) add(["lernwoerter"], "Deine Lernwörter", "stoff");
 
   for (const art of Object.keys(SPIEL_SKILL) as SpielArt[]) {
-    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "funktionen" || art === "geometrie" || art === "reported" || art === "lernwoerter" || istQuiz(art)) continue;
+    if (art === "glas" || art === "wort" || art === "fehler" || art === "phantom" || art === "vorlage" || art === "blatt" || art === "europa" || art === "bio" || art === "biotest" || art === "oesterreich" || art === "physik" || art === "funktionen" || art === "geometrie" || art === "reported" || art === "graphen" || art === "lernwoerter" || istQuiz(art)) continue;
     const m = o.lernstand?.get(art === "satzbau" || art === "satzglieder" ? satzbauSkill(student) : art === "stilmittel" ? stilPlan(student, o.heute).skillId : SPIEL_SKILL[art]);
     if (m != null && m < UNSICHER) add([art], "Da bist du noch unsicher", "lernstand");
   }
@@ -1000,6 +1004,8 @@ export function starteRunde(
     geometrie?: { thema: string; kapitel: string };
     /** Reported Speech: ein Kapitel (lib/reported.ts) */
     reported?: { kapitel: string };
+    /** Funktionen zeichnen: welche Funktionen und wie schwer (lib/graphen.ts) */
+    graphen?: { wahl: GraphenWahl; stufe: GraphenStufe };
   } = {},
 ): { rundeId: number; karten: SpielKarte[]; endlos?: number; stufe?: number } {
   // nicht beendete Runden von gestern und früher räumen sich selbst weg, außer ein angefangenes Blockwerk-Spiel
@@ -1091,6 +1097,8 @@ export function starteRunde(
     karten = o.geometrie ? gvKarten(o.geometrie.thema, o.geometrie.kapitel) : [];
   } else if (art === "reported") {
     karten = o.reported ? rsKarten(o.reported.kapitel) : [];
+  } else if (art === "graphen") {
+    karten = o.graphen ? graphenKarten(o.graphen.wahl, o.graphen.stufe, o.rng) : [];
   } else if (art === "vokabeln") {
     const plan = vokabelPlan(student, o.heute ?? wienerDatum());
     karten = waehleVokabeln(plan.pool, {
@@ -1640,3 +1648,38 @@ export function reportedStand(studentId: number): RsStand {
 
 /** Wie viele Kapitel es gibt (für die Kachel). */
 export const RS_KAPITEL = RS_KAPITEL_LISTE.length;
+
+// ---------- Funktionen zeichnen (lib/graphen.ts) ----------
+
+/** Fähigkeiten im Stoff, zu denen „Funktionen zeichnen“ passt: Graphen von Parabel, Hyperbel, Wurzel- und Potenzfunktionen. */
+const GRAPHEN_STOFF = /^mathe\.os\.funktionen\.(zeichnen|quadratisch|scheitel|potenz|wurzel)/;
+/** Ab der 9. Schulstufe (5. Klasse, 1. Jahrgang) stehen Parabel, Hyperbel und Wurzelfunktion im Lehrplan. */
+const GRAPHEN_AB = 9;
+const GRAPHEN_BIS = 12;
+/** So viele richtig gezeichnete Funktionen, dann steht es nicht mehr ohne Grund auf dem Start (nur noch unter Spiele). */
+export const GRAPHEN_ZIEL = 10;
+
+/**
+ * Gibt es „Funktionen zeichnen“ für diesen Schüler, und warum gerade? niko 2026-12-12 für Yanghao: Erklärung und Übungen in der
+ * Schüler-App. Steht das Thema im Stoff (Prüfung, aktueller Stoff, letzte Einheit): mit dem Grund, oben auf dem Start. Mit
+ * Mathematik ab der 9. Schulstufe steht es ohne Eintrag auf dem Start („Parabel, Hyperbel, Wurzelfunktion“), bis zehn Funktionen
+ * richtig gezeichnet sind; danach unter Spiele. Der Test-Schüler von „Spiele testen“ hat es immer. null: nicht.
+ */
+export function graphenWahl(student: repo.Student, heute: string): { grund?: string; start: boolean } | null {
+  const quelle = stoffQuellen(student, heute).find((q) => q.ids.some((id) => GRAPHEN_STOFF.test(id)));
+  if (quelle) return { grund: quelle.grund, start: true };
+  if (student.spiele_test) return { start: false };
+  const stufe = student.grade || 0;
+  if (!student.subjects.includes("Mathematik") || stufe < GRAPHEN_AB || stufe > GRAPHEN_BIS) return null;
+  return { start: graphenStand(student.id).richtig < GRAPHEN_ZIEL };
+}
+
+/** Wie viele Funktionen gezeichnet und wie viele davon beim ersten Mal ganz richtig, aus allen beendeten Runden. */
+export function graphenStand(studentId: number): { gezeichnet: number; richtig: number; runden: number } {
+  const r = db().prepare("SELECT COUNT(*) AS runden, COALESCE(SUM(anzahl), 0) AS gezeichnet, COALESCE(SUM(richtig), 0) AS richtig FROM spielrunden WHERE student_id = ? AND art = 'graphen' AND beendet_at IS NOT NULL").get(studentId) as {
+    runden: number;
+    gezeichnet: number;
+    richtig: number;
+  };
+  return { gezeichnet: r.gezeichnet, richtig: r.richtig, runden: r.runden };
+}

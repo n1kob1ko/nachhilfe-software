@@ -8,6 +8,7 @@ import { RunningUnits } from "@/components/RunningUnits";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { requireTeacher } from "@/lib/auth";
 import { backfillAutoDocs } from "@/lib/autodoc";
+import { werteVertauschteNeu } from "@/lib/neu-werten";
 import { erweitertGruppen } from "@/lib/erweitert";
 import { sweepIdleUnits } from "@/lib/learning";
 import { listStudents } from "@/lib/repo";
@@ -25,6 +26,8 @@ export const dynamic = "force-dynamic";
 export default async function TutorLayout({ children }: { children: React.ReactNode }) {
   const teacher = await requireTeacher();
   backfillAutoDocs();
+  // einmal je Datenbank: Lösungen in anderer Reihenfolge zählen nachträglich als richtig (niko, 12.12.2026)
+  werteVertauschteNeu();
   sweepIdleUnits();
   // mit geplantem Ende („bis 15:40“) aus dem Wochenplan, wo es einen Platz gibt
   const running = runningUnits(teacher.id).map((u) => {

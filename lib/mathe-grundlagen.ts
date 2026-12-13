@@ -69,19 +69,23 @@ function termAufgabe(skillId: string, diff: Difficulty, o: { prompt: string; erg
   return { ...t, answer: { ...t.answer, term: { vars: o.vars, form: o.form ?? "zusammengefasst" } } };
 }
 
-/** Zwei oder mehr Lücken mit Zahlen (Gleichungssystem, zwei Lösungen). */
-function lueckenAufgabe(skillId: string, diff: Difficulty, o: { prompt: string; luecken: string; werte: number[]; solution: string; hints: string[]; errors: Fehler[] }): TaskDraft {
-  const richtig = o.werte.map(antwort).join(" | ");
+/**
+ * Zwei oder mehr Lücken mit Zahlen (Gleichungssystem, zwei Lösungen). `egal`: die Lücken sind die Lösungen einer Gleichung
+ * und zählen in jeder Reihenfolge (lib/tasks.ts `reihenfolgeEgal`); ein typischer Fehler darf dann auch vertauscht nicht die Lösung sein.
+ */
+function lueckenAufgabe(skillId: string, diff: Difficulty, o: { prompt: string; luecken: string; werte: number[]; egal?: boolean; solution: string; hints: string[]; errors: Fehler[] }): TaskDraft {
+  const sortiert = (text: string) => (o.egal ? text.split(" | ").sort().join(" | ") : text);
+  const richtig = sortiert(o.werte.map(antwort).join(" | "));
   return {
     type: "cloze",
     skillId,
     difficulty: diff,
     prompt: `${o.prompt}\n${o.luecken}`,
     data: {},
-    answer: { blanks: o.werte.map((w) => [antwort(w)]), mode: "value" },
+    answer: { blanks: o.werte.map((w) => [antwort(w)]), mode: "value", ...(o.egal ? { reihenfolgeEgal: true } : {}) },
     solution: o.solution,
     hints: o.hints,
-    errorMap: o.errors.filter((e, i, xs) => e.answer !== richtig && xs.findIndex((x) => x.answer === e.answer) === i),
+    errorMap: o.errors.filter((e, i, xs) => sortiert(e.answer) !== richtig && xs.findIndex((x) => sortiert(x.answer) === sortiert(e.answer)) === i),
   };
 }
 
@@ -1519,11 +1523,12 @@ function quadratischEinfach(rng: Rng, diff: Difficulty): TaskDraft {
       const text = kind === "x2=c" ? `x^2 = ${c}` : kind === "x2-c=0" ? `x^2 − ${c} = 0` : `${a}x^2 = ${c}`;
       return lueckenAufgabe("mathe.os.gleichungen.quadratisch-einfach", diff, {
         prompt: `Löse die Gleichung: ${text}`,
-        luecken: `x₁ = ${GAP} (die kleinere Lösung)   x₂ = ${GAP}`,
+        luecken: `x₁ = ${GAP}   x₂ = ${GAP}`,
+        egal: true,
         werte: [-w, w],
         solution: `${kind === "x2-c=0" ? `x^2 = ${c}\n` : kind === "ax2=c" ? `x^2 = ${c} : ${a} = ${w * w}\n` : ""}x = ±√${w * w} = ±${w}\nx₁ = −${w}, x₂ = ${w}`,
         hints: ["Bring x^2 allein auf eine Seite.", "Zieh dann die Wurzel.", "Es gibt zwei Lösungen: eine positive und eine negative."],
-        errors: [fehler(`${w} | ${w}`, "Die negative Lösung vergessen"), fehler(`${antwort(w)} | ${antwort(-w)}`, "Lösungen vertauscht: zuerst die kleinere")],
+        errors: [fehler(`${w} | ${w}`, "Die negative Lösung vergessen")],
       });
     }
     if (kind === "x(x-k)=0") {
@@ -1531,7 +1536,8 @@ function quadratischEinfach(rng: Rng, diff: Difficulty): TaskDraft {
       const [x1, x2] = [Math.min(0, k), Math.max(0, k)];
       return lueckenAufgabe("mathe.os.gleichungen.quadratisch-einfach", diff, {
         prompt: `Löse die Gleichung: x^2 ${k > 0 ? "−" : "+"} ${Math.abs(k)}x = 0`,
-        luecken: `x₁ = ${GAP} (die kleinere Lösung)   x₂ = ${GAP}`,
+        luecken: `x₁ = ${GAP}   x₂ = ${GAP}`,
+        egal: true,
         werte: [x1, x2],
         solution: `x herausheben: x · (x ${k > 0 ? "−" : "+"} ${Math.abs(k)}) = 0\nEin Produkt ist 0, wenn ein Faktor 0 ist: x = 0 oder x = ${zahl(k)}`,
         hints: ["Heb x heraus.", "Ein Produkt ist null, wenn einer der Faktoren null ist.", "Vergiss die Lösung x = 0 nicht."],
@@ -1544,7 +1550,8 @@ function quadratischEinfach(rng: Rng, diff: Difficulty): TaskDraft {
     const f = (r: number) => (r === 0 ? "x" : `(x ${r > 0 ? "−" : "+"} ${Math.abs(r)})`);
     return lueckenAufgabe("mathe.os.gleichungen.quadratisch-einfach", diff, {
       prompt: `Löse die Gleichung: ${f(a)} · ${f(b)} = 0`,
-      luecken: `x₁ = ${GAP} (die kleinere Lösung)   x₂ = ${GAP}`,
+      luecken: `x₁ = ${GAP}   x₂ = ${GAP}`,
+        egal: true,
       werte: [x1, x2],
       solution: `Ein Produkt ist 0, wenn ein Faktor 0 ist:\n${f(a)} = 0 → x = ${zahl(a)}\n${f(b)} = 0 → x = ${zahl(b)}`,
       hints: ["Nicht ausmultiplizieren!", "Ein Produkt ist null, wenn einer der Faktoren null ist.", "Setz jede Klammer einzeln gleich 0."],
@@ -1571,11 +1578,12 @@ function loesungsformel(rng: Rng, diff: Difficulty): TaskDraft {
       : `Große Lösungsformel mit a = ${zahl(a)}, b = ${zahl(b)}, c = ${zahl(c)}:\nD = b^2 − 4ac = ${zahl(b * b)} − ${zahl(4 * a * c)} = ${zahl(D)}\nx = (−b ± √D) / (2a) = (${zahl(-b)} ± ${zahl(Math.sqrt(D))}) / ${zahl(2 * a)}\nx₁ = ${zahl(x1)}, x₂ = ${zahl(x2)}`;
     return lueckenAufgabe("mathe.os.gleichungen.loesungsformel", diff, {
       prompt: `Löse mit der Lösungsformel: ${gl}`,
-      luecken: x1 === x2 ? `x₁ = ${GAP}   x₂ = ${GAP} (eine Doppellösung: zweimal dieselbe Zahl)` : `x₁ = ${GAP} (die kleinere Lösung)   x₂ = ${GAP}`,
+      luecken: x1 === x2 ? `x₁ = ${GAP}   x₂ = ${GAP} (eine Doppellösung: zweimal dieselbe Zahl)` : `x₁ = ${GAP}   x₂ = ${GAP}`,
+      egal: true,
       werte: [x1, x2],
       solution,
       hints: [kleine ? "x^2 + px + q = 0: x = −p/2 ± √((p/2)^2 − q)" : "ax^2 + bx + c = 0: x = (−b ± √(b^2 − 4ac)) / (2a)", kleine ? `Hier ist p = ${zahl(p)} und q = ${zahl(q)}.` : `Hier ist a = ${zahl(a)}, b = ${zahl(b)}, c = ${zahl(c)}.`, kleine ? `−p/2 = ${zahl(-p / 2)}` : `D = ${zahl(D)}, √D = ${zahl(Math.sqrt(D))}`],
-      errors: [fehler(`${antwort(Math.min(-r1, -r2v))} | ${antwort(Math.max(-r1, -r2v))}`, kleine ? "Vorzeichen von −p/2 falsch" : "Vorzeichen von −b falsch"), ...(x1 !== x2 ? [fehler(`${antwort(x2)} | ${antwort(x1)}`, "Lösungen vertauscht: zuerst die kleinere")] : [])],
+      errors: [fehler(`${antwort(Math.min(-r1, -r2v))} | ${antwort(Math.max(-r1, -r2v))}`, kleine ? "Vorzeichen von −p/2 falsch" : "Vorzeichen von −b falsch")],
     });
   }
 }

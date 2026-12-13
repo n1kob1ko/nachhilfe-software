@@ -136,6 +136,26 @@ const parabelParameter = (rng: Rng) => {
   return wahl(`f(x) = ${zahl(a)}x²: Die Parabel ist ___`, w, [Math.abs(a) > 1 ? "weiter als x²" : "enger als x²", "gleich wie x²"], "Betrag von a größer als 1: enger (gestreckt); kleiner als 1: weiter (gestaucht).");
 };
 
+/** Am Term erkennen, welche Kurve der Graph ist (lib/zeichnen.ts: dieselben drei Arten wie beim Zeichnen im Heft). */
+const kurveErkennen = (rng: Rng) => {
+  const art = eins(rng, ["gerade", "parabel", "parabel", "hyperbel", "hyperbel", "wurzel"] as const);
+  const c = ganz(rng, -5, 5);
+  if (art === "gerade") {
+    const k = eins(rng, [-3, -2, -1, 2, 3, 4]);
+    return wahl(`Der Graph von f(x) = ${lin(k, c)} ist ___`, "eine Gerade", ["eine Parabel", "eine Hyperbel"], "x kommt nur ohne Hochzahl vor: lineare Funktion, der Graph ist eine Gerade.");
+  }
+  if (art === "wurzel") {
+    const u = ganz(rng, 1, 4);
+    return wahl(`Der Graph von f(x) = √(x − ${u})${c ? ` ${plusMinus(c)}` : ""} ist ___`, "eine Wurzelfunktion", ["eine Parabel", "eine Hyperbel"], `x steht unter der Wurzel: eine Wurzelfunktion, sie beginnt bei x = ${u}.`);
+  }
+  if (art === "parabel") {
+    const a = eins(rng, [-2, -1, 1, 2, 3]);
+    return wahl(`Der Graph von f(x) = ${quad(a, eins(rng, [0, 0, -4, -2, 2, 6]), c)} ist ___`, "eine Parabel", ["eine Hyperbel", "eine Gerade"], "x kommt zum Quadrat vor (x²): quadratische Funktion, der Graph ist eine Parabel.");
+  }
+  const a = eins(rng, [-6, -4, -2, 1, 2, 3, 4, 8]);
+  return wahl(`Der Graph von f(x) = ${zahl(a)}/x${c ? ` ${plusMinus(c)}` : ""} ist ___`, "eine Hyperbel", ["eine Parabel", "eine Gerade"], "x steht im Nenner: für x = 0 gibt es keinen Wert, der Graph ist eine Hyperbel mit zwei Ästen.");
+};
+
 const umkehr = (rng: Rng) => {
   const k = eins(rng, [2, 3, 4, 5, -2, -3]);
   const d = ganz(rng, -8, 8) || 3;
@@ -539,6 +559,29 @@ Gewinn G(x) = −x² + 40x − 300. Größter Gewinn: ___ = 100 | 400 | 300
 Bremsweg s = v²/100 (v in km/h, s in m). Bei 50 km/h: ___ = 25 m | 50 m | 2,5 m
 Bremsweg s = v²/100. Doppelte Geschwindigkeit → ___ Bremsweg. = vierfacher | doppelter | halber
 Der Scheitel einer nach unten offenen Parabel ist ___ = der höchste Punkt | der tiefste Punkt | eine Nullstelle`,
+  "mathe.os.funktionen.zeichnen": { text: `Der Graph von f(x) = x² − 4 ist ___ = eine Parabel | eine Hyperbel | eine Gerade
+Der Graph von f(x) = 4/x ist ___ = eine Hyperbel | eine Parabel | eine Gerade
+Der Graph von f(x) = 2x − 1 ist ___ = eine Gerade | eine Parabel | eine Hyperbel
+Eine Parabel erkennt man am Term daran, dass ___ = x zum Quadrat vorkommt | x im Nenner steht | x ohne Hochzahl vorkommt
+Eine Hyperbel erkennt man am Term daran, dass ___ = x im Nenner steht | x zum Quadrat vorkommt | eine Zahl ohne x dabeisteht
+f(x) = 4/x hat für x = 0 ___ = keinen Wert | den Wert 0 | den Wert 4
+Wie viele Äste hat der Graph von f(x) = 4/x? = zwei | einen | drei
+f(x) = x² − 4: f(−3) = ___ = 5 | −13 | −10
+f(x) = −x² + 2: f(−2) = ___ = −2 | 6 | −6
+f(x) = 6/x: f(−2) = ___ = −3 | 3 | −12
+Für die Wertetabelle setzt man ___ = jeden x-Wert in den Term ein | jeden y-Wert in den Term ein | immer nur 0 ein
+Die Punkte einer Parabel verbindet man ___ = zu einer runden Kurve | mit dem Lineal zu einem Zickzack | gar nicht
+f(x) = x² + 1: Die Parabel hat ihren tiefsten Punkt bei ___ = (0 ∣ 1) | (1 ∣ 0) | (0 ∣ 0)
+f(x) = −x² ist eine Parabel, die ___ = nach unten offen ist | nach oben offen ist | eine Gerade ist
+Der Graph von f(x) = 4/x kommt der x-Achse ___ = immer näher, berührt sie aber nie | bei x ＝ 4 ganz nahe und schneidet sie | gar nicht nahe
+Der Graph von f(x) = √(x − 2) − 1 ist ___ = eine Wurzelfunktion | eine Parabel | eine Hyperbel
+f(x) = √(x − 2) − 1 beginnt im Punkt ___ = (2 ∣ −1) | (−2 ∣ −1) | (−1 ∣ 2)
+Nullstelle von f(x) = √(x − 2) − 1: x = ___ = 3 | 2 | 1
+f(x) = √(x − 2) − 1 hat für x = 1 ___ = keinen Wert | den Wert 0 | den Wert −1
+Scheitel von f(x) = (x − 2)² + 3: S = ___ = (2 ∣ 3) | (−2 ∣ 3) | (3 ∣ 2)
+f(x) = (x − 2)² + 3 in allgemeiner Form: ___ = x² − 4x + 7 | x² − 4x + 3 | x² + 4x + 7
+In der Scheitelform f(x) = a · (x − xs)² + ys ist a ___ = der Faktor (Streckung, Stauchung, Spiegelung) | die Verschiebung nach rechts | der Schnittpunkt mit der y-Achse
+In f(x) = ax² + bx + c ist c ___ = der Schnittpunkt mit der y-Achse | der Scheitel | die Nullstelle`, erzeuge: kurveErkennen },
   "mathe.os.funktionen.potenz": `f(x) = x³ ist ___ = punktsymmetrisch zum Ursprung | symmetrisch zur y-Achse | nicht symmetrisch
 f(x) = x⁴ ist ___ = symmetrisch zur y-Achse | punktsymmetrisch | nicht symmetrisch
 f(x) = 1/x heißt ___ = Hyperbel | Parabel | Gerade

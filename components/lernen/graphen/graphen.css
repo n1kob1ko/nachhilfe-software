@@ -1,0 +1,176 @@
+/* Funktionen zeichnen (lib/graphen.ts): Erklärung und Übungen in der Schüler-App */
+
+@font-face {
+  font-family: "GZ Mathe";
+  src: url("/spiele/funktionen/stix-two.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "GZ Mathe";
+  src: url("/spiele/funktionen/stix-two-kursiv.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+.graphen-mathe {
+  font-family: "GZ Mathe", Georgia, "Times New Roman", serif;
+}
+.graphen-var {
+  font-style: italic;
+}
+
+.graphen-tabelle {
+  border-collapse: collapse;
+  font-family: "GZ Mathe", Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  background: var(--surface);
+}
+.graphen-tabelle th,
+.graphen-tabelle td {
+  border: 1.5px solid var(--line-strong);
+  min-width: 2.9rem;
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+}
+.graphen-tabelle th {
+  background: var(--panel);
+  font-weight: 400;
+}
+
+/* Eingaben in der Wertetabelle und in den Zusatzschritten */
+.graphen-feld {
+  width: 4.2rem;
+  min-height: 44px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  font-family: "GZ Mathe", Georgia, "Times New Roman", serif;
+  font-size: 19px;
+}
+.graphen-feld:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.graphen-feld[data-urteil="ok"] {
+  border-color: var(--green);
+  background: var(--green-wash);
+}
+.graphen-feld[data-urteil="falsch"] {
+  border-color: var(--red);
+  background: var(--red-wash);
+}
+.graphen-tabelle td:has(.graphen-feld) {
+  padding: 0.25rem;
+}
+.graphen-tabelle .graphen-feld {
+  width: 3.6rem;
+  border: 0;
+  background: transparent;
+}
+.graphen-tabelle .graphen-feld[data-urteil="ok"] {
+  background: var(--green-wash);
+}
+.graphen-tabelle .graphen-feld[data-urteil="falsch"] {
+  background: var(--red-wash);
+}
+
+/* Auswahl (Art, Stufe, Antworten) */
+.graphen-wahl {
+  min-height: 44px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.graphen-wahl:hover {
+  border-color: var(--accent);
+}
+.graphen-wahl[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.graphen-wahl[data-urteil="ok"] {
+  border-color: var(--green);
+  background: var(--green-wash);
+  color: var(--green);
+}
+.graphen-wahl[data-urteil="falsch"] {
+  border-color: var(--red);
+  background: var(--red-wash);
+  color: var(--red);
+}
+
+.graphen-schritt[data-fertig="true"] .graphen-schritt-kopf {
+  color: var(--green);
+}
+
+@media print {
+  /* nur die Erklärung: kein Kopf, keine Leiste, keine Knöpfe */
+  body header,
+  body nav {
+    display: none !important;
+  }
+  body main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  body .bg-paper {
+    background: #fff !important;
+  }
+  .graphen-erklaerung .overflow-x-auto {
+    overflow: visible;
+  }
+  .graphen-erklaerung .graphen-tabelle {
+    font-size: 14px;
+  }
+  .graphen-erklaerung .graphen-tabelle th,
+  .graphen-erklaerung .graphen-tabelle td {
+    min-width: 1.9rem;
+    padding: 0.25rem 0.3rem;
+  }
+  .graphen-erklaerung {
+    font-size: 11.5pt;
+    color: #000;
+  }
+  .graphen-abschnitt {
+    break-before: auto;
+  }
+  .graphen-abschnitt h2 {
+    break-after: avoid;
+  }
+  .graphen-figur,
+  .graphen-merke,
+  .graphen-tabelle {
+    break-inside: avoid;
+  }
+  .graphen-erklaerung .panel {
+    box-shadow: none;
+  }
+}
+
+/* Handy: die Wertetabelle mit sechs, sieben Spalten passt ohne Wischen */
+@media (max-width: 480px) {
+  .graphen-tabelle {
+    font-size: 16px;
+  }
+  .graphen-tabelle th,
+  .graphen-tabelle td {
+    min-width: 2.3rem;
+    padding: 0.3rem 0.2rem;
+  }
+  .graphen-tabelle .graphen-feld {
+    width: 2.7rem;
+    font-size: 17px;
+  }
+}
