@@ -9,12 +9,15 @@
  *   sind Kacheln.
  * - Reihenfolge: `Auftrag: erstes > zweites > drittes` (3 bis 8 Teile, in der richtigen Reihenfolge geschrieben).
  * - `Merke: …` in der Zeile darunter erscheint nach einem Fehler bei dieser Karte.
+ * - `Auch: … | …` darunter (nur bei Auswahl): was beim selbst Schreiben („Schwer“) außer der richtigen Antwort auch
+ *   stimmt, etwa die Mehrzahl oder eine zweite Schreibweise (niko 2026-12-13, Bio-Test: „Mitochondrien“ und
+ *   „Mitochondrium“). Zur Auswahl steht nur die erste.
  * - Leere Zeilen und Zeilen mit `#` am Anfang zählen nicht.
  */
 import { festerZufall, REIHE_TRENNER, zahlAus, type SpielKarte } from "./lernspiele-typen";
 
 export type EigeneKarte =
-  | { art: "wahl"; frage: string; richtig: string; falsch: string[]; merke: string; zeile?: number }
+  | { art: "wahl"; frage: string; richtig: string; falsch: string[]; merke: string; auch?: string[]; zeile?: number }
   | { art: "reihe"; frage: string; teile: string[]; merke: string; zeile?: number };
 
 export type Meldung = { zeile: number; text: string };
@@ -32,6 +35,7 @@ export const ANTWORT_MAX = 48;
 const STANDARD_AUFTRAG = "Bring in die richtige Reihenfolge.";
 
 const LUECKE = /_{2,}/;
+const AUCH = /^auch\s*:\s*(.*)$/i;
 const sauber = (s: string) => s.replace(/\s+/g, " ").trim();
 const gleich = (a: string, b: string) => a.toLocaleLowerCase("de") === b.toLocaleLowerCase("de");
 
@@ -52,6 +56,24 @@ export function leseKarten(text: string): GeleseneKarten {
     const zeile = i + 1;
     const z = sauber(roh);
     if (!z || z.startsWith("#")) return;
+    const auch = z.match(AUCH);
+    if (auch) {
+      const letzte = karten[karten.length - 1];
+      const dazu = auch[1].split("|").map(sauber).filter(Boolean);
+      if (!letzte || letzte.zeile !== vorigeKarte(zeilen, i, true)) fehler.push({ zeile, text: `Zeile ${zeile}: „Auch:“ gehört direkt unter eine Karte.` });
+      else if (letzte.art !== "wahl") fehler.push({ zeile, text: `Zeile ${zeile}: „Auch:“ geht nur bei einer Frage mit „=“, nicht bei einer Reihenfolge.` });
+      else if (!dazu.length) fehler.push({ zeile, text: `Zeile ${zeile}: Nach „Auch:“ fehlt, was noch stimmt.` });
+      else {
+        const lang = dazu.find((a) => a.length > ANTWORT_MAX);
+        if (lang) fehler.push({ zeile, text: `Zeile ${zeile}: „${lang.slice(0, 30)}…“ ist zu lang (höchstens ${ANTWORT_MAX} Zeichen).` });
+        else {
+          const falsch = dazu.find((a) => letzte.falsch.some((f) => gleich(a, f)));
+          if (falsch) fehler.push({ zeile, text: `Zeile ${zeile}: „${falsch}“ steht schon bei den falschen Antworten.` });
+          else letzte.auch = [...(letzte.auch ?? []), ...dazu.filter((a) => !gleich(a, letzte.richtig))];
+        }
+      }
+      return;
+    }
     const merke = z.match(/^(merke|tipp|regel)\s*:\s*(.*)$/i);
     if (merke) {
       const letzte = karten[karten.length - 1];
@@ -75,12 +97,18 @@ export function leseKarten(text: string): GeleseneKarten {
   return { karten, fehler, hinweise };
 }
 
-/** Die Nummer der letzten Zeile vor `i`, die eine Karte ist (nicht leer, kein Kommentar, kein Merke). */
-function vorigeKarte(zeilen: string[], i: number): number | undefined {
+/**
+ * Die Nummer der letzten Zeile vor `i`, die eine Karte ist (nicht leer, kein Kommentar). „Auch:“ dazwischen zählt nicht;
+ * ein Merke dazwischen nur, wenn `ueberMerke` (ein „Auch:“ darf unter dem Merke stehen, ein zweites Merke nicht).
+ */
+function vorigeKarte(zeilen: string[], i: number, ueberMerke = false): number | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const z = sauber(zeilen[j]);
-    if (!z || z.startsWith("#")) continue;
-    if (/^(merke|tipp|regel)\s*:/i.test(z)) return undefined;
+    if (!z || z.startsWith("#") || AUCH.test(z)) continue;
+    if (/^(merke|tipp|regel)\s*:/i.test(z)) {
+      if (ueberMerke) continue;
+      return undefined;
+    }
     return j + 1;
   }
   return undefined;
@@ -132,7 +160,8 @@ export function kartenAlsText(karten: EigeneKarte[]): string {
   return karten
     .map((k) => {
       const zeile = k.art === "wahl" ? `${k.frage} = ${[k.richtig, ...k.falsch].join(" | ")}` : `${k.frage}: ${k.teile.join(" > ")}`;
-      return k.merke ? `${zeile}\nMerke: ${k.merke}` : zeile;
+      const auch = k.art === "wahl" && k.auch?.length ? `\nAuch: ${k.auch.join(" | ")}` : "";
+      return `${zeile}${auch}${k.merke ? `\nMerke: ${k.merke}` : ""}`;
     })
     .join("\n");
 }
@@ -175,5 +204,6 @@ export function alsSpielKarte(k: EigeneKarte, skill: string): SpielKarte {
     loesung,
     regel: k.merke,
     kurz: k.richtig,
+    ...(k.auch?.length ? { auch: k.auch } : {}),
   };
 }

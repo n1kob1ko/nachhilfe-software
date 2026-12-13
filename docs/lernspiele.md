@@ -1286,6 +1286,18 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
 - **Lernstand**: die Runden hängen an der ersten Fähigkeit des Stoffpakets, sonst an `stoff.eigen` (zählt für keine
   Fähigkeit). Die Liste der Spielkarten zeigt je Satz Runden, Anteil richtig und was oft falsch war.
 - Kein Duell mit „Dein Stoff“: die Karten hat nur dieser Schüler.
+- **Auch:** (niko 2026-12-13, Bio-Test mit Fragenkatalog, „wenn er auf schwer geht dann muss er selbst tippen“): eine
+  Zeile `Auch: Mitochondrien | Mitochondrium` unter einer Auswahl-Karte sagt, was beim selbst Schreiben außer der
+  richtigen Antwort auch stimmt (Mehrzahl, zweite Schreibweise). Zur Auswahl steht nur die erste. Nie eine der falschen
+  Antworten.
+- **Lernzettel** (dieselbe Bitte: „damit er das lernen kann und dann selbst die fragen beantworten muss“): im Editor
+  unter den Karten ein zweites Feld „Lernzettel zum Lesen vor dem Quiz“ (`spielkarten.lernzettel`, Regeln in
+  lib/spielkarten-lernzettel.ts: `#`/`##` Überschriften, `-` und `1.` Punkte, `Merke:`/`Tipp:`/`Test-Tipp:` als Kasten,
+  `**fett**`, `Bild: /spiele/… | Text` nur aus `public/spiele/`). In der Schüler-App steht am Anfang von „Dein Stoff“
+  (auch Blockwerk) „Zuerst lesen“ für jeden Satz mit Zettel, der gerade gespielt wird; die Seite
+  `/lernen/<token>/stoff/<id>` endet mit „Jetzt die Fragen beantworten“ (`spiel?art=stoff&satz=<id>` wählt genau diesen
+  Satz). Dazu unter Prüfungen › Deine Unterlagen › Lernzettel. Nur Sätze im Spiel; am Tablet gibt es den Zettel nicht.
+  Bilder des ersten Zettels (Bio-Test 2, 5. Klasse): `public/spiele/lernzettel/bio-zelle-evolution/`, aus nikos PDF.
 
 ## Federwacht (nur zum Spielen)
 

@@ -33,7 +33,7 @@ import { FunkelZeichen, MiniFunkel } from "./FunkelSteine";
 import { TorLauf } from "./TorLauf";
 import { sicher, VERBINDUNG_WEG, verbindungWeg } from "@/lib/verbindung";
 import { startHerzen, startPunkte, useSpielstand } from "./spielstand";
-import { StoffWahl, type StoffSaetze } from "./StoffWahl";
+import { StoffLesen, StoffWahl, type StoffSaetze } from "./StoffWahl";
 
 /**
  * Ein Lernspiel der Schüler-App (lib/lernspiele.ts): Karten in Fächer werfen oder antippen. Wie eine Karte beantwortet
@@ -1187,6 +1187,7 @@ export function Lernspiel({
               <span className="ls-grund">{SPIEL_TITEL[art]}</span>
             )}
           </div>
+          {art === "stoff" && !duell && stoffSaetze && <StoffLesen token={token} saetze={stoffSaetze} />}
           {stoffWaehlbar ? (
             <StoffWahl token={token} saetze={stoffSaetze} />
           ) : (
@@ -1284,6 +1285,7 @@ export function Lernspiel({
             </span>
           )}
 
+          {art === "stoff" && !duell && stoffSaetze && <StoffLesen token={token} saetze={stoffSaetze} />}
           {stoffWaehlbar ? (
             <StoffWahl token={token} saetze={stoffSaetze} />
           ) : (

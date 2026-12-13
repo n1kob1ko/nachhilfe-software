@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTeacher } from "@/lib/auth";
+import { getStudent } from "@/lib/repo";
 import { getSatz, loescheSatz, setzeAktiv, speichereSatz } from "@/lib/spielkarten";
 
 /** Was der Editor nach einem misslungenen Speichern zeigt: jeden Fehler mit seiner Zeile. */
@@ -24,10 +25,11 @@ export async function saveSpielkartenAction(_prev: SpielkartenState, form: FormD
     titel: String(form.get("titel") ?? ""),
     fach: String(form.get("fach") ?? ""),
     text: String(form.get("text") ?? ""),
+    lernzettel: String(form.get("lernzettel") ?? ""),
     aktiv: form.get("aktiv") !== null,
   });
   if (!out.ok) return { fehler: out.fehler };
-  neuLaden(studentId);
+  neuLaden(studentId, getStudent(studentId)?.access_token);
   redirect(`/schueler/${studentId}/spielkarten?gespeichert=${out.id}`);
 }
 

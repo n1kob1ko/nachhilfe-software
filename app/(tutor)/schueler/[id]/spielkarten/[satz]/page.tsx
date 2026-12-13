@@ -25,7 +25,7 @@ export default async function SpielkartenSatz({ params }: { params: Promise<{ id
       <SpielkartenForm
         key={satz?.id ?? "neu"}
         studentId={student.id}
-        satz={satz ? { id: satz.id, titel: satz.titel, fach: satz.fach, text: satz.text, aktiv: !!satz.aktiv } : undefined}
+        satz={satz ? { id: satz.id, titel: satz.titel, fach: satz.fach, text: satz.text, lernzettel: satz.lernzettel, aktiv: !!satz.aktiv } : undefined}
         faecher={student.subjects}
         zurueck={zurueck}
       />
