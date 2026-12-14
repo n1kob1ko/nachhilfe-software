@@ -73,3 +73,42 @@ test("zu Hause geübt: ein auf Papier gelöstes, eingelesenes Blatt zählt nicht
   assert.equal(z.anzahl, 1);
   assert.equal(z.richtig, 1);
 });
+
+/** niko 14.12.2026, Biko Punkt 4: Morgen-Briefing „Seit gestern zu Hause geübt“. */
+test("zu Hause seit gestern: Wiener Mitternacht, nur Üben seit gestern 0:00 außerhalb der Einheit", async () => {
+  const { resetForTests, db } = await import("./db");
+  resetForTests();
+  const repo = await import("./repo");
+  const units = await import("./units");
+  const { wienerMitternacht, zuHauseSeitGestern } = await import("./zu-hause");
+  assert.equal(new Date(wienerMitternacht("2026-12-13")).toISOString(), "2026-12-12T23:00:00.000Z");
+  assert.equal(new Date(wienerMitternacht("2026-07-01")).toISOString(), "2026-06-30T22:00:00.000Z");
+
+  const niko = repo.listTeachers().find((t) => t.name === "Niko")!;
+  const neu = (name: string) => repo.createStudent({
+    name, grade: 6, klasse: 2, teacher_id: niko.id, school: "", school_type: "AHS", subjects: ["Deutsch"],
+    current_topics: "", strengths_note: "", weaknesses_note: "", goals: "", notes: "",
+  });
+  const a = neu("Ada Abend");
+  const b = neu("Ben Viel");
+  const c = neu("Cem Alt");
+  const runde = (id: number, start: number, min: number) =>
+    db().prepare("INSERT INTO spielrunden (student_id, art, skill_id, anzahl, richtig, created_at, beendet_at) VALUES (?, 'artikel', 'x', 10, 8, ?, ?)").run(id, sql(start), sql(start + min * 60_000));
+  const now = Date.parse("2026-12-14T06:30:00Z"); // Montag 7:30 Wien
+  runde(a, Date.parse("2026-12-13T19:00:00Z"), 6); // Sonntag 20:00
+  runde(b, Date.parse("2026-12-13T08:00:00Z"), 20); // Sonntag 9:00
+  runde(b, Date.parse("2026-12-14T05:30:00Z"), 5); // Montag 6:30
+  runde(c, Date.parse("2026-12-12T20:00:00Z"), 15); // Samstag: zu alt
+  // Ada übt am Sonntag auch in einer Einheit: das zählt nicht
+  const u = units.startUnit(niko.id, a, { subject: "Deutsch" }).unit;
+  const s = Date.parse("2026-12-13T13:00:00Z");
+  db().prepare("UPDATE units SET status = 'beendet', started_at = ?, ended_at = ?, last_activity_at = ? WHERE id = ?").run(new Date(s).toISOString(), new Date(s + 100 * 60_000).toISOString(), new Date(s + 100 * 60_000).toISOString(), u.id);
+  runde(a, s + 20 * 60_000, 30);
+
+  const liste = zuHauseSeitGestern([{ id: a, name: "Ada Abend" }, { id: b, name: "Ben Viel" }, { id: c, name: "Cem Alt" }], now);
+  assert.deepEqual(liste.map((x) => x.name), ["Ben Viel", "Ada Abend"]);
+  assert.equal(liste[0].geuebt.minuten, 25);
+  assert.equal(liste[0].geuebt.tage, 2);
+  assert.equal(liste[1].geuebt.minuten, 6);
+  assert.equal(liste[1].geuebt.anzahl, 10);
+});
