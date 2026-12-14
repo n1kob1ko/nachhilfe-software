@@ -261,7 +261,7 @@ function AmTablet({ e, name }: { e: NonNullable<ReturnType<typeof lehrerSicht>["
   );
 }
 
-function Protokoll({ eintraege, zu = false }: { eintraege: Eintrag[]; zu?: boolean }) {
+export function Protokoll({ eintraege, zu = false }: { eintraege: Eintrag[]; zu?: boolean }) {
   const liste = (
     <ol className="grid max-h-[340px] gap-1.5 overflow-y-auto pr-1" data-testid="biko-protokoll">
       {eintraege.map((e) => (

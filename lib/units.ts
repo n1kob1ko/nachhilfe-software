@@ -188,6 +188,9 @@ export function finishUnit(id: number, status: "beendet" | "abgebrochen", o: Fin
        WHERE id = ? AND status = 'gestartet'`,
     )
     .run(status, iso(o.at ?? Date.now()), o.reason ?? "", auto ? "automatisch" : "lehrer", o.byTeacherId ?? null, o.estimated ? 1 : 0, id);
+  // „Biko heute“: eine Zeile ohne Namen ins Server-Log, damit sich der Tag auch ohne Anmeldung auswerten lässt (lib/biko-heute.ts);
+  // nur im Betrieb, nicht in Tests, und nie so, dass das Beenden davon abhängt
+  if (process.env.NODE_ENV === "production") void import("./biko-heute").then((m) => m.meldeEinheit(id)).catch(() => {});
   // an ended unit frees the tablets chosen for it (D26); lib/devices.ts `deviceUnit` checks it anyway
   db().prepare("UPDATE student_devices SET unit_id = NULL WHERE unit_id = ?").run(id);
   return getUnit(id);
