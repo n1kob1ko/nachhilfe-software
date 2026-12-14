@@ -1,6 +1,6 @@
 import { Camera, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Presentation, Send, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
-import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
+import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoTippAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { BikoFigur } from "@/components/biko/BikoFigur";
 import { FormKnopf } from "@/components/FormKnopf";
@@ -84,6 +84,7 @@ export function BikoKarte({ unit, darf = true }: { unit: UnitView; darf?: boolea
         </p>
       )}
       {s.schreiben && <TextVonHeute t={s.schreiben} name={name} />}
+      {darf && s.tipps.length > 0 && <HeftTipps unitId={unit.id} tipps={s.tipps} name={name} />}
       {s.erklaert && <AmTablet e={s.erklaert} name={name} />}
       {darf && (
       <>
@@ -265,6 +266,45 @@ function TextVonHeute({ t, name }: { t: NonNullable<ReturnType<typeof lehrerSich
           {t.fehler} Fehler{t.bereiche.length ? `: ${t.bereiche.join(", ")}` : ""}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Hinweise zum Heft (lib/biko-heft-tipps.ts): je falscher Aufgabe der Hinweis, den Biko vorschlägt, zum Ändern, Freigeben oder
+ * Weglassen; darüber, was beim Lesen falsch war. Erst ein freigegebener steht am Tablet bei der Aufgabe, als „Tipp“.
+ */
+function HeftTipps({ unitId, tipps, name }: { unitId: number; tipps: ReturnType<typeof lehrerSicht>["tipps"]; name: string }) {
+  const hefte = [...new Set(tipps.map((t) => t.assignmentId))];
+  return (
+    <div className="grid gap-3 rounded-xl bg-accent-wash px-4 py-3" data-testid="biko-tipps">
+      <p className="text-[15.5px] font-semibold">Hinweise zum Heft: freigeben?</p>
+      <p className="-mt-2 text-[13.5px] text-ink-2">Ein freigegebener Hinweis steht bei {name} am Tablet unter der Aufgabe, als „Tipp“. Du kannst ihn vorher ändern.</p>
+      {tipps.map((t) => (
+        <form key={`${t.assignmentId}-${t.taskId}`} action={bikoTippAction.bind(null, unitId, t.assignmentId, t.taskId, "frei")} className="grid gap-1.5" data-testid="biko-tipp">
+          <label htmlFor={`tipp-${t.assignmentId}-${t.taskId}`} className="text-[14px] text-ink-2">
+            <span className="font-semibold text-ink">Aufgabe {t.nr}</span> {t.aufgabe}
+            {t.fehler && <span className="block">Gelesen: {t.fehler}</span>}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input id={`tipp-${t.assignmentId}-${t.taskId}`} name="text" defaultValue={t.text} maxLength={300} className="input min-h-[44px] min-w-0 flex-1 basis-[240px]" autoComplete="off" />
+            <FormKnopf icon={<Send size={16} aria-hidden />} className="btn btn-secondary min-h-[44px]" data-testid="biko-tipp-frei">
+              Freigeben
+            </FormKnopf>
+            <button formAction={bikoTippAction.bind(null, unitId, t.assignmentId, t.taskId, "weg")} className="btn btn-ghost min-h-[44px]" data-testid="biko-tipp-weg">
+              Weglassen
+            </button>
+          </div>
+        </form>
+      ))}
+      {tipps.length > 1 &&
+        hefte.map((a) => (
+          <form key={a} action={bikoTippAction.bind(null, unitId, a, null, "frei")}>
+            <FormKnopf className="btn btn-ghost min-h-[44px]" data-testid="biko-tipps-alle">
+              Alle so freigeben
+            </FormKnopf>
+          </form>
+        ))}
     </div>
   );
 }

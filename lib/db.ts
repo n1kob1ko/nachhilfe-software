@@ -1676,6 +1676,18 @@ CREATE TABLE IF NOT EXISTS biko_protokoll (
   text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_biko_protokoll ON biko_protokoll(unit_id, id);
+-- Hinweise zum Heft (lib/biko-heft-tipps.ts, niko 14.12.2026: „Heft-Rückmeldung“): zu einer falschen Aufgabe eines geprüften
+-- Hefts schlägt Biko einen Hinweis vor, die Lehrkraft gibt ihn frei (dann steht er am Tablet bei der Aufgabe) oder lässt ihn weg.
+-- status: vorschlag | frei | weg. fehler: was beim Lesen falsch war (nur für die Lehrkraft).
+CREATE TABLE IF NOT EXISTS heft_tipps (
+  assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  task_id INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  fehler TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'vorschlag',
+  at TEXT NOT NULL,
+  PRIMARY KEY (assignment_id, task_id)
+);
 
 -- Heft am Tablet (lib/heft.ts, niko 26.11.2026: Mathe mit Stift „frei wie im Heft“, geprüft wird alles auf einmal): eine Übung,
 -- die am Schüler-Tablet als karierte Seite kommt. felder: je Aufgabe die Höhe und die Striche (JSON). status: schreibt | pruefen |

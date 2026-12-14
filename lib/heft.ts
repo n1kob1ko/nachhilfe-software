@@ -212,9 +212,12 @@ export function getHeft(assignmentId: number): Heft | null {
   // Funktion zeichnen: die Angabe für das Heft (ohne Lücken zum Tippen) und die Vorlage unter den Strichen
   const zeichnen = tasks.map((t) => (info ? null : zeichnenDer(t)));
   const vorlagen = zeichnen.map((z) => (z ? vorlage(z) : null));
+  // Hinweise zum Heft, die die Lehrkraft freigegeben hat (lib/biko-heft-tipps.ts): am Tablet als „Tipp“ bei der Aufgabe
+  const tipps = new Map((db().prepare("SELECT task_id, text FROM heft_tipps WHERE assignment_id = ? AND status = 'frei'").all(a.id) as { task_id: number; text: string }[]).map((x) => [x.task_id, x.text]));
   const aufgaben: HeftAufgabe[] = tasks.map((t, i) => {
     const urteil = urteilVon(versuche, t.id);
-    const hinweis = zeichnen[i] && (urteil === "teilweise" || urteil === "falsch") ? ([...versuche].reverse().find((v) => v.task_id === t.id && v.final)?.feedback ?? "").trim() : "";
+    const gezeichnet = zeichnen[i] && (urteil === "teilweise" || urteil === "falsch") ? ([...versuche].reverse().find((v) => v.task_id === t.id && v.final)?.feedback ?? "").trim() : "";
+    const hinweis = gezeichnet || (tipps.has(t.id) ? `Tipp: ${tipps.get(t.id)}` : "");
     return {
       taskId: t.id,
       nr: t.data.nummer?.trim() || String(i + 1),

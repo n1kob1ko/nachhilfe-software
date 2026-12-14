@@ -59,7 +59,8 @@ import {
   type Auswertung,
 } from "./einheit-ablauf";
 import { KORRIGIEREN_WARTE_MIN, schreibLage, schreibZeile, ZEIGEN_WARTE_MIN, type SchreibLage, type SchreibStand } from "./biko-schreiben";
-import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, pruefeHeft } from "./heft";
+import { offeneTipps, schlageTippsVor, TIPP_WARTE_S, tippStand, type HeftTipp } from "./biko-heft-tipps";
+import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, istHeft, pruefeHeft } from "./heft";
 import { activeLaptop } from "./laptop";
 import { merkeZuordnung, splitTopics, stoffVorschlag, topicTokens } from "./lehrplan";
 import type { LernpaketSchritt } from "./lernpakete";
@@ -157,12 +158,14 @@ export type Daten = {
   schreiben: { textId: number; stand: SchreibStand; seit: string } | null;
   /** Texte, mit denen Biko fertig ist: die Übung zu den Fehlern ist geschickt, oder es ging ohne Korrektur weiter */
   textFertig: number[];
+  /** Hefte, zu denen Biko schon Hinweise vorgeschlagen hat (lib/biko-heft-tipps.ts) */
+  tippsZu: number[];
 };
 
 /** Ein Wunsch der Lehrkraft: ein Thema des anstehenden Tests (dessen Übungen) oder eine Fähigkeit (Aufgaben der App). */
 export type Wunsch = { art: "test"; thema: string } | { art: "skill"; skillId: string };
 
-const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null, schreiben: null, textFertig: [] };
+const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null, schreiben: null, textFertig: [], tippsZu: [] };
 
 type Zeile = { unit_id: number; an: number; daten: string; an_seit: string | null };
 
@@ -805,7 +808,21 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
       brauche(l, `Das Heft konnte ich nicht lesen: ${st.grund || "die KI hat nicht geantwortet"}. Bitte sieh es dir an („Heft ansehen“) oder tippe „Noch einmal prüfen“.`);
       return "fertig";
     }
-    if (!ruhig(u.letzte.assignmentId, l.now, unit)) return "fertig";
+    // Hinweise zum Heft (lib/biko-heft-tipps.ts; niko, 14.12.2026): einmal vorschlagen; solange sie auf die Lehrkraft warten
+    // (höchstens TIPP_WARTE_S) und kurz nach dem Freigeben bleibt das Heft am Tablet stehen, damit das Kind den Tipp liest
+    const id = u.letzte.assignmentId;
+    if (istHeft(id)) {
+      if (!d.tippsZu.includes(id)) {
+        d.tippsZu.push(id);
+        l.geaendert = true;
+        const n = schlageTippsVor(id, l.now);
+        if (n) sage(l, `Zum Heft „${u.letzte.titel}“ schlage ich ${n === 1 ? "einen Hinweis" : `${n} Hinweise`} vor. Gib ${n === 1 ? "ihn" : "sie"} hier oben frei, dann ${n === 1 ? "steht er" : "stehen sie"} am Tablet bei der Aufgabe; mit der nächsten Übung warte ich höchstens ${Math.round(TIPP_WARTE_S / 60)} Minuten.`);
+      }
+      const t = tippStand(id);
+      if (t.offen && t.seit !== null && l.now - t.seit < TIPP_WARTE_S * 1000) return "fertig";
+      if (t.zuletztFrei !== null && l.now - t.zuletztFrei < HEFT_RUHE_S * 1000) return "fertig";
+    }
+    if (!ruhig(id, l.now, unit)) return "fertig";
     d.gesehen = u.letzte.assignmentId;
     const dann = naechstes(l, a);
     const weiter =
@@ -1615,6 +1632,8 @@ export type LehrerSicht = {
   stoffMoeglich: boolean;
   /** der Text von heute, bei dem Biko gerade wartet (lib/biko-schreiben.ts): wie weit er ist, für die Lehrkraft */
   schreiben: (SchreibLage & { zeile: string }) | null;
+  /** Hinweise zum Heft, die Biko vorschlägt und die auf die Lehrkraft warten (lib/biko-heft-tipps.ts) */
+  tipps: HeftTipp[];
 };
 
 export function lehrerSicht(unit: UnitView): LehrerSicht {
@@ -1665,6 +1684,7 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
     erklaert,
     stoffMoeglich: z.an && a.stufe !== "stoff" && !stoffpaketDerEinheit(unit.id),
     schreiben,
+    tipps: z.an ? offeneTipps(unit.id) : [],
   };
 }
 

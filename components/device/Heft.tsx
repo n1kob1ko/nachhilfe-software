@@ -246,7 +246,7 @@ export function Heft({
                 {a.weg.grund && <span className="block text-[15px] text-ink-2">{a.weg.grund}</span>}
               </p>
             )}
-            {/* Funktion zeichnen: nach dem Prüfen, was am Graphen oder an der Antwort nicht gepasst hat */}
+            {/* Funktion zeichnen: nach dem Prüfen, was am Graphen oder an der Antwort nicht gepasst hat; sonst ein Tipp, den die Lehrkraft freigegeben hat */}
             {a.hinweis && (
               <p className="mx-4 mb-2 rounded-xl bg-[#fff1dc] px-3.5 py-2.5 text-[16px] leading-relaxed text-[#16213a]" data-testid="heft-hinweis">
                 {a.hinweis}
