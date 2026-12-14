@@ -83,6 +83,7 @@ export function BikoKarte({ unit, darf = true }: { unit: UnitView; darf?: boolea
           <TriangleAlert size={19} className="mt-0.5 shrink-0" aria-hidden /> {s.braucht}
         </p>
       )}
+      {s.schreiben && <TextVonHeute t={s.schreiben} name={name} />}
       {s.erklaert && <AmTablet e={s.erklaert} name={name} />}
       {darf && (
       <>
@@ -218,6 +219,53 @@ function PraesWahl({ unit, name, laeuft }: { unit: UnitView; name: string; laeuf
         Aus Mehr › Präsentationen. {name} sieht am Tablet Folie für Folie mit dem Vortragstext zum Lesen; steht auf einer Folie eine Frage, tippt {name} die Antwort. Das Tablet beginnt bei der ersten Folie.
       </p>
     </form>
+  );
+}
+
+/**
+ * Der Text von heute, solange Biko seinetwegen nichts schickt (lib/biko-schreiben.ts): wie weit er ist (Wörter, Teil des
+ * Schreibplans, Zitate mit Zeile) und die Hinweise der App zum Nachsehen. Dazu der eine Knopf, den die Lehrkraft jetzt braucht.
+ */
+function TextVonHeute({ t, name }: { t: NonNullable<ReturnType<typeof lehrerSicht>["schreiben"]>; name: string }) {
+  const korrektur = `/texte/${t.textId}/korrektur`;
+  const knopf =
+    t.stand === "abgegeben"
+      ? { label: "Korrigieren", href: korrektur, haupt: true }
+      : t.stand === "korrigiert"
+        ? { label: `Korrektur ansehen und ${name} zeigen`, href: korrektur, haupt: true }
+        : t.stand === "wird_korrigiert"
+          ? { label: "Korrektur ansehen", href: korrektur, haupt: false }
+          : { label: t.amGeraet ? "Mitlesen" : "Text öffnen", href: `/texte/${t.textId}`, haupt: false };
+  return (
+    <div className="grid gap-2 rounded-xl border border-line px-4 py-3" data-testid="biko-text">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <PenLine size={18} className="shrink-0 text-accent" aria-hidden />
+        <p className="min-w-0 flex-1 basis-[220px] text-[15.5px] font-semibold">
+          Text von heute: {t.nennung}
+          <span className="block text-[14px] font-normal text-ink-2" data-testid="biko-text-stand">
+            {t.zeile}
+          </span>
+        </p>
+        <Link href={knopf.href} className={`btn ${knopf.haupt ? "btn-secondary" : "btn-ghost"} min-h-[44px]`} data-testid="biko-text-knopf">
+          {knopf.label}
+        </Link>
+      </div>
+      {t.teil?.naechster && t.stand === "schreibt" && <p className="text-[13.5px] text-ink-3">Danach im Schreibplan: {t.teil.naechster}.</p>}
+      {t.tipps.length > 0 && t.stand === "schreibt" && (
+        <ul className="grid gap-1 text-[14px] text-ink-2" aria-label="Zum Nachsehen" data-testid="biko-text-tipps">
+          {t.tipps.map((x) => (
+            <li key={x} className="flex gap-2">
+              <Info size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden /> {x}
+            </li>
+          ))}
+        </ul>
+      )}
+      {t.stand !== "schreibt" && t.fehler > 0 && (
+        <p className="text-[14px] text-ink-2">
+          {t.fehler} Fehler{t.bereiche.length ? `: ${t.bereiche.join(", ")}` : ""}
+        </p>
+      )}
+    </div>
   );
 }
 
