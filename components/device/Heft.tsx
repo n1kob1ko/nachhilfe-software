@@ -508,7 +508,7 @@ function umbrechen(ctx: CanvasRenderingContext2D, text: string, breite: number):
     }
     out.push(zeile);
   }
-  return out.slice(0, 6);
+  return out.slice(0, 14);
 }
 
 /**
