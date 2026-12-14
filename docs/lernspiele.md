@@ -319,6 +319,9 @@ Feld in `components/lernen/SchreibFeld.tsx` (`form: "schreiben"`).
 - **Schwer**: ein Schalter über „Los geht’s“ (je Gerät gemerkt, `ls-schwer`): jede Karte, die sich schreiben lässt,
   wird geschrieben, auch in Endlos, Blockwerk und Funkelfeld. Im Duell und im Torlauf (die Antworten sind Tore) wird nie
   geschrieben.
+  Bei den eigenen Spielkarten (Dein Stoff) schreibt „Schwer“ jede Auswahlkarte, auch Jahreszahlen, „richtig“/„falsch“
+  und längere Antworten (`stoffSchwer`, niko 2026-12-14); nur Reihenfolgen bleiben zum Ordnen. Die Karten müssen dafür
+  genau eine richtige Antwort haben; andere Schreibweisen gehören unter „Auch:“.
 - **Wo geschrieben wird** (`schreibForm`): Irregular Verbs und Präteritum (statt Buchstaben legen), English Tenses und
   English Grammar mit Grundform („(take)“ → takes; is/am/are bleiben Kacheln), Stilmittel (der Name), Wortschatz (mit
   dem Anfangsbuchstaben, sonst gäbe es mehrere treffende Wörter), Meine Fehler (die richtige Stelle), Dein Stoff (kurze

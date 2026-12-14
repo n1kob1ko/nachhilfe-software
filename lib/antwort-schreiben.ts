@@ -7,7 +7,8 @@
  *   Schreiben (`form: "schreiben"`), Zahlen im Mathe-Quiz am Ziffernblock (`form: "tippen"`). War das Geschriebene
  *   falsch, kommt sie danach wieder mit Auswahl. lib/lernspiele.ts sucht dafür den letzten Stand jeder Karte heraus
  *   (`schreibStand`) und holt bis zu zwei, die mit Auswahl richtig waren, in die nächste Runde (`zumSchreiben`).
- * - **Schwer**: am Anfang des Spiels ein Schalter; dann wird jede Karte geschrieben, die sich schreiben lässt.
+ * - **Schwer**: am Anfang des Spiels ein Schalter; dann wird jede Karte geschrieben, die sich schreiben lässt. Bei den
+ *   eigenen Spielkarten (`stoff`) jede Auswahlkarte (`stoffSchwer`).
  *
  * Geschrieben wird nur, wo die Antwort eindeutig ist (`schreibbar`): eine Verbform zur Grundform („(take)“ → takes), das
  * eigene Fehlerwort, der Name des Stilmittels, das treffende Wort (mit Anfangsbuchstaben), im Quiz die Antwort auf eine
@@ -119,6 +120,19 @@ export function schreibForm(art: SpielArt, karte: SpielKarte): Extract<SpielForm
   }
 }
 
+/**
+ * „Schwer“ bei den eigenen Spielkarten: jede Auswahlkarte wird geschrieben, auch Jahreszahlen, „richtig“/„falsch“ und
+ * Antworten aus mehreren Wörtern (niko 2026-12-14: „wenn auf schwer ist alle antworten geschrieben werden“). Die
+ * Lehrkraft schreibt die Karten so, dass es nur eine richtige Antwort gibt, und andere Schreibweisen unter „Auch:“.
+ * Reihenfolgen bleiben zum Ordnen. Ohne „Schwer“ (eine Karte kommt zum Schreiben wieder) gilt weiter `schreibForm`.
+ */
+export function stoffSchwer(karte: SpielKarte): "schreiben" | null {
+  if (karte.wort || karte.form === "reihe" || karte.form === "paar" || karte.form === "strahl" || karte.form === "tippen") return null;
+  if (karte.form === "schreiben") return "schreiben";
+  const r = karte.richtig.trim();
+  return r && !r.includes(REIHE_TRENNER) && karte.faecher.includes(karte.richtig) ? "schreiben" : null;
+}
+
 /** Bei „Wortschatz“ steht der Anfangsbuchstabe da: das treffende Wort ist sonst nicht eindeutig. */
 export function schreibAnfang(art: SpielArt, karte: SpielKarte): string | null {
   return art === "wortschatz" ? [...karte.richtig.trim()][0] ?? null : null;
@@ -132,7 +146,7 @@ export function mitSchreiben(art: SpielArt, karten: SpielKarte[], o: { schwer?: 
   if (!hatSchreiben(art)) return karten;
   return karten.map((k) => {
     if (!o.schwer && !o.schreiben?.has(k.key)) return k;
-    const form = schreibForm(art, k);
+    const form = schreibForm(art, k) ?? (o.schwer && art === "stoff" ? stoffSchwer(k) : null);
     return form && form !== k.form ? { ...k, form } : k;
   });
 }
