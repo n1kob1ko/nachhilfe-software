@@ -13,8 +13,8 @@
  * - Ohne KI (aus, Budget, Grenze je Schüler) wird keine Übung als Heft gesendet (`heftMoeglich`).
  */
 import { BLATT_TITEL } from "./blatt-einlesen";
-import type { BlattZeile } from "./blatt-regeln";
-import { frageText } from "./cockpit";
+import { MAX_SEITEN, type BlattZeile } from "./blatt-regeln";
+import { angabeText } from "./cockpit";
 import { db, json } from "./db";
 import { notifyUnitTablets, pushLive } from "./live";
 import { saveUpload } from "./materials";
@@ -39,7 +39,7 @@ const MAX_ZAHLEN = 400_000;
 /** Mehr Zeit zählt eine Aufgabe nicht (vier Stunden): was darüber liegt, ist ein liegen gelassenes Tablet. */
 const MAX_MS = 4 * 3_600_000;
 /** Seiten höchstens, und Bytes höchstens je Seite (PNG). */
-export const HEFT_MAX_SEITEN = 8;
+export const HEFT_MAX_SEITEN = MAX_SEITEN;
 const MAX_SEITE_BYTES = 4 * 1024 * 1024;
 
 /** Ein Strich: x und y abwechselnd, in Heft-Einheiten. */
@@ -99,7 +99,7 @@ export const stiftGeht = (unit: { id: number; student_id: number }) => !activeLa
 function heftText(t: repo.Task, auftrag: string | undefined): string {
   const angabe = ohneAuftrag(t.prompt, auftrag);
   const faulty = t.data.faulty?.trim();
-  return frageText({ ...t, prompt: faulty ? [angabe, faulty].filter(Boolean).join("\n") : angabe, data: { ...t.data, faulty: undefined } });
+  return angabeText({ ...t, prompt: faulty ? [angabe, faulty].filter(Boolean).join("\n") : angabe, data: { ...t.data, faulty: undefined } });
 }
 
 /** Wie viel Platz eine Aufgabe zuerst bekommt: Mathe immer gleich viel zum Rechnen; sonst nach der Art (Wort, Satz, Absatz, Text). */
@@ -140,7 +140,7 @@ export function rechenBlatt(worksheetId: number): boolean {
  * Ob eine Übung in einer Einheit als Heft gehen kann (niko, 29.11.2026, Bruchterme mit Victoria: die Übung aus seinem PDF kam über
  * den Lernpaket-Schritt mit Antwortfeldern zum Tippen, und „Ich rechne am Whiteboard“ öffnete eine leere Tafel ohne Angabe; gewollt
  * war das Heft zum Schreiben). Mathe, Stift möglich (`gehtAlsHeft`), eine normale Übung: kein Kurztest, keine Lernkontrolle, keine
- * Probeschularbeit, keine Schnellrunde, keine Einzelaufgabe.
+ * Schnellrunde, keine Einzelaufgabe. Eine Probeschularbeit geht wie der Probetest (14.12.2026), wenn sie ein Blatt zum Rechnen ist.
  *
  * Dazu die Blätter eines Test-Pakets („Test steht an“), wenn sie zum Rechnen sind (`rechenBlatt`): die Übungen in jedem Fach, und
  * der Probetest (läuft sonst als Test mit einem Versuch; im Heft schreibt der Schüler ihn ganz und gibt einmal ab, also dasselbe).
@@ -161,7 +161,10 @@ export function heftGeht(unit: { id: number; student_id: number; subject: string
     if (rolle !== "test" && mathe) return gehtAlsHeft(unit);
     return rechenBlatt(a.worksheet_id) && stiftGeht(unit);
   }
-  if (a.mode !== "normal" || w.probe_test_id) return false;
+  // eine Probeschularbeit geht wie der Probetest des Test-Pakets: ein Blatt zum Rechnen kommt als Heft, der Schüler schreibt es
+  // ganz und gibt einmal ab (niko, 14.12.2026: „die Probe SA am Tablet machen und Biko kontrolliert es“)
+  if (w.probe_test_id) return (a.mode === "test" || a.mode === "normal") && rechenBlatt(a.worksheet_id) && stiftGeht(unit);
+  if (a.mode !== "normal") return false;
   if (w.subject && w.subject !== "Mathematik") return false;
   return gehtAlsHeft(unit);
 }
@@ -222,7 +225,7 @@ export function getHeft(assignmentId: number): Heft | null {
       taskId: t.id,
       nr: t.data.nummer?.trim() || String(i + 1),
       // im Übungsheft steht die Anweisung einmal über der Übung, nicht über jeder Aufgabe
-      text: info ? heftText(t, auftragVon(info, t.data.heft)) : zeichnen[i] ? heftAngabe(zeichnen[i]!) : frageText(t),
+      text: info ? heftText(t, auftragVon(info, t.data.heft)) : zeichnen[i] ? heftAngabe(zeichnen[i]!) : angabeText(t),
       urteil,
       ...(lesung.length ? { weg: gelesenerWeg(lesung.find((l) => l.taskId === t.id), t) } : {}),
       ...(info ? { abschnitt: kopf[i] } : {}),
