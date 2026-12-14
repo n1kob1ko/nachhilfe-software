@@ -302,6 +302,53 @@ test("Test-Fahrplan: ein Blatt zum Rechnen aus einem Test-Paket geht in jedem Fa
   }
 });
 
+test("niko 14.12.: eine Probeschularbeit zum Rechnen geht als Heft wie der Probetest; im Heft stehen die Teilfragen einer Sachaufgabe", async () => {
+  const s = await setup();
+  const { zeigeUebung } = await import("./tafel-senden");
+  const { db } = await import("./db");
+  const unit = s.units.getUnit(s.unit.id)!;
+  const sach = draft({
+    type: "sachaufgabe",
+    prompt: "Ein Quader hat a = 12 cm, b = 9 cm und c = 8 cm.",
+    data: { parts: [{ label: "a)", prompt: "Berechne die Flächendiagonale d₁.", kind: "zahl" }, { label: "b)", prompt: "Berechne die Raumdiagonale d.", kind: "zahl" }] },
+    answer: { parts: [{ accepted: ["15 cm"] }, { accepted: ["17 cm"] }] },
+  });
+  const probe = (aufgaben: TaskDraft[]) => {
+    const ws = s.repo.createWorksheet(
+      { title: "Lena – Probeschularbeit", subject: "Mathematik", grade: 6, school_type: "Mittelschule", klasse: 2, topic: "Brüche", difficulty: "mittel", task_type: "mixed", kind: "ueberpruefung", source: "manuell", skill_ids: [BR], status: "freigegeben", student_id: s.sid },
+      aufgaben,
+    );
+    const testId = s.repo.addTest({ student_id: s.sid, date: "2026-12-16", subject: "Mathematik", kind: "Schularbeit", topic: "", title: "2. SA", topics: ["Brüche"], grade: null, points: null, max_points: null, notes: "", skill_ids: [], teacher_id: s.teacher.id } as never);
+    db().prepare("UPDATE worksheets SET probe_test_id = ? WHERE id = ?").run(testId, ws);
+    return s.repo.assignWorksheet(ws, s.sid, "", s.unit.id, "test");
+  };
+  // ohne KI: wie bisher zum Tippen
+  const ohneKi = probe([sach, ...AUFGABEN]);
+  zeigeUebung(unit, ohneKi);
+  assert.equal(s.heft.istHeft(ohneKi), false);
+  const ki = await mitKi(LESUNG);
+  try {
+    const rechnen = probe([sach, ...AUFGABEN]);
+    zeigeUebung(unit, rechnen);
+    assert.equal(s.heft.istHeft(rechnen), true, "die Probeschularbeit wird mit dem Stift geschrieben");
+    const h = s.heft.getHeft(rechnen)!;
+    assert.equal(h.aufgaben[0].text, "Ein Quader hat a = 12 cm, b = 9 cm und c = 8 cm.\na) Berechne die Flächendiagonale d₁.\nb) Berechne die Raumdiagonale d.");
+    // mehr Fragen zum Antippen als Rechnungen: bleibt zum Antippen
+    const wahl = (prompt: string) => draft({ type: "mc", prompt, data: { options: ["ja", "nein"] }, answer: { correct: 0 } });
+    const fragen = probe([wahl("A?"), wahl("B?"), wahl("C?"), AUFGABEN[0]]);
+    zeigeUebung(unit, fragen);
+    assert.equal(s.heft.istHeft(fragen), false);
+    // die Nummer vom Blatt („12a“) bleibt auch bei einem Rechenweg
+    const { normalizeTask } = await import("./builder");
+    assert.equal(normalizeTask(draft({ type: "rechenweg", prompt: "Vereinfache.", data: { start: "2a + 3a", nummer: "12a" }, answer: { accepted: ["5a"], needWay: true } })).data.nummer, "12a");
+    // die Lesung bekommt die Teilfragen mit
+    const { angabeFuerLesung } = await import("./papier-einheit");
+    assert.match(angabeFuerLesung(sach), /b\) Berechne die Raumdiagonale d\./);
+  } finally {
+    ki.aus();
+  }
+});
+
 test("die erste falsche Zeile: die Lesung nennt sie, die App rechnet einen Rechenweg selbst nach; Zeit und Radieren je Aufgabe bleiben", async () => {
   const s = await setup();
   const ws = s.repo.createWorksheet(

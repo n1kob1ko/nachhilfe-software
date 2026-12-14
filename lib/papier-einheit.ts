@@ -33,7 +33,7 @@ import { grenzeErreichtText } from "./ai/schueler-kosten";
 import { documentAssignment } from "./autodoc";
 import { BLATT_TITEL, blattLesbar, PAPIER_ANTWORT, seitenFuerKi, speichereBlatt } from "./blatt-einlesen";
 import { istBewertung, MAX_SEITEN, papierErgebnis, unsichereZuerst, zusammenfuehren, type AppUrteil, type Bewertung, type BlattVorschlag, type BlattZeile, type GelesenerWeg, type LesungUrteil, type PapierAufgabe, type PapierErgebnis } from "./blatt-regeln";
-import { frageText, loesungText } from "./cockpit";
+import { angabeText, loesungText } from "./cockpit";
 import { levelOf } from "./curriculum";
 import { db, json } from "./db";
 import { dayOf } from "./exams";
@@ -90,7 +90,7 @@ const REIHENFOLGE_EGAL = "Die Reihenfolge der Lösungen ist egal: beide Lösunge
 
 /** Die Angabe einer Aufgabe für die Lesung und die Vorschau; eine ältere Aufgabe verlangt dabei nicht mehr „die kleinere Lösung“ zuerst. */
 export function angabeFuerLesung(t: Pick<TaskDraft, "prompt" | "data">): string {
-  return frageText({ ...t, prompt: t.prompt.replace(` ${ALT_KLEINERE_LOESUNG}`, "").replace(ALT_KLEINERE_LOESUNG, "") });
+  return angabeText({ ...t, prompt: t.prompt.replace(` ${ALT_KLEINERE_LOESUNG}`, "").replace(ALT_KLEINERE_LOESUNG, "") });
 }
 
 /**

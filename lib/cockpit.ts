@@ -1664,6 +1664,16 @@ export function frageText(t: Pick<TaskDraft, "prompt" | "data">): string {
   return kurz(teile.filter(Boolean).join("\n"), 400);
 }
 
+/**
+ * Die ganze Angabe zum Schreiben (Heft am Tablet, Lesung der Seiten): wie `frageText`, dazu die Teilfragen einer mehrteiligen
+ * Sachaufgabe („a) Berechne d₁.“). Ohne sie stand im Heft nur der Einleitungssatz, und weder Schüler noch Lesung wussten, was
+ * gefragt war (niko, 14.12.2026, Probe-Schularbeit am Tablet).
+ */
+export function angabeText(t: Pick<TaskDraft, "prompt" | "data">): string {
+  const teile = (t.data.parts ?? []).filter((p) => p.prompt?.trim()).map((p) => `${p.label?.trim() || "•"} ${p.prompt.trim()}`);
+  return teile.length ? kurz([frageText(t), ...teile].join("\n"), 900) : frageText(t);
+}
+
 /** Die erwartete Antwort einer Aufgabe in wenigen Worten (die richtige Auswahl, die erste akzeptierte Antwort …). */
 export function antwortText(t: Pick<TaskDraft, "answer" | "data" | "solution">): string {
   const a = t.answer;
