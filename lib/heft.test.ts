@@ -338,6 +338,9 @@ test("niko 14.12.: eine Probeschularbeit zum Rechnen geht als Heft wie der Probe
     const fragen = probe([wahl("A?"), wahl("B?"), wahl("C?"), AUFGABEN[0]]);
     zeigeUebung(unit, fragen);
     assert.equal(s.heft.istHeft(fragen), false);
+    // die Nummer vom Blatt („12a“) bleibt auch bei einem Rechenweg
+    const { normalizeTask } = await import("./builder");
+    assert.equal(normalizeTask(draft({ type: "rechenweg", prompt: "Vereinfache.", data: { start: "2a + 3a", nummer: "12a" }, answer: { accepted: ["5a"], needWay: true } })).data.nummer, "12a");
     // die Lesung bekommt die Teilfragen mit
     const { angabeFuerLesung } = await import("./papier-einheit");
     assert.match(angabeFuerLesung(sach), /b\) Berechne die Raumdiagonale d\./);
