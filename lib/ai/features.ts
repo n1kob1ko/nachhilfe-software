@@ -9,6 +9,7 @@ import { ERROR_TYPES, type ErrorType } from "../error-types";
 import { typischeFehler } from "../themen";
 import type { TaskDraft } from "../tasks";
 import { GAP, gapCount, kreisZahl } from "../tasks";
+import { hatFragestellung } from "../fragestellung";
 import { istMaturaKategorie, MATURA_AUFTRAG, MATURA_FORM, pruefeMatura, type MaturaKategorie } from "../matura-formate";
 import { istEnglischMatura, TEXTSORTEN, type Textsorte } from "../englisch-matura-formate";
 import { englischAusKI, ENGLISCH_MATURA_RULES } from "./englisch-matura-ki";
@@ -276,6 +277,8 @@ function aiTaskToDraftRaw(t: AITask, req: Pick<AIGenerateRequest, "skills" | "ca
   const allowed = req.categories.length ? req.categories : categoriesFor(req.subject);
   const category = wanted?.key ?? (allowed.some((c) => c.key === t.category) ? t.category : (allowed[0]?.key ?? null));
   if (!t.prompt.trim()) return no("Aufgabenstellung fehlt");
+  // eine Rechnung ohne Frage und ohne Auftrag („Eine Pyramide hat a = 16 cm und h = 15 cm.“): das Kind weiß nicht, was es rechnen soll
+  if ((t.format === "calc" || t.format === "rechenweg") && !hatFragestellung(t.prompt)) return no(`${t.format}: Fragestellung fehlt („${t.prompt.trim().slice(0, 80)}“)`);
   const criteria = clean(t.criteria).slice(0, 6);
   const base = {
     skillId,

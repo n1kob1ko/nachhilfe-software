@@ -1661,7 +1661,12 @@ export function frageText(t: Pick<TaskDraft, "prompt" | "data">): string {
   if (t.data.start?.trim() && !t.prompt.includes(t.data.start.trim())) teile.push(t.data.start.trim());
   if (t.data.faulty?.trim()) teile.push(`„${t.data.faulty.trim()}“`);
   if (t.data.options?.length) teile.push(t.data.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join("   "));
-  return kurz(teile.filter(Boolean).join("\n"), 400);
+  // Sachaufgabe: die Angabe ist nur die Situation, die Fragen stehen in den Teilfragen a), b), c). Ohne sie stand im Heft
+  // „Eine quadratische Pyramide hat die Grundkante a = 16 cm und die Höhe h = 15 cm.“ ohne Frage (niko, 14.12.2026), und die
+  // KI las das Heft gegen dieselbe Angabe ohne Fragen.
+  const fragen = (t.data.parts ?? []).filter((p) => p.prompt?.trim()).map((p, i) => `${p.label?.trim() || `${String.fromCharCode(97 + i)})`} ${p.prompt.trim()}`);
+  teile.push(...fragen);
+  return kurz(teile.filter(Boolean).join("\n"), fragen.length ? 900 : 400);
 }
 
 /**
@@ -1670,8 +1675,8 @@ export function frageText(t: Pick<TaskDraft, "prompt" | "data">): string {
  * gefragt war (niko, 14.12.2026, Probe-Schularbeit am Tablet).
  */
 export function angabeText(t: Pick<TaskDraft, "prompt" | "data">): string {
-  const teile = (t.data.parts ?? []).filter((p) => p.prompt?.trim()).map((p) => `${p.label?.trim() || "•"} ${p.prompt.trim()}`);
-  return teile.length ? kurz([frageText(t), ...teile].join("\n"), 900) : frageText(t);
+  // frageText hängt die Teilfragen selbst an (PR #363); hier nicht noch einmal
+  return frageText(t);
 }
 
 /** Die erwartete Antwort einer Aufgabe in wenigen Worten (die richtige Auswahl, die erste akzeptierte Antwort …). */
