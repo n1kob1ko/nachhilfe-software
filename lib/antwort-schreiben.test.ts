@@ -106,6 +106,26 @@ test("Was zum Schreiben kommt: die letzte Antwort war richtig; geschrieben falsc
   assert.deepEqual(s.mitSchreiben("artikel", k, { schwer: true }), k, "ein Spiel ohne Schreiben bleibt");
 });
 
+test("Schwer bei eigenen Spielkarten: jede Auswahlkarte wird geschrieben, Reihenfolgen bleiben", async () => {
+  const s = await import("./antwort-schreiben");
+  const k = [
+    karte({ key: "jahr", vor: "Wann ist Österreich der EU beigetreten?", faecher: ["1995", "1955", "2004"], richtig: "1995" }),
+    karte({ key: "welche", vor: "Welches Land trat 2013 bei?", faecher: ["Kroatien", "Serbien", "Slowenien"], richtig: "Kroatien" }),
+    karte({ key: "rf", vor: "Die Schweiz ist in der EU.", faecher: ["falsch", "richtig"], richtig: "falsch" }),
+    karte({ key: "lang", vor: "Welche drei Länder traten 1995 bei?", faecher: ["Österreich, Finnland, Schweden", "Spanien, Portugal"], richtig: "Österreich, Finnland, Schweden" }),
+    karte({ key: "reihe", form: "reihe", faecher: ["a", "b", "c"], richtig: "a|b|c" }),
+  ];
+  // ohne Schwer: nur was eindeutig kurz ist (die Regel von schreibForm)
+  assert.deepEqual(s.mitSchreiben("stoff", k, { schreiben: new Set(["jahr", "welche", "rf", "lang"]) }).map((x) => x.form), [undefined, undefined, undefined, undefined, "reihe"]);
+  // mit Schwer: alles außer der Reihenfolge
+  assert.deepEqual(s.mitSchreiben("stoff", k, { schwer: true }).map((x) => x.form), ["schreiben", "schreiben", "schreiben", "schreiben", "reihe"]);
+  // andere Spiele bleiben bei ihrer Regel
+  assert.equal(s.mitSchreiben("quizdeutsch", [k[1]], { schwer: true })[0].form, undefined);
+  // eine Jahreszahl muss genau stimmen
+  assert.equal(s.pruefeSchreiben("1995", "1995"), "richtig");
+  assert.equal(s.pruefeSchreiben("1959", "1995", { falsche: ["1955"] }), "falsch");
+});
+
 async function setup() {
   const { db, resetForTests } = await import("./db");
   resetForTests();
