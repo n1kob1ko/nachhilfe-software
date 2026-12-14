@@ -30,6 +30,11 @@ export default async function BikoPage({ searchParams }: { searchParams: Promise
       <PageHeader
         title="Biko"
         back={{ href: "/mehr", label: "Erweitert" }}
+        actions={
+          <Link href="/mehr/biko/heute" className="btn btn-secondary btn-sm" data-testid="biko-heute-link">
+            Biko heute
+          </Link>
+        }
         info="Biko-Chef schreibt jeden Morgen dein Tagesbriefing und macht aus Dokumenten Lernzettel. Er bekommt keine Namen: Schüler heißen S1, S2 …, jeder bekannte Name wird vorher ersetzt. Ein Dokument geht nur mit, wenn du bestätigst, dass kein Name darauf steht. Die Kosten zählen für die KI-Grenze des Schülers."
         subtitle={
           an ? (

@@ -24,6 +24,7 @@ import { offeneAbschluesse } from "@/lib/situation";
 import { SICHT_TAGE, testsInSicht } from "@/lib/testplan";
 import { listUnits, platzFuerEinheit, runningUnits } from "@/lib/units";
 import { zuErledigen } from "@/lib/zu-erledigen";
+import { zuHauseSeitGestern } from "@/lib/zu-hause";
 
 export const metadata = { title: "Heute" };
 
@@ -102,6 +103,13 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
   const tests = testsInSicht(teacher.id, now);
   // das Tagesbriefing von Biko (lib/biko.ts), nur für die Verwaltung und nur wenn es für heute fertig ist
   const biko = bikoFuer(teacher) ? briefingHeute(teacher.id, now) : null;
+  // Teil des Morgen-Briefings (niko 14.12.2026, Biko Punkt 4): wer seit gestern zu Hause geübt hat, ohne KI
+  const zuHause = bikoFuer(teacher)
+    ? zuHauseSeitGestern(
+        [...new Set([...heute, ...zuletzt, ...students.filter((s) => s.teacher_id === teacher.id).map((s) => s.id)])].flatMap((id) => (byId.has(id) ? [{ id, name: byId.get(id)!.name }] : [])),
+        now.getTime(),
+      )
+    : [];
 
   return (
     <>
@@ -251,6 +259,26 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
             }
           >
             <BikoBriefing a={biko} kompakt />
+          </Karte>
+        )}
+
+        {zuHause.length > 0 && (
+          <Karte id="zu-hause" titel="Seit gestern zu Hause geübt" className="md:col-span-2 xl:col-span-3" testid="heute-zu-hause">
+            <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {zuHause.map((z) => (
+                <li key={z.studentId} className="min-w-0 text-[15px]">
+                  <Link href={`/schueler/${z.studentId}`} className="font-medium hover:underline">
+                    {z.name}
+                  </Link>
+                  <span className="num text-ink-2">
+                    {" "}
+                    · {z.geuebt.minuten >= 1 ? `${z.geuebt.minuten} min, ` : ""}
+                    {z.geuebt.anzahl} {z.geuebt.anzahl === 1 ? "Aufgabe" : "Aufgaben"}, {Math.round((z.geuebt.richtig / z.geuebt.anzahl) * 100)}&nbsp;% richtig
+                  </span>
+                  {z.geuebt.was.length > 0 && <span className="block truncate text-[13.5px] text-ink-3">{z.geuebt.was.map((w) => w.titel).join(", ")}</span>}
+                </li>
+              ))}
+            </ul>
           </Karte>
         )}
 

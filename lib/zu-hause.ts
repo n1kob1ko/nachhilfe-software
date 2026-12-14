@@ -126,3 +126,33 @@ export function zuHauseSatz(z: ZuHause | null | undefined): string {
   const was = z.was.length ? ` (${z.was.map((w) => w.titel).join(", ")})` : "";
   return `Zu Hause ${z.seitEinheit ? "seit der letzten Einheit" : "in den 14 Tagen davor"}: an ${z.tage === 1 ? "1 Tag" : `${z.tage} Tagen`} geübt${dauer}, ${z.anzahl} ${z.anzahl === 1 ? "Aufgabe" : "Aufgaben"}${quote}${was}.`;
 }
+
+/** 0:00 Uhr in Wien an diesem Tag (YYYY-MM-DD), als ms. */
+export function wienerMitternacht(datum: string): number {
+  const utc = Date.parse(`${datum}T00:00:00Z`);
+  for (const h of [1, 2, 0, -1]) {
+    const ms = utc - h * 3_600_000;
+    if (wienerDatum(new Date(ms)) === datum && wienerMinutenVon(ms) === 0) return ms;
+  }
+  return utc - 3_600_000;
+}
+const wienerMinutenVon = (ms: number) => {
+  const t = new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+export type ZuHauseHeute = { studentId: number; name: string; geuebt: Geuebt };
+
+/**
+ * „Seit gestern zu Hause geübt“ für das Morgen-Briefing (niko 14.12.2026, Biko Punkt 4): je Schüler, was er seit gestern 0:00
+ * (Wien) außerhalb jeder Einheit geübt hat. Nur Schüler, die etwas geübt haben, die meisten Minuten zuerst.
+ */
+export function zuHauseSeitGestern(students: { id: number; name: string }[], now = Date.now()): ZuHauseHeute[] {
+  const gestern = new Date(wienerMitternacht(wienerDatum(new Date(now))) - 12 * 3_600_000);
+  const von = wienerMitternacht(wienerDatum(gestern));
+  return students
+    .map((s) => ({ studentId: s.id, name: s.name, geuebt: geuebtZwischen(s.id, von, now) }))
+    .filter((x) => x.geuebt.tage > 0 && x.geuebt.anzahl > 0)
+    .sort((a, b) => b.geuebt.minuten - a.geuebt.minuten || b.geuebt.anzahl - a.geuebt.anzahl);
+}

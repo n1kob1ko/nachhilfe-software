@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { requireTeacher } from "@/lib/auth";
 import { NUR_VERWALTUNG, bikoFuer } from "@/lib/biko";
 import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, nimmPraesentation, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
+import { entscheideTipp } from "@/lib/biko-heft-tipps";
 import { deviceContext } from "@/lib/device-context";
+import { notifyUnitTablets, pushLive } from "@/lib/live";
+import * as repo from "@/lib/repo";
 import { canManageUnit, getUnit } from "@/lib/units";
 
 /**
@@ -113,4 +116,22 @@ export async function bikoNichtVerstandenAction() {
   const unitId = await amTablet();
   if (unitId) await kindNichtVerstanden(unitId);
   revalidatePath("/geraet");
+}
+
+/**
+ * Hinweise zum Heft (lib/biko-heft-tipps.ts): einen freigeben (mit dem Text aus dem Feld, wenn die Lehrkraft ihn geändert hat) oder
+ * weglassen; `taskId` null: alle, die noch warten. Ein freigegebener steht sofort am Tablet bei der Aufgabe, als „Tipp“.
+ */
+export async function bikoTippAction(unitId: number, assignmentId: number, taskId: number | null, was: "frei" | "weg", formData?: FormData) {
+  const unit = await meineEinheitMitBiko(unitId);
+  const a = repo.getAssignment(assignmentId);
+  if (a && a.unit_id === unit.id) {
+    const text = formData?.get("text");
+    if (entscheideTipp(assignmentId, taskId, was, typeof text === "string" ? text : undefined)) {
+      notifyUnitTablets(unit, "heft");
+      pushLive(unit.id);
+    }
+  }
+  revalidatePath(`/einheiten/${unitId}`);
+  redirect(`/einheiten/${unitId}`);
 }

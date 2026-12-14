@@ -58,7 +58,9 @@ import {
   type Ablauf,
   type Auswertung,
 } from "./einheit-ablauf";
-import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, pruefeHeft } from "./heft";
+import { KORRIGIEREN_WARTE_MIN, schreibLage, schreibZeile, ZEIGEN_WARTE_MIN, type SchreibLage, type SchreibStand } from "./biko-schreiben";
+import { offeneTipps, schlageTippsVor, TIPP_WARTE_S, tippStand, type HeftTipp } from "./biko-heft-tipps";
+import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, istHeft, pruefeHeft } from "./heft";
 import { activeLaptop } from "./laptop";
 import { merkeZuordnung, splitTopics, stoffVorschlag, topicTokens } from "./lehrplan";
 import type { LernpaketSchritt } from "./lernpakete";
@@ -69,6 +71,7 @@ import * as repo from "./repo";
 import { schulstufe } from "./school";
 import { getStoffpaket } from "./stoffpaket";
 import { zeigeUebung } from "./tafel-senden";
+import { sendeZuDenTextFehlern } from "./text-uebung";
 import { nachschubLaeuft, starteNachschub } from "./testpaket-nachschub";
 import { fahrplanFuerEinheit } from "./testplan";
 import { getUnit, platzFuerEinheit, touchUnit, type UnitView } from "./units";
@@ -151,12 +154,18 @@ export type Daten = {
   notiert: number;
   /** die Stelle, zu der Biko schon gemeldet hat, dass am Tablet nichts weitergeht */
   still: string | null;
+  /** der Text von heute, bei dem Biko gerade wartet (lib/biko-schreiben.ts), mit seinem Stand und seit wann der gilt (ISO) */
+  schreiben: { textId: number; stand: SchreibStand; seit: string } | null;
+  /** Texte, mit denen Biko fertig ist: die Übung zu den Fehlern ist geschickt, oder es ging ohne Korrektur weiter */
+  textFertig: number[];
+  /** Hefte, zu denen Biko schon Hinweise vorgeschlagen hat (lib/biko-heft-tipps.ts) */
+  tippsZu: number[];
 };
 
 /** Ein Wunsch der Lehrkraft: ein Thema des anstehenden Tests (dessen Übungen) oder eine Fähigkeit (Aufgaben der App). */
 export type Wunsch = { art: "test"; thema: string } | { art: "skill"; skillId: string };
 
-const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null };
+const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null, schreiben: null, textFertig: [], tippsZu: [] };
 
 type Zeile = { unit_id: number; an: number; daten: string; an_seit: string | null };
 
@@ -374,6 +383,9 @@ async function laufe(unitId: number, now: number, zuerst: (l: Lauf, a: Ablauf) =
 
 async function schritt(l: Lauf): Promise<Weiter> {
   const { unit } = l;
+  // ein Text wird geschrieben, ist abgegeben oder korrigiert: Biko schickt nichts darüber (auch ohne Tablet, am Laptop)
+  const text = beimSchreiben(l);
+  if (text) return text;
   if (!studentDevice(unit)) {
     brauche(l, "Es ist kein Tablet verbunden. Bitte oben „Gerät verbinden“, dann mache ich weiter.");
     return "fertig";
@@ -395,6 +407,86 @@ async function schritt(l: Lauf): Promise<Weiter> {
     case "schluss":
       return hoereAuf(l, "Die Einheit ist schon beim Abschluss.");
   }
+}
+
+/**
+ * Der Text von heute (lib/biko-schreiben.ts; niko, 14.12.2026: Schreib-Weg und „Text von heute“). Solange geschrieben wird, schickt
+ * Biko nichts und zeigt der Lehrkraft, wie weit der Text ist. Abgegeben: Biko wartet auf „Korrigieren“ (das tippt nur die
+ * Lehrkraft), höchstens KORRIGIEREN_WARTE_MIN. Korrigiert: Biko wartet, bis die Korrektur dem Kind gezeigt ist (höchstens
+ * ZEIGEN_WARTE_MIN), und schickt dann die Übung zu allen Fehlern. null: kein Text, der Biko aufhält; es geht weiter wie sonst.
+ * Ein Wunsch der Lehrkraft geht vor, und nach der geplanten Zeit hört Biko wie sonst auf.
+ */
+function beimSchreiben(l: Lauf): Weiter | null {
+  const { d } = l;
+  if (d.wuensche.length || (d.endeUm && l.now >= Date.parse(d.endeUm))) return null;
+  const unit = getUnit(l.unit.id) ?? l.unit;
+  const s = schreibLage(unit, l.now);
+  const loslassen = () => {
+    if (d.schreiben) {
+      d.schreiben = null;
+      l.geaendert = true;
+    }
+    frei(l);
+    return null;
+  };
+  if (!s || d.textFertig.includes(s.textId) || (s.stand === "schreibt" && !s.aktiv) || leseAblauf(unit.id).stufe === "schluss") {
+    // nur was Biko selbst wegen des Texts angehalten hat, gibt es hier frei
+    return d.schreiben ? loslassen() : null;
+  }
+  const name = unit.student_name.split(" ")[0];
+  const neu = !d.schreiben || d.schreiben.textId !== s.textId || d.schreiben.stand !== s.stand;
+  if (neu) {
+    d.schreiben = { textId: s.textId, stand: s.stand, seit: new Date(l.now).toISOString() };
+    l.geaendert = true;
+  }
+  const minuten = (l.now - Date.parse(d.schreiben!.seit)) / 60_000;
+  const fertigMit = (text: string) => {
+    d.textFertig.push(s.textId);
+    sage(l, text);
+    return loslassen();
+  };
+  if (s.stand === "schreibt") {
+    frei(l);
+    if (neu) sage(l, `${name} schreibt: ${s.nennung} (${schreibZeile(s)}). Ich schicke nichts darüber; wie weit der Text ist, steht hier oben.`);
+    return "fertig";
+  }
+  if (s.stand === "abgegeben") {
+    if (minuten >= KORRIGIEREN_WARTE_MIN) return fertigMit(`${s.nennung} ist seit ${KORRIGIEREN_WARTE_MIN} Minuten abgegeben und nicht korrigiert: ich mache mit den Übungen weiter. Korrigieren kannst du den Text auch später.`);
+    const text = `${s.nennung} ist abgegeben (${schreibZeile(s)}). Tippe auf „Korrigieren“, dann schicke ich danach die Übung zu den Fehlern.`;
+    if (d.braucht !== text) {
+      schreibe(unit.id, "braucht", text, l.now);
+      d.braucht = text;
+      d.warten = null;
+      l.geaendert = true;
+    }
+    return "fertig";
+  }
+  if (s.stand === "wird_korrigiert") {
+    frei(l);
+    if (neu) sage(l, `Die Korrektur von ${s.nennung} läuft. Danach schicke ich die Übung zu den Fehlern.`);
+    return "fertig";
+  }
+  if (!s.uebung) return fertigMit(`Die Korrektur von ${s.nennung} ist fertig${s.fehler ? ` (${s.fehler} Fehler)` : ""}. Eine Übung ohne KI gibt es dazu nicht; unter „Üben“ kannst du ein Übungsheft zu den Fehlern erstellen. Ich mache mit den anderen Übungen weiter.`);
+  if (s.stand === "korrigiert" && minuten < ZEIGEN_WARTE_MIN) {
+    frei(l);
+    if (neu) sage(l, `Die Korrektur von ${s.nennung} ist fertig: ${s.fehler} Fehler${s.bereiche.length ? ` (${s.bereiche.join(", ")})` : ""}. Wenn du sie ${name} zeigst („${name} zeigen“ auf der Korrektur-Seite), schicke ich die Übung zu den Fehlern.`);
+    return "fertig";
+  }
+  // gezeigt (oder lange genug gewartet): die Übung zu allen Fehlern, ohne KI
+  const out = sendeZuDenTextFehlern(unit.id, unit.teacher_id);
+  if ("fehler" in out) return fertigMit(`Die Übung zu den Fehlern in ${s.nennung} ging nicht: ${out.fehler}`);
+  d.textFertig.push(s.textId);
+  d.schreiben = null;
+  const heft = heftGeht(unit, out.assignmentId);
+  if (heft) alsHeft(out.assignmentId);
+  touchUnit(unit.id, l.now);
+  zeigeUebung(getUnit(unit.id) ?? unit, out.assignmentId, { heft });
+  d.uebungen += 1;
+  d.spielt = false;
+  l.geaendert = true;
+  frei(l);
+  sage(l, `Übung zu den Fehlern in ${s.nennung} geschickt: ${repo.listTasks(out.worksheetId).length} Aufgaben${heft ? ", im Heft mit dem Stift" : ""}${s.stand === "korrigiert" ? ` (die Korrektur hast du ${name} noch nicht gezeigt)` : ""}.`);
+  return "fertig";
 }
 
 /** Der Test-Fahrplan zum Fach dieser Einheit (lib/testplan.ts), wenn ein Test ansteht und sein Test-Paket übernommen ist. */
@@ -716,7 +808,21 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
       brauche(l, `Das Heft konnte ich nicht lesen: ${st.grund || "die KI hat nicht geantwortet"}. Bitte sieh es dir an („Heft ansehen“) oder tippe „Noch einmal prüfen“.`);
       return "fertig";
     }
-    if (!ruhig(u.letzte.assignmentId, l.now, unit)) return "fertig";
+    // Hinweise zum Heft (lib/biko-heft-tipps.ts; niko, 14.12.2026): einmal vorschlagen; solange sie auf die Lehrkraft warten
+    // (höchstens TIPP_WARTE_S) und kurz nach dem Freigeben bleibt das Heft am Tablet stehen, damit das Kind den Tipp liest
+    const id = u.letzte.assignmentId;
+    if (istHeft(id)) {
+      if (!d.tippsZu.includes(id)) {
+        d.tippsZu.push(id);
+        l.geaendert = true;
+        const n = schlageTippsVor(id, l.now);
+        if (n) sage(l, `Zum Heft „${u.letzte.titel}“ schlage ich ${n === 1 ? "einen Hinweis" : `${n} Hinweise`} vor. Gib ${n === 1 ? "ihn" : "sie"} hier oben frei, dann ${n === 1 ? "steht er" : "stehen sie"} am Tablet bei der Aufgabe; mit der nächsten Übung warte ich höchstens ${Math.round(TIPP_WARTE_S / 60)} Minuten.`);
+      }
+      const t = tippStand(id);
+      if (t.offen && t.seit !== null && l.now - t.seit < TIPP_WARTE_S * 1000) return "fertig";
+      if (t.zuletztFrei !== null && l.now - t.zuletztFrei < HEFT_RUHE_S * 1000) return "fertig";
+    }
+    if (!ruhig(id, l.now, unit)) return "fertig";
     d.gesehen = u.letzte.assignmentId;
     const dann = naechstes(l, a);
     const weiter =
@@ -1524,6 +1630,10 @@ export type LehrerSicht = {
   erklaert: { nr: number; von: number; titel: string; frage: string; erwartet: string; folie: { praesId: number; folie: number } | null; praesId: number | null } | null;
   /** „Neuen Stoff hochladen“ ist möglich: in dieser Einheit ist noch kein Stoff vorbereitet, und der Ablauf steht nicht schon dort */
   stoffMoeglich: boolean;
+  /** der Text von heute, bei dem Biko gerade wartet (lib/biko-schreiben.ts): wie weit er ist, für die Lehrkraft */
+  schreiben: (SchreibLage & { zeile: string }) | null;
+  /** Hinweise zum Heft, die Biko vorschlägt und die auf die Lehrkraft warten (lib/biko-heft-tipps.ts) */
+  tipps: HeftTipp[];
 };
 
 export function lehrerSicht(unit: UnitView): LehrerSicht {
@@ -1540,8 +1650,13 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
     const s = alle[i];
     if (paket && s) erklaert = { nr: i + 1, von: alle.length, titel: s.titel, frage: s.lehrer_fragt.trim(), erwartet: s.erwartete_antwort.trim(), folie: paket.praesentation_id && s.folie ? { praesId: paket.praesentation_id, folie: s.folie } : null, praesId: paket.praesentation_id ?? null };
   }
+  const sl = z.an && d.schreiben ? schreibLage(unit) : null;
+  const schreiben = sl && sl.textId === d.schreiben?.textId ? { ...sl, zeile: schreibZeile(sl) } : null;
   if (z.an) {
     if (d.braucht) status = "Biko wartet auf dich.";
+    else if (schreiben?.stand === "schreibt") status = `${name} schreibt: ${schreiben.nennung}. Biko schickt nichts darüber.`;
+    else if (schreiben?.stand === "wird_korrigiert") status = "Die Korrektur läuft. Danach schickt Biko die Übung zu den Fehlern.";
+    else if (schreiben?.stand === "korrigiert") status = `Die Korrektur ist fertig. Zeig sie ${name}, dann schickt Biko die Übung zu den Fehlern.`;
     else if (d.pause) status = `Biko bespricht das Ergebnis mit ${name}.`;
     else if (a.stufe === "erklaeren" && d.schritt) {
       const paket = erklaerPaket(unit.id);
@@ -1568,6 +1683,8 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
     wunschOhne: z.an ? d.wunschOhne : [],
     erklaert,
     stoffMoeglich: z.an && a.stufe !== "stoff" && !stoffpaketDerEinheit(unit.id),
+    schreiben,
+    tipps: z.an ? offeneTipps(unit.id) : [],
   };
 }
 

@@ -35,6 +35,7 @@ import { wienerDatum, wienerMinuten } from "./planung/zeit";
 import * as repo from "./repo";
 import { klassenLabel } from "./school";
 import { maskText, namePattern } from "./text-correction-core";
+import { zuHauseGeuebt, zuHauseSatz } from "./zu-hause";
 
 export type BikoArt = "briefing" | "material";
 export type BikoStatus = "offen" | "abgeholt" | "fertig" | "fehler" | "verworfen";
@@ -237,6 +238,9 @@ export function briefingAnfrageFuer(teacherId: number, now: Date = new Date()): 
     const d = briefingDaten(p.studentId, { now, platzId: p.platzId, kandidaten: false });
     // ohne die Liste der Übungen: Biko verlinkt keine Übungen, das spart Tokens
     zeilen.push(d ? briefingAnfrage(d).prompt.split("\n\nÜbungen im Bestand")[0] : "Keine Daten.");
+    // was die Person seit ihrer letzten Einheit zu Hause geübt hat (niko 14.12.2026, Biko Punkt 4); ohne Namen, nur Spiele und Zahlen
+    const daheim = zuHauseSatz(zuHauseGeuebt(p.studentId, undefined, now.getTime()));
+    if (daheim) zeilen.push("", daheim);
   }
   return { anfrage: zeilen.join("\n"), zuordnung };
 }
