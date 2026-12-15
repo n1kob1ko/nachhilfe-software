@@ -33,6 +33,7 @@ import { kostenDerEinheitUsd } from "./ai/einheit-budget";
 import { budget } from "./ai/config";
 import { aiEnabled } from "./ai";
 import { antwortAnzeige } from "./antwort-text";
+import { anweisungAus, arbeitFuerLage, eingeleseneArbeit, faehigkeitenDer, heuteEingelesen, nennung, type EingeleseneArbeit } from "./biko-arbeit";
 import { auftragOhneKi, beurteile, erklaereEinfacher, lesetexte, versteheNachricht, type Auftrag, type Rahmen, type SchrittFuerKi } from "./biko-unterricht-ki";
 import { antwortText, frageText, merkeSchritt, sendeAusGenerator, setzeAntwort, type Beobachtung } from "./cockpit";
 import { db, json } from "./db";
@@ -69,7 +70,7 @@ import { erstelleMinitest, letzterStoff, MINITEST_STANDARD } from "./minitest";
 import { zeitfenster } from "./planung/heute";
 import * as repo from "./repo";
 import { schulstufe } from "./school";
-import { getStoffpaket } from "./stoffpaket";
+import { getStoffpaket, starteStoffpaket, stoffpaketMoeglich, type Teil } from "./stoffpaket";
 import { zeigeUebung } from "./tafel-senden";
 import { sendeZuDenTextFehlern } from "./text-uebung";
 import { nachschubLaeuft, starteNachschub } from "./testpaket-nachschub";
@@ -160,12 +161,14 @@ export type Daten = {
   textFertig: number[];
   /** Hefte, zu denen Biko schon Hinweise vorgeschlagen hat (lib/biko-heft-tipps.ts) */
   tippsZu: number[];
+  /** die eingelesene Arbeit (ihr Blatt), deren Fehler Biko in dieser Einheit schon genommen hat (lib/biko-arbeit.ts) */
+  arbeit: number | null;
 };
 
 /** Ein Wunsch der Lehrkraft: ein Thema des anstehenden Tests (dessen Übungen) oder eine Fähigkeit (Aufgaben der App). */
 export type Wunsch = { art: "test"; thema: string } | { art: "skill"; skillId: string };
 
-const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null, schreiben: null, textFertig: [], tippsZu: [] };
+const LEER: Daten = { lesetext: null, schritt: null, pause: null, gesehen: null, braucht: null, warten: null, aufgehoert: null, endeUm: null, uebungen: 0, heftNochmal: [], spielt: false, testNeu: [], entsteht: null, wuensche: [], wunschOffen: [], wunschOhne: [], notiert: 0, still: null, schreiben: null, textFertig: [], tippsZu: [], arbeit: null };
 
 type Zeile = { unit_id: number; an: number; daten: string; an_seit: string | null };
 
@@ -250,7 +253,7 @@ export function schalteEin(unitId: number, now = Date.now()): Ergebnis {
   const gesehen = letzte && uebungStand(letzte.assignmentId, letzte.fertig).stand === "fertig" ? letzte.assignmentId : null;
   // der Lesetext zum Stoff bleibt über „Übernehmen“ hinweg (er kostet einen KI-Aufruf)
   const vorher = lese(unitId).daten;
-  speichere(unitId, true, { ...LEER, endeUm, gesehen, lesetext: vorher.lesetext, notiert: vorher.notiert }, new Date(now).toISOString());
+  speichere(unitId, true, { ...LEER, endeUm, gesehen, lesetext: vorher.lesetext, notiert: vorher.notiert, arbeit: vorher.arbeit }, new Date(now).toISOString());
   schreibe(unitId, "lehrer", "Biko unterrichtet ab jetzt.", now);
   melde(unit);
   return { ok: true };
@@ -507,6 +510,8 @@ function amStart(l: Lauf): Weiter {
     const w = waehleWeg(unit.id, "neu");
     if ("ok" in w) return "nochmal";
   }
+  // heute ist eine korrigierte Schularbeit eingelesen: ihre Fehler sind der Stoff von heute
+  if (nimmArbeitVonHeute(l)) return "nochmal";
   const letzte = uebenStand(unit.id).letzte;
   if (letzte && "ok" in zumUeben(unit.id) && leseAblauf(unit.id).stufe === "ueben") {
     sage(l, `Am Tablet ist schon „${letzte.titel}“. Ich mache dort weiter und schicke danach die nächsten Übungen.`);
@@ -524,7 +529,7 @@ function amStart(l: Lauf): Weiter {
     sage(l, "Ich beginne mit einem Kurztest zum Stoff vom letzten Mal, danach kommen Übungen passend zum Ergebnis. Für ein neues Thema: hier auf „Neuen Stoff hochladen“ tippen, ich nehme ihn dann von selbst.");
     return "nochmal";
   }
-  brauche(l, "Ich habe noch nichts, womit ich arbeiten kann. Schreib hier darunter, was geübt werden soll, oder tippe auf „Neuen Stoff hochladen“.", "Gleich geht's los.");
+  brauche(l, `Ich habe noch nichts, womit ich arbeiten kann. Schreib hier darunter, was geübt werden soll, oder tippe auf „Neuen Stoff hochladen“. Eine korrigierte Schularbeit: im Profil von ${vorname(unit)} unter Prüfungen › „Gelöstes Blatt einlesen“, dann nehme ich ihre Fehler von selbst.`, "Gleich geht's los.");
   return "fertig";
 }
 
@@ -533,6 +538,8 @@ function imStoff(l: Lauf): Weiter {
   if (!p) {
     // ohne Präsentation: die Lehrkraft hat nur hineingeschrieben, was dran ist, und die App kennt die Themen
     if (vorgabeDerEinheit(l.unit.id)?.skillIds.length && "ok" in stoffFertig(l.unit.id)) return "nochmal";
+    // während Biko wartet, ist eine korrigierte Schularbeit eingelesen worden: Biko nimmt sie von selbst
+    if (nimmArbeitVonHeute(l)) return "nochmal";
     brauche(l, "Ich brauche den Stoff von heute: bitte unten Fotos oder Text hochladen und „Präsentation und Übungen erstellen“ tippen.", "Gleich geht's los. Dein Stoff wird gerade vorbereitet.");
     return "fertig";
   }
@@ -1321,6 +1328,10 @@ function lage(l: Lauf, a: Ablauf): string {
     zwischenstand(l, a),
     jetzt && fragt(jetzt.s) ? `Frage am Tablet: „${kurz(jetzt.s.lehrer_fragt, 300)}“. Erwartete Antwort: „${kurz(jetzt.s.erwartete_antwort, 300)}“.${d.schritt!.versuche.length ? ` Antworten des Kindes: ${d.schritt!.versuche.map((v, i) => `${i + 1}. „${kurz(v.antwort, 200)}“ (${v.urteil})`).join(" ")}` : ""}` : "",
     f ? `${f.pruefung.kind || "Test"} ${f.pruefung.subject} ${f.tage.text}. Stand der Test-Themen: ${f.ampel.themen.map((t) => `${t.thema} (${t.farbe})`).join(", ") || "keine"}.` : "Es steht kein Test an, zu dem ein Test-Paket übernommen ist.",
+    (() => {
+      const arbeit = arbeitDer(l);
+      return arbeitFuerLage(arbeit, Boolean(arbeit && d.arbeit === arbeit.worksheetId && stoffpaketDerEinheit(unit.id)));
+    })(),
     "Protokoll, das Neueste zuletzt:",
     ...protokoll(unit.id, 16)
       .reverse()
@@ -1331,7 +1342,7 @@ function lage(l: Lauf, a: Ablauf): string {
 
 /** Was Biko antwortet, wenn es aus der Nachricht nichts machen kann. */
 export const KANN =
-  "Das kann ich so nicht. Schreib mir zum Beispiel ein Thema zum Üben („present perfect“), „weiter“, „noch einmal erklären“, „zu den Übungen“, „Lernspiele“, „bis 12:30“, „wie läuft es?“ oder „stopp“.";
+  "Das kann ich so nicht. Schreib mir zum Beispiel ein Thema zum Üben („present perfect“), „Fehler aus der Schularbeit“, „weiter“, „noch einmal erklären“, „zu den Übungen“, „Lernspiele“, „bis 12:30“, „wie läuft es?“ oder „stopp“.";
 
 /**
  * Die Lehrkraft schreibt Biko in der Karte (niko, 12.12.2026: „… und ich mit ihm auch schreiben kann damit er weiß was zu tun
@@ -1379,6 +1390,80 @@ function beendeKurztest(l: Lauf) {
   kurztestFertig(l.unit.id);
   setzeStufe(l.unit.id, "ueben");
   l.geaendert = true;
+}
+
+// ---------- die eingelesene Schularbeit (lib/biko-arbeit.ts) ----------
+
+/** Die Teile des Stoffs aus den Fehlern: wie „Präsentation und Übungen erstellen“ im geführten Ablauf (components/einheit/Gefuehrt.tsx). */
+const ARBEIT_TEILE: Teil[] = ["praesentation", "uebung", "lernzettel"];
+
+/** Die neueste eingelesene Arbeit mit offenen Fehlern im Fach der Einheit. */
+const arbeitDer = (l: Lauf) => eingeleseneArbeit(l.unit.student_id, l.unit.subject ?? "", new Date(l.now));
+
+/** Am Start und solange Biko auf den Stoff wartet: eine heute eingelesene Arbeit, die Biko in dieser Einheit noch nicht genommen hat. */
+function nimmArbeitVonHeute(l: Lauf): boolean {
+  const arbeit = arbeitDer(l);
+  if (!arbeit || !heuteEingelesen(arbeit, new Date(l.now)) || l.d.arbeit === arbeit.worksheetId) return false;
+  return nimmArbeit(l, arbeit, true);
+}
+
+/**
+ * Die Fehler einer eingelesenen Arbeit werden der Stoff dieser Einheit: „Stoff vorbereiten“ mit den Fehlern als Anweisung
+ * (Erklärung und Übungsblatt dazu), danach erklärt und übt Biko wie mit jedem Stoff (`imStoff`). Geht das nicht (KI aus, Budget,
+ * schon Stoff in der Einheit), kommen die Fähigkeiten der Fehler als Wünsche dran: Übungen ohne Erklärung. Gibt false zurück, wenn
+ * Biko damit nichts anfangen konnte (dann steht der Grund im Protokoll, wenn `selbst` false ist).
+ */
+function nimmArbeit(l: Lauf, arbeit: EingeleseneArbeit, selbst: boolean): boolean {
+  const { unit, d } = l;
+  const was = nennung(arbeit);
+  const n = arbeit.fehler.length;
+  const fehler = n === 1 ? "das Fehlerthema" : `die ${n} Fehlerthemen`;
+  const anfang = selbst ? `Heute ist ${was} eingelesen worden. Ich nehme ${fehler} daraus als Stoff` : `Mache ich: ich nehme ${fehler} aus ${nennung(arbeit, "dat")}`;
+  d.arbeit = arbeit.worksheetId;
+  l.geaendert = true;
+  let warum = "";
+  if (!stoffpaketDerEinheit(unit.id)) {
+    const geht = stoffpaketMoeglich({ studentId: unit.student_id, dateien: 0 });
+    if (geht.ok) {
+      const w = waehleWeg(unit.id, "neu");
+      if ("ok" in w) {
+        const s = starteStoffpaket({ studentId: unit.student_id, teacherId: unit.teacher_id, unitId: unit.id, fach: unit.subject || arbeit.fach, anweisung: anweisungAus(arbeit), materialIds: [], teile: ARBEIT_TEILE, keinName: true });
+        if ("id" in s) {
+          d.pause = null;
+          d.spielt = false;
+          d.schritt = null;
+          frei(l);
+          sage(l, `${anfang}: daraus entstehen gerade eine Erklärung und Übungen genau zu diesen Fehlern. Das dauert ein paar Minuten, dann erkläre ich und übe.`);
+          return true;
+        }
+        warum = s.fehler;
+      } else warum = w.fehler;
+    } else warum = geht.grund;
+  } else warum = "In dieser Einheit ist schon Stoff vorbereitet.";
+  // ohne Erklärung: Übungen zu den Fähigkeiten der Fehler
+  const ids = faehigkeitenDer(arbeit);
+  const neu = ids.filter((id) => merkeWunsch(l, { art: "skill", skillId: id }));
+  if (neu.length || ids.some((id) => d.wuensche.some((w) => w.art === "skill" && w.skillId === id))) {
+    const a = leseAblauf(unit.id);
+    if (a.stufe === "start" || a.stufe === "stoff") zumUeben(unit.id);
+    frei(l);
+    sage(l, `${anfang}. ${warum} Deshalb gibt es keine eigene Erklärung, aber als Nächstes Übungen zu ${ids.map((id) => `„${skillName(id)}“`).join(", ")}.`);
+    return true;
+  }
+  if (!selbst) sage(l, `Aus ${nennung(arbeit, "dat")} kann ich gerade nichts machen: ${warum} Zu den Fehlern hat die App auch keine passenden fertigen Aufgaben. Schreib mir ein Thema zum Üben.`);
+  else d.arbeit = null;
+  return false;
+}
+
+/** „Fehler aus der Schularbeit üben“ auf Bikos Karte (ohne KI, um die Nachricht zu lesen). */
+export function nimmArbeitJetzt(unitId: number, now = Date.now()): Promise<void> {
+  return nacheinander(unitId, () =>
+    laufe(unitId, now, async (l) => {
+      schreibe(unitId, "lehrer", "Du: Fehler aus der Schularbeit üben", now);
+      l.geaendert = true;
+      await fuehreAus(l, { art: "arbeit", themen: [], uhrzeit: "" });
+    }),
+  );
 }
 
 /** Ein Auftrag der Lehrkraft: dieselben Handlungen wie ihre Knöpfe und die des Kindes, mit einer Zeile, was geschehen ist. */
@@ -1526,6 +1611,20 @@ async function fuehreAus(l: Lauf, b: Auftrag): Promise<void> {
     case "stand":
       sage(l, zwischenstand(l, a));
       return;
+    case "arbeit": {
+      const arbeit = arbeitDer(l);
+      const name = vorname(unit);
+      if (!arbeit) {
+        sage(l, `Ich finde keine eingelesene Schularbeit von ${name}${unit.subject ? ` in ${unit.subject}` : ""} mit offenen Fehlern. So geht es: im Profil von ${name} unter Prüfungen › „Gelöstes Blatt einlesen“ die Fotos der korrigierten Arbeit wählen, die Vorschau prüfen und „Ins Profil übernehmen“ tippen. Danach nehme ich die Fehler von selbst.`);
+        return;
+      }
+      if (d.arbeit === arbeit.worksheetId && stoffpaketDerEinheit(unit.id)) {
+        sage(l, `Die Fehler aus ${nennung(arbeit, "dat")} sind schon der Stoff dieser Einheit.`);
+        return;
+      }
+      nimmArbeit(l, arbeit, false);
+      return;
+    }
   }
 }
 
@@ -1634,6 +1733,8 @@ export type LehrerSicht = {
   schreiben: (SchreibLage & { zeile: string }) | null;
   /** Hinweise zum Heft, die Biko vorschlägt und die auf die Lehrkraft warten (lib/biko-heft-tipps.ts) */
   tipps: HeftTipp[];
+  /** die neueste eingelesene Schularbeit mit offenen Fehlern (lib/biko-arbeit.ts), für den Knopf „Fehler daraus üben“ */
+  arbeit: { nennung: string; fehler: number; genommen: boolean } | null;
 };
 
 export function lehrerSicht(unit: UnitView): LehrerSicht {
@@ -1685,7 +1786,13 @@ export function lehrerSicht(unit: UnitView): LehrerSicht {
     stoffMoeglich: z.an && a.stufe !== "stoff" && !stoffpaketDerEinheit(unit.id),
     schreiben,
     tipps: z.an ? offeneTipps(unit.id) : [],
+    arbeit: z.an ? arbeitSicht(unit, d) : null,
   };
+}
+
+function arbeitSicht(unit: UnitView, d: Daten): LehrerSicht["arbeit"] {
+  const a = eingeleseneArbeit(unit.student_id, unit.subject ?? "");
+  return a ? { nennung: nennung(a), fehler: a.fehler.length, genommen: d.arbeit === a.worksheetId } : null;
 }
 
 // ---------- von selbst ----------
