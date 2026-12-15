@@ -127,6 +127,26 @@ Kommt Biko nicht weiter (kein Stoff, kein Tablet, das Heft war nicht lesbar, ein
 keine andere Erklärung), steht der Grund gelb auf der Karte der Lehrkraft, und ihre gewohnten Knöpfe sind wieder da. Biko rät
 nie.
 
+## Biko nimmt die korrigierte Schularbeit
+
+niko, 15.12.2026: Eileens korrigierte Deutsch-Schularbeit (Gruselgeschichte, Note 3) war am Handy unter „Gelöstes Blatt
+einlesen“ hochgeladen und übernommen, Biko antwortete im Chat aber „Die Schularbeit kann ich nicht selbst ansehen … Nenn mir die
+Fehlerthemen“. Biko schaute nie in die eingelesenen Arbeiten. Jetzt (lib/biko-arbeit.ts):
+
+- **So kommt die Arbeit hinein:** Profil des Schülers › Prüfungen › „Gelöstes Blatt einlesen“ (auch über den Link
+  „Korrigierte Schularbeit einlesen“ in Bikos Karte): Fotos der Arbeit mit den Korrekturen, die KI liest sie, die Lehrkraft prüft
+  die Vorschau und tippt „Ins Profil übernehmen“. Dabei entstehen die Fehler-Erkenntnisse mit den Stellen aus der Arbeit.
+- **Heute eingelesen** (Wiener Tag, Fach der Einheit): Biko nimmt sie von selbst, am Start gleich nach dem Stoff von heute und
+  auch, wenn es gerade auf den Stoff wartet. Es startet „Stoff vorbereiten“ mit den Fehlern als Anweisung (Teile wie im geführten
+  Ablauf: Präsentation, Übungsblatt, Lernzettel; ohne Fotos), erklärt dann und übt wie mit jedem Stoff.
+- **Älter** (bis 60 Tage): nur auf Zuruf, mit dem Knopf „Fehler aus der Schularbeit üben“ in Bikos Karte oder im Chat
+  („nimm die Schularbeit“, „Fehler aus der SA“; ohne KI an den Wörtern Schularbeit, SA, LZK, korrigierte Arbeit erkannt).
+- **Geht kein Stoff** (KI aus, Budget, schon Stoff in der Einheit): die Fähigkeiten der Fehler werden Wünsche, also Übungen ohne
+  eigene Erklärung. Biko sagt im Protokoll, warum.
+- Fehler sind die offenen Fehler-Erkenntnisse des Blatts (höchstens 8, mit bis zu drei Stellen „falsch → richtig“ je Fehler); gibt
+  es keine, die falsch oder halb bewerteten Zeilen mit dem, was falsch war. Die Fotos gehen nicht noch einmal an die KI.
+- Der Stand für den Chat nennt die Arbeit und ihre Fehler; Biko sagt nie mehr, dass es eine Schularbeit nicht sehen kann.
+
 ## Der Schüler sieht und hört nie etwas von Biko
 
 niko, 11.12.2026: „der Schüler soll ja nichts von Biko mitbekommen“, und am 12.12.2026 als feste Regel: „Biko darf niemals

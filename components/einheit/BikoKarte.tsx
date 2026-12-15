@@ -1,6 +1,6 @@
-import { Camera, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Presentation, Send, TriangleAlert, User } from "lucide-react";
+import { Camera, ClipboardCheck, ExternalLink, Eye, Hand, Info, MessageCircle, PenLine, Play, Presentation, Send, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
-import { bikoAnAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoTippAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
+import { bikoAnAction, bikoArbeitAction, bikoAusAction, bikoNeuerStoffAction, bikoPraesentationAction, bikoSchreibAction, bikoTippAction, bikoWunschWahlAction } from "@/app/biko-unterricht-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { BikoFigur } from "@/components/biko/BikoFigur";
 import { FormKnopf } from "@/components/FormKnopf";
@@ -119,6 +119,7 @@ export function BikoKarte({ unit, darf = true }: { unit: UnitView; darf?: boolea
           {aiEnabled("biko_auftrag") ? " (die KI liest deine Nachricht)." : ". Die KI ist aus: Biko versteht nur Themen und die kurzen Aufträge."}
         </p>
       </form>
+      <Schularbeit unit={unit} arbeit={s.arbeit} name={name} />
       {s.stoffMoeglich && (
         <form action={bikoNeuerStoffAction.bind(null, unit.id)} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <FormKnopf icon={<Camera size={17} aria-hidden />} className="btn btn-ghost min-h-[44px]" data-testid="biko-neuer-stoff">
@@ -174,6 +175,34 @@ export function BikoKarte({ unit, darf = true }: { unit: UnitView; darf?: boolea
         .
       </p>
     </section>
+  );
+}
+
+/**
+ * Die korrigierte Schularbeit (lib/biko-arbeit.ts): ist eine eingelesen, ein Knopf, der ihre Fehler zum Stoff macht (eine heute
+ * eingelesene nimmt Biko auch von selbst); sonst der Weg zum Einlesen im Profil.
+ */
+function Schularbeit({ unit, arbeit, name }: { unit: UnitView; arbeit: ReturnType<typeof lehrerSicht>["arbeit"]; name: string }) {
+  if (arbeit?.genommen) return null;
+  if (!arbeit) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-3" data-testid="biko-arbeit-einlesen">
+        <Link href={`/schueler/${unit.student_id}/blatt`} className="btn btn-ghost min-h-[44px]">
+          <ClipboardCheck size={17} aria-hidden /> Korrigierte Schularbeit einlesen
+        </Link>
+        <span className="min-w-0 flex-1 basis-[220px]">Fotos der Arbeit mit den Korrekturen der Lehrerin. Danach nimmt Biko die Fehler von selbst: Erklärung und Übungen dazu.</span>
+      </p>
+    );
+  }
+  return (
+    <form action={bikoArbeitAction.bind(null, unit.id)} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="biko-arbeit">
+      <FormKnopf icon={<ClipboardCheck size={17} aria-hidden />} className="btn btn-secondary min-h-[44px]" data-testid="biko-arbeit-nehmen">
+        Fehler aus der Schularbeit üben
+      </FormKnopf>
+      <span className="min-w-0 flex-1 basis-[220px] text-[13.5px] text-ink-3">
+        Eingelesen: {arbeit.nennung}, {arbeit.fehler === 1 ? "1 Fehlerthema" : `${arbeit.fehler} Fehlerthemen`}. Biko macht daraus Erklärung und Übungen für {name}.
+      </span>
+    </form>
   );
 }
 
