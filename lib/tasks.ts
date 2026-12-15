@@ -44,6 +44,12 @@ export type AnswerSpec = {
    */
   reihenfolgeEgal?: boolean;
   /**
+   * Cloze: groups of gaps (indices from 0) whose answers count in any order among themselves, e.g. the three gaps after
+   * „Adjektive: ___, ___, ___“ (niko, 15.12.2026: „klein, freundlich“ statt „freundlich, klein“ war falsch). A gap stays in its
+   * group: an Adjektiv in the Nomen line is still wrong. Without this field `freieGruppen` finds such lines in the prompt.
+   */
+  gruppen?: number[][];
+  /**
    * Cloze: the gaps are word endings (Adjektivdeklination). „en“ and „-en“ count the same, and an empty
    * gap or „-“ means „keine Endung“; the Solver then also takes an answer with empty gaps.
    */
@@ -319,17 +325,72 @@ export function reihenfolgeEgal(task: { answer: Pick<AnswerSpec, "blanks" | "rei
 }
 
 /**
- * Welche Lösung (Stelle in `blanks`) jede Lücke des Kindes abbekommt, oder -1. Mit fester Reihenfolge: jede Lücke ihre eigene.
- * Sind die Lücken die Lösungen einer Gleichung (`egal`), wird jeder eingetragene Wert einer noch freien Lösung zugeordnet, so dass
- * möglichst viele passen (zweimal dieselbe Zahl bekommt also nur einmal eine Lösung).
+ * Eine Zeile, die nur eine Überschrift und mehrere Lücken hat: „Adjektive: ___, ___, ___“, „Nomen: ___; ___“. Die Überschrift
+ * hat kein „=“ (x₁ = ___ ist eine eigene Lücke) und keine Lücke.
  */
-export function lueckenZuordnung(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean): number[] {
+const GRUPPEN_ZEILE = /^[^\n:_=]{1,40}:\s*___(?:\s*[,;]\s*___)+\s*\.?\s*$/;
+
+/**
+ * Eine Angabe, in der die Reihenfolge gefragt ist: der Größe nach, alphabetisch, zeitlich, „<“ … Nur „in der Reihenfolge, in der
+ * sie in der Liste / im Satz stehen“ ist keine solche: so standen die Wortarten-Aufgaben bis 15.12.2026 da.
+ */
+const REIHENFOLGE_GEFRAGT = /größe nach|nach der größe|nach größe|aufsteigend|absteigend|alphabetisch|der reihe nach|zeitlich|zuerst|kleinste|größte|[<>≤≥]|reihenfolge(?!, in der sie)/i;
+
+/** Die Wörter eines Texts, klein geschrieben (für „steht das Wort in der Angabe?“). */
+const woerter = (text: string) => new Set(normalizeText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+
+/**
+ * Die Gruppen von Lücken (Stellen ab 0), deren Antworten untereinander in jeder Reihenfolge zählen:
+ * - die Lösungen einer Gleichung (`reihenfolgeEgal`): alle Lücken eine Gruppe;
+ * - so gekennzeichnet (`answer.gruppen`, die Wortarten-Generatoren);
+ * - sonst jede Zeile „Überschrift: ___, ___, ___“, deren Antworten Wörter aus der Angabe sind (herausschreiben, sortieren: eine
+ *   Aufgabe der KI, der Lehrkraft oder eine von vor dem 15.12.2026). Nicht, wenn die Angabe eine Reihenfolge verlangt
+ *   (`REIHENFOLGE_GEFRAGT`), und nicht „go: ___, ___“ (went, gone stehen nicht in der Angabe: da zählt die Reihenfolge).
+ * Eine Lücke außerhalb jeder Gruppe zählt nur an ihrer Stelle.
+ */
+export function freieGruppen(task: { answer: Pick<AnswerSpec, "blanks" | "reihenfolgeEgal" | "gruppen">; prompt?: string }): number[][] {
+  const blanks = task.answer.blanks ?? [];
+  if (blanks.length < 2) return [];
+  if (reihenfolgeEgal(task)) return [blanks.map((_, i) => i)];
+  if (task.answer.gruppen) return task.answer.gruppen.map((g) => g.filter((i) => i >= 0 && i < blanks.length)).filter((g) => g.length > 1);
+  const prompt = task.prompt ?? "";
+  if (REIHENFOLGE_GEFRAGT.test(prompt)) return [];
+  const gruppen: number[][] = [];
+  const zeilen = prompt.split("\n");
+  let davor = 0;
+  const kandidaten: { zeile: number; luecken: number[] }[] = [];
+  zeilen.forEach((z, k) => {
+    const n = z.split("___").length - 1;
+    if (n > 1 && GRUPPEN_ZEILE.test(z.trim())) kandidaten.push({ zeile: k, luecken: Array.from({ length: n }, (_, i) => davor + i) });
+    davor += n;
+  });
+  if (!kandidaten.length) return [];
+  // die Wörter der Angabe ohne die Lückenzeilen: dort stehen nur die Überschriften
+  const angabe = woerter(zeilen.filter((_, k) => !kandidaten.some((c) => c.zeile === k)).join("\n"));
+  const stehtDa = (alt: string) => {
+    const w = [...woerter(alt)];
+    return w.length > 0 && w.every((x) => angabe.has(x));
+  };
+  for (const c of kandidaten) {
+    if (c.luecken.every((i) => i < blanks.length && blanks[i].some(stehtDa))) gruppen.push(c.luecken);
+  }
+  return gruppen;
+}
+
+/**
+ * Welche Lösung (Stelle in `blanks`) jede Lücke des Kindes abbekommt, oder -1. Mit fester Reihenfolge: jede Lücke ihre eigene.
+ * In einer Gruppe (`freieGruppen`; `true` = alle Lücken eine Gruppe, die Lösungen einer Gleichung) wird jeder eingetragene Wert
+ * einer noch freien Lösung derselben Gruppe zugeordnet, so dass möglichst viele passen (zweimal dasselbe Wort bekommt also nur
+ * einmal eine Lösung).
+ */
+export function lueckenZuordnung(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean | number[][]): number[] {
   const ok = (i: number, j: number) => blanks[j].some((alt) => passt(values[i] ?? "", alt));
-  if (!egal) return blanks.map((_, i) => (ok(i, i) ? i : -1));
+  const gruppen = egal === true ? [blanks.map((_, i) => i)] : egal === false ? [] : egal;
+  const gruppeVon = blanks.map((_, i) => gruppen.find((g) => g.includes(i)) ?? [i]);
   // hat[j]: welche Eingabe die Lösung j hat; ein Weg, der eine frühere Eingabe auf eine andere Lösung umlegt, zählt auch
   const hat: number[] = blanks.map(() => -1);
   const lege = (i: number, gesehen: Set<number>): boolean => {
-    for (let j = 0; j < blanks.length; j++) {
+    for (const j of gruppeVon[i]) {
       if (gesehen.has(j) || !ok(i, j)) continue;
       gesehen.add(j);
       if (hat[j] < 0 || lege(hat[j], gesehen)) {
@@ -344,7 +405,7 @@ export function lueckenZuordnung(blanks: string[][], values: string[], passt: (g
 }
 
 /** Die falschen Lücken (ab 0), so wie das Kind sie ausgefüllt hat: die, die keine Lösung abbekommen (`lueckenZuordnung`). */
-export function falscheLuecken(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean): number[] {
+export function falscheLuecken(blanks: string[][], values: string[], passt: (given: string, alt: string) => boolean, egal: boolean | number[][]): number[] {
   return lueckenZuordnung(blanks, values, passt, egal)
     .map((j, i) => (j < 0 ? i : -1))
     .filter((i) => i >= 0);
@@ -564,9 +625,9 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
     }
     // Endungen: „-en“ wie „en“, eine leere Lücke wie „-“ (keine Endung)
     const same = a.endings ? sameEnding : sameAnswer;
-    // die Lösungen einer Gleichung (x₁, x₂) zählen in jeder Reihenfolge
+    // die Lösungen einer Gleichung (x₁, x₂) zählen in jeder Reihenfolge, die Wörter einer Zeile „Adjektive: ___, ___“ auch
     const egal = reihenfolgeEgal(task);
-    const wrong = falscheLuecken(a.blanks, values, (g, alt) => same(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), egal);
+    const wrong = falscheLuecken(a.blanks, values, (g, alt) => same(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), freieGruppen(task));
     const correct = wrong.length === 0;
     if (correct && kuerzen && values.some(nichtGekuerzt)) return NICHT_GEKUERZT;
     // genau verglichen (mode exact) und jedes falsche Wort stimmt bis auf Groß- und Kleinschreibung: das sagen

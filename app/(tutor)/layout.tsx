@@ -8,7 +8,7 @@ import { RunningUnits } from "@/components/RunningUnits";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { requireTeacher } from "@/lib/auth";
 import { backfillAutoDocs } from "@/lib/autodoc";
-import { werteVertauschteNeu } from "@/lib/neu-werten";
+import { werteGruppenNeu, werteVertauschteNeu } from "@/lib/neu-werten";
 import { erweitertGruppen } from "@/lib/erweitert";
 import { sweepIdleUnits } from "@/lib/learning";
 import { listStudents } from "@/lib/repo";
@@ -28,6 +28,8 @@ export default async function TutorLayout({ children }: { children: React.ReactN
   backfillAutoDocs();
   // einmal je Datenbank: Lösungen in anderer Reihenfolge zählen nachträglich als richtig (niko, 12.12.2026)
   werteVertauschteNeu();
+  // einmal je Datenbank: die Wörter einer Zeile „Adjektive: ___, ___“ in anderer Reihenfolge zählen als richtig (niko, 15.12.2026)
+  werteGruppenNeu();
   sweepIdleUnits();
   // mit geplantem Ende („bis 15:40“) aus dem Wochenplan, wo es einen Platz gibt
   const running = runningUnits(teacher.id).map((u) => {
