@@ -368,6 +368,46 @@ export function geleseneLoesungen(antwort: string): string[] | null {
 }
 
 /**
+ * Die Wörter, die im Aufgabentext gleich nach der Lücke `i` stehen (höchstens drei, ohne Satzzeichen), ohne ein Wort in
+ * Klammern davor: „Der Trainer zeigt ___ (mein) Lehrerin das Foto.“ → Lücke 0: ["Lehrerin", "das", "Foto"].
+ */
+export function woerterNachLuecke(prompt: string, i: number): string[] {
+  const teile = prompt.split(GAP);
+  if (i + 1 >= teile.length) return [];
+  const rest = teile[i + 1].replace(/^\s*\([^)]*\)/, "");
+  const woerter: string[] = [];
+  for (const w of rest.split(/\s+/)) {
+    if (!w) continue;
+    const wort = w.replace(/[.,;:!?…„“"»«)]+$/u, "");
+    if (!/^[\p{L}\p{N}'’-]+$/u.test(wort)) break;
+    woerter.push(wort);
+    if (woerter.length === 3 || wort !== w) break;
+  }
+  return woerter;
+}
+
+/**
+ * Hat jemand das Wort nach der Lücke mitgeschrieben („meiner Lehrerin“, wo nur „meiner“ in die Lücke gehört), zählt
+ * die Lücke ohne dieses Wort (Fälle bestimmen, niko 17.12.2026): richtig, wenn der Rest richtig ist, sonst falsch wie
+ * vorher, aber mit dem passenden Fehler („meinen Lehrerin“ → der Fehler zu „meinen“).
+ */
+export function ohneWortDanach(prompt: string, i: number, wert: string, richtig: (rest: string) => boolean): string {
+  const getippt = wert.trim().replace(/\s+/g, " ");
+  if (!getippt.includes(" ") || richtig(getippt)) return wert;
+  const nach = woerterNachLuecke(prompt, i);
+  let ohne: string | null = null;
+  for (let k = nach.length; k >= 1; k--) {
+    const ende = ` ${nach.slice(0, k).join(" ")}`;
+    if (getippt.length > ende.length && getippt.toLowerCase().endsWith(ende.toLowerCase())) {
+      const rest = getippt.slice(0, -ende.length);
+      if (richtig(rest)) return rest;
+      ohne ??= rest;
+    }
+  }
+  return ohne ?? wert;
+}
+
+/**
  * Eine hingeschriebene oder gelesene Antwort (`geleseneLoesungen`) gegen die Lösungen einer Gleichung, in jeder Reihenfolge:
  * alle da = richtig, keine = falsch, ein Teil = teilweise; nicht als Zahlen lesbar oder eine andere Anzahl = null. Eine
  * Doppellösung darf einmal dastehen („x = 3“).
@@ -564,6 +604,11 @@ export function checkAnswer(task: Pick<TaskDraft, "type" | "data" | "answer" | "
     }
     // Endungen: „-en“ wie „en“, eine leere Lücke wie „-“ (keine Endung)
     const same = a.endings ? sameEnding : sameAnswer;
+    // das Wort nach der Lücke mitgeschrieben („meiner Lehrerin“): zählt ohne dieses Wort; nicht bei Endungen, Zahlen und zum Ankreuzen
+    if (task.prompt && !a.endings && a.mode !== "value" && !task.data.gapOptions) {
+      const p = task.prompt;
+      values = values.map((v, i) => (typeof v === "string" && a.blanks![i] ? ohneWortDanach(p, i, v, (rest) => a.blanks![i].some((alt) => same(rest, alt, a.mode ?? "text", a.contractions, a.satzzeichen))) : v));
+    }
     // die Lösungen einer Gleichung (x₁, x₂) zählen in jeder Reihenfolge
     const egal = reihenfolgeEgal(task);
     const wrong = falscheLuecken(a.blanks, values, (g, alt) => same(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), egal);
