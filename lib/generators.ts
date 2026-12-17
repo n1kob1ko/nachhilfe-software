@@ -679,7 +679,8 @@ const FAELLE_CLOZE: ClozeItem[] = (
     ["Wir helfen ___ alten Frau. (die)", [["der"]], "helfen + Dativ → der alten Frau"],
     ["Er wartet auf ___ Bus. (der)", [["den"]], "warten auf + Akkusativ → den Bus"],
     ["Das ist das Auto ___ Vaters. (mein)", [["meines"]], "Wessen Auto? → Genitiv: meines Vaters"],
-    ["Sie schenkt ___ Bruder ___ Buch. (ihr, ein)", [["ihrem"], ["ein"]], "Wem? → ihrem Bruder (Dativ); Was? → ein Buch (Akkusativ, sächlich)"],
+    // nicht „___ Buch (ein)“: der sächliche Akkusativ sieht aus wie das Wort in Klammern und verrät die Lösung
+    ["Sie schenkt ___ Bruder ___ Ball. (ihr, ein)", [["ihrem"], ["einen"]], "Wem? → ihrem Bruder (Dativ); Wen oder was? → einen Ball (Akkusativ, männlich)"],
   ] as [string, string[][], string][]
 ).map(([q, blanks, solution]) => ({
   q: `Setze das Wort in Klammern im richtigen Fall ein: ${q}`,
