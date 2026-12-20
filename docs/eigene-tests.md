@@ -9,7 +9,7 @@ geprüft am Server, das Ergebnis bei der Lehrkraft statt in Discord.
 |---|---|
 | Fragen, Ansicht ohne Lösungen, Bewertung, Note (ohne Datenbank, auch im Browser) | `lib/eigene-tests.ts` |
 | Liste der Tests (nur Server: die Dateien enthalten die Lösungen) | `lib/eigene-tests-liste.ts` |
-| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg`; `lib/eigene-tests/physik-sa-7.ts` (Tiffany, 2026-11-30, Physik-SA 7. Klasse) |
+| Die Tests | `lib/eigene-tests/europe-geography.ts` (Max), Bild `public/spiele/tests/europe-geography/karte.webp`; `lib/eigene-tests/chemie-probetest-5.ts` (Yanxin, 2026-11-25, aus einem PDF); `lib/eigene-tests/gwb-europa-4.ts` (Leonie, 2026-11-29, aus einem Foto), Bild `public/spiele/tests/gwb-europa-4/klimadiagramm.svg`; `lib/eigene-tests/physik-sa-7.ts` (Tiffany, 2026-11-30, Physik-SA 7. Klasse); `lib/eigene-tests/mathe-sa-7-kegelschnitte-polynome.ts` (2026-12-20, Probe-SA Mathe 7. Klasse, nur Ankreuzen und Zuordnen), Bild `public/spiele/tests/mathe-sa-7/fstrich.svg` |
 | Freigabe, Abgaben, Punkte der offenen Fragen | `lib/eigene-tests-speicher.ts`, Tabellen `eigene_test_freigaben`, `eigene_test_abgaben` |
 | Aktionen | `app/eigene-test-actions.ts` |
 | Schüler-App: Test | `app/lernen/[token]/test/[key]/page.tsx`, `components/lernen/EigenerTest.tsx` |
@@ -85,3 +85,11 @@ Verbundnetz, dazu Teil G „Verstehen und Übertragen“ (neue Situationen, Fehl
 mit oder ohne Einheit, gängige Rundungen); Erklärfragen sind offen mit Musterlösung. Verlustleistung wie im Buch S. 19
 (P_V = I²·R, P_V/P = R·P/U²), nicht wie im Heft (U²/R mit 230 V). Grund-/Trapez-/Spitzenlast wie im Heft.
 
+
+## Probe-Schularbeit Mathematik 7. Klasse (Kegelschnitte und Polynomfunktionen)
+
+Key `mathe-sa-7-kegelschnitte-polynome`, 24 Aufgaben, 41 Punkte, 50 Minuten. Der Lehrer stellt in der Schularbeit vor allem
+Ankreuzaufgaben mit 1 bis 3 Punkten, deshalb hat der Test nur `mc`, `mehrfach` (zwei aus fünf) und `auswahl` (Zuordnen): Die App
+bewertet alles selbst, es gibt keine offenen Fragen. Dieselben Aufgaben stehen als PDF (Angaben und Lösungen mit Lösungsweg) in
+den Projektdateien; Quelle ist ein Python-Skript, das PDF und diese Datei aus einer Liste erzeugt (die erste Option ist richtig,
+dann wird fest gemischt). Das Bild ist der Graph von f′ für die Aufgabe „Graph der Ableitungsfunktion“.
