@@ -2,6 +2,8 @@ import { Trash2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { deleteSpielkartenAction } from "@/app/spielkarten-actions";
 import { SpielkartenForm } from "@/components/SpielkartenForm";
+import { ausArchivAction } from "@/app/lernkarten-archiv-actions";
+import { ArchivBanner } from "@/components/Archiv";
 import { PageHeader } from "@/components/ui";
 import { requireTeacher } from "@/lib/auth";
 import { getStudent } from "@/lib/repo";
@@ -22,6 +24,9 @@ export default async function SpielkartenSatz({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader title={satz ? `${satz.titel} bearbeiten` : `Neue Spielkarten für ${first}`} back={{ href: zurueck, label: `Spielkarten von ${first}` }} />
+      {satz?.archiviert_at && (
+        <ArchivBanner seit={satz.archiviert_at} text={`${first} sieht die Karten nicht mehr. Speichern oder „Wiederherstellen“ holt sie zurück.`} restore={ausArchivAction.bind(null, "spielkarten", satz.id)} />
+      )}
       <SpielkartenForm
         key={satz?.id ?? "neu"}
         studentId={student.id}

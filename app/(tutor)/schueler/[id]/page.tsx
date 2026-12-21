@@ -53,8 +53,8 @@ import { stoffzettelLesbar } from "@/lib/stoffzettel";
 import { einheitenFuerWoche, istNichtStattgefunden, mitNamen, slotDatum } from "@/lib/planung/repo";
 import { datumLabel, datumLabelTeile, minutenLabel, wienerDatum, wienerWochenstart, wochenLabel } from "@/lib/planung/zeit";
 import { nachtragenHref } from "@/lib/heute";
-import { listenVon } from "@/lib/vokabellisten";
-import { saetzeVon } from "@/lib/spielkarten";
+import { archivListenVon, listenVon } from "@/lib/vokabellisten";
+import { archivSaetzeVon, saetzeVon } from "@/lib/spielkarten";
 import { fehlerStand } from "@/lib/fehlerprotokoll";
 import { eigeneLernwoerter, lernwortStand } from "@/lib/lernwoerter";
 import { textsForStudent, wordsLabel } from "@/lib/texts";
@@ -1196,7 +1196,8 @@ function School({ student }: { student: repo.Student }) {
 /** Eigene Vokabellisten (lib/vokabellisten.ts): bei Englisch im Profil oder sobald es eine Liste gibt. */
 function Vokabellisten({ student, first }: { student: repo.Student; first: string }) {
   const listen = listenVon(student.id);
-  if (!listen.length && !student.subjects.includes("Englisch")) return null;
+  const imArchiv = archivListenVon(student.id).length;
+  if (!listen.length && !imArchiv && !student.subjects.includes("Englisch")) return null;
   const href = `/schueler/${student.id}/vokabeln`;
   return (
     <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-testid="vokabellisten-profil">
@@ -1209,11 +1210,12 @@ function Vokabellisten({ student, first }: { student: repo.Student; first: strin
                 .map((l) => l.title)
                 .join(", ")}${listen.length > 3 ? " …" : ""}`
             : `Eigene Wortlisten für ${first}, geübt Deutsch ↔ Englisch, mit Auswahl und Lücke im Satz.`}
+          {imArchiv > 0 && ` · ${imArchiv} im Archiv`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link href={href} className="btn btn-secondary btn-sm">
-          {listen.length ? "Listen ansehen" : "Liste anlegen"}
+          {listen.length || imArchiv ? "Listen ansehen" : "Liste anlegen"}
         </Link>
         {listen.length > 0 && (
           <Link href={`/uebungen/neu?schueler=${student.id}&vokabeln=alle`} className="btn btn-primary btn-sm">
@@ -1229,6 +1231,7 @@ function Vokabellisten({ student, first }: { student: repo.Student; first: strin
 function SpielkartenPanel({ student, first }: { student: repo.Student; first: string }) {
   const saetze = saetzeVon(student.id);
   const aktiv = saetze.filter((s) => s.aktiv);
+  const imArchiv = archivSaetzeVon(student.id).length;
   return (
     <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-testid="spielkarten-profil">
       <div className="min-w-0 flex-1">
@@ -1237,10 +1240,11 @@ function SpielkartenPanel({ student, first }: { student: repo.Student; first: st
           {saetze.length
             ? `${saetze.length} ${saetze.length === 1 ? "Satz" : "Sätze"}${aktiv[0] ? `, im Spiel: ${aktiv[0].titel} (${aktiv[0].karten} Karten)` : ", keiner im Spiel"}`
             : `Eigene Fragen für die Lernspiele und Blockwerk von ${first}, in jedem Fach (zum Beispiel Biologie oder Geschichte).`}
+          {imArchiv > 0 && ` · ${imArchiv} im Archiv`}
         </p>
       </div>
       <Link href={`/schueler/${student.id}/spielkarten`} className="btn btn-secondary btn-sm">
-        {saetze.length ? "Karten ansehen" : "Karten anlegen"}
+        {saetze.length || imArchiv ? "Karten ansehen" : "Karten anlegen"}
       </Link>
     </div>
   );
