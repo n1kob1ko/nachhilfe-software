@@ -412,10 +412,19 @@ export function pruefungsstoffLesbar(o: { dateien: number; studentId: number | n
 }
 
 /** Namen in einer getippten Angabe: der Schüler, alle Lehrer und Schüler der App und jeder Name, den die App im Text findet. */
-export function angabeOhneNamen(text: string, studentName: string): string {
+export function angabeOhneNamen(text: string, studentName: string, o: { zeilen?: boolean } = {}): string {
   const bekannt = (db().prepare("SELECT name FROM teachers UNION SELECT name FROM students").all() as { name: string }[]).map((r) => r.name);
   const namen = [...new Set([studentName, ...bekannt, ...detectNames([text]), ...namesAfterRelation([text])])].filter(Boolean);
-  return maskText(text.replace(/\s+/g, " ").trim(), namePattern(namen)).masked;
+  // zeilen: eine eingefügte Liste (Aufgabentypen mit Seite und Nummer) behält ihre Zeilen, nur Leerraum in der Zeile wird eins
+  const flach = o.zeilen
+    ? text
+        .split(/\r?\n/)
+        .map((z) => z.replace(/[ \t\u00a0]+/g, " ").trim())
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    : text.replace(/\s+/g, " ").trim();
+  return maskText(flach, namePattern(namen)).masked;
 }
 
 type Mime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";

@@ -21,7 +21,7 @@ import fs from "node:fs";
 import type { z } from "zod";
 import { loescheSatz, setzeAktiv, speichereSatz, spielkartenVon } from "./spielkarten";
 import { PRUEFUNG_SYSTEM, PruefungSchema, pruefungAusAntwort, pruefungText } from "./ai/aufgabenpruefung";
-import { ALLE_TEILE, ANZAHL, ANZAHL_TEST, STOFFPAKET_SYSTEM, StoffpaketSchema, stoffpaketAusAntwort, stoffpaketText, TEILE, TestpaketSchema, type Blatt, type Lernzettel, type StoffpaketAuftrag, type StoffpaketEntwurf, type StoffpaketKi, type Teil } from "./ai/stoffpaket";
+import { ALLE_TEILE, ANWEISUNG_MAX, ANZAHL, ANZAHL_TEST, STOFFPAKET_SYSTEM, StoffpaketSchema, stoffpaketAusAntwort, stoffpaketText, TEILE, TestpaketSchema, type Blatt, type Lernzettel, type StoffpaketAuftrag, type StoffpaketEntwurf, type StoffpaketKi, type Teil } from "./ai/stoffpaket";
 import { budget, costOf, isLocalModel, routeFor } from "./ai/config";
 import { jsonSchemaOf } from "./ai/providers/schema";
 import { aiEnabled, aiReadsImages, budgetUsedUp, runAI, schuelerGestoppt } from "./ai/router";
@@ -51,7 +51,13 @@ import { kommendeTermine } from "./vorbereitung-auto";
 /** So viele Fotos oder PDFs gehen zusammen an die KI. */
 export const MAX_DATEIEN = 10;
 export const MAX_GESAMT_BYTES = 40 * 1024 * 1024;
-export const ANWEISUNG_MAX = 1500;
+/**
+ * So viele Zeichen Text der Lehrkraft gehen mit. Lang genug für eine ganze eingefügte Liste der Aufgabentypen aus dem Buch
+ * (niko 21.12.2026: sechs Seiten „Aufgabentypen für die Schularbeit“, rund 13.500 Zeichen; vorher 1.500, der Rest fiel weg).
+ */
+export { ANWEISUNG_MAX };
+/** Die Antwort der KI wurde an ihrer Höchstlänge abgeschnitten (21.12.2026: ein Test-Paket über drei Kapitel): noch einmal hilft selten. */
+export const ZU_LANG = "Die Antwort der KI wurde zu lang und abgeschnitten. Bitte den Stoff auf zwei Pakete aufteilen, z. B. je Kapitel eines.";
 /** Nach so vielen Minuten gilt ein Lauf, der noch „läuft“, als abgebrochen (der Server wurde neu gestartet). */
 const HAENGT_MIN = 20;
 
@@ -317,7 +323,7 @@ export function starteStoffpaket(e: StartEingabe): { id: number } | { fehler: st
   if (!fach) return { fehler: "Bitte ein Fach wählen." };
   const ids = [...new Set(e.materialIds)];
   if (ids.length > MAX_DATEIEN) return { fehler: `Höchstens ${MAX_DATEIEN} Fotos oder PDFs auf einmal.` };
-  const anweisung = e.anweisung.trim() ? angabeOhneNamen(e.anweisung.slice(0, ANWEISUNG_MAX), student.name) : "";
+  const anweisung = e.anweisung.trim() ? angabeOhneNamen(e.anweisung.slice(0, ANWEISUNG_MAX), student.name, { zeilen: true }) : "";
   if (!ids.length && !anweisung) return { fehler: "Bitte Fotos oder PDFs wählen oder kurz schreiben, um welchen Stoff es geht." };
   if (ids.length && !e.keinName) return { fehler: "Bitte bestätigen, dass auf den Blättern kein Name steht (oder er abgedeckt ist)." };
   for (const id of ids) {
@@ -505,7 +511,7 @@ async function fuehreAus(id: number): Promise<void> {
     meta: { teacherId: p.teacher_id, studentId: student.id, unitId: p.unit_id, trigger: "stoffpaket" },
   });
   const calls = out.callId ? [out.callId] : [];
-  if (!out.ok) return setze(id, { status: "fehler", schritt: "", fehler: out.message, call_ids: JSON.stringify(calls) });
+  if (!out.ok) return setze(id, { status: "fehler", schritt: "", fehler: out.cause === "unvollstaendig" ? ZU_LANG : out.message, call_ids: JSON.stringify(calls) });
 
   // Themen gibt es nur im Test-Paket, auch wenn eine Antwort sonst welche mitbringt
   const entwurf = stoffpaketAusAntwort(eigene ? out.data : { ...out.data, themen: [] }, { fach: p.fach, teile: p.teile, faehigkeiten, schulart: student.school_type, klasse: student.klasse, ohneFaehigkeit: !fachHatFaehigkeiten(p.fach), ...(eigene ? { anzahl: ANZAHL_TEST } : {}) });

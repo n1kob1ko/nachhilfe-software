@@ -238,8 +238,10 @@ export const FUNCTIONS: Record<AIFunction, FunctionSpec> = {
   lernpaket: { label: "Lernpaket entwerfen", area: "EXERCISE", tier: "standard", maxTokens: 32_000, timeoutMs: 300_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
   // Stoff vorbereiten (lib/stoffpaket.ts): only on the teacher's click, after the tick „kein Name darauf“; all photos or PDF pages
   // of the Stoff with the teacher's text (names replaced) and what the app knows about the student. One long answer: Lernzettel,
-  // the steps of a unit and up to 18 tasks; thinking on, because correctness beats quantity. Each click is a new draft
-  stoffpaket: { label: "Stoff vorbereiten", area: "EXERCISE", tier: "standard", maxTokens: 40_000, timeoutMs: 360_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
+  // the steps of a unit and up to 18 tasks (a Test-Paket: 34 tasks and 40 Spielkarten); thinking on, because correctness beats
+  // quantity. 21.12.2026 a Test-Paket over three chapters hit 40 000 tokens after 260 s and came back cut off: room for 80 000
+  // (streamed, about 150 tokens a second) and twelve minutes. Each click is a new draft
+  stoffpaket: { label: "Stoff vorbereiten", area: "EXERCISE", tier: "standard", maxTokens: 80_000, timeoutMs: 720_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
   // Test-Paket (lib/testpaket.ts): the second look at every task of the package before it reaches the student. The KI solves each
   // task itself and compares with the stored solution; what is wrong or has more than one answer is left out. No student data
   aufgabenpruefung: { label: "Aufgaben ein zweites Mal prüfen", area: "EXERCISE", tier: "standard", maxTokens: 16_000, timeoutMs: 240_000, thinking: "adaptiv", effort: "medium", realtime: false, reuseMs: 0, cache: "aus", schemaInPrompt: true },
