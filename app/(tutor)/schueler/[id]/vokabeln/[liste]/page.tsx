@@ -1,6 +1,8 @@
 import { Trash2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { deleteVokabellisteAction } from "@/app/vokabel-actions";
+import { ausArchivAction } from "@/app/lernkarten-archiv-actions";
+import { ArchivBanner } from "@/components/Archiv";
 import { PageHeader } from "@/components/ui";
 import { VokabellisteForm } from "@/components/VokabellisteForm";
 import { requireTeacher } from "@/lib/auth";
@@ -25,6 +27,9 @@ export default async function Vokabelliste({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title={liste ? `${liste.title} bearbeiten` : `Neue Vokabelliste für ${first}`} back={{ href: zurueck, label: `Vokabellisten von ${first}` }} />
+      {liste?.archiviert_at && (
+        <ArchivBanner seit={liste.archiviert_at} text={`${first} sieht die Liste nicht mehr. Speichern oder „Wiederherstellen“ holt sie zurück.`} restore={ausArchivAction.bind(null, "vokabeln", liste.id)} />
+      )}
       <VokabellisteForm key={liste?.id ?? "neu"} studentId={student.id} liste={liste ? { id: liste.id, title: liste.title, text: liste.text } : undefined} zurueck={zurueck}
         foto={{ kiGrund: lesbar.ok ? null : lesbar.grund, kosten: kostenSchaetzung(), offen: foto === "1" }}
       />

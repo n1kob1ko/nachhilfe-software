@@ -1,12 +1,15 @@
 import { Camera, ListPlus, Pencil, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArchivListe, ArchivZeile } from "@/components/LernkartenArchiv";
 import { Empty, PageHeader, formatDate } from "@/components/ui";
 import { requireTeacher } from "@/lib/auth";
-import { getStudent } from "@/lib/repo";
+import { archivPlan } from "@/lib/lernkarten-archiv";
+import { wienerDatum } from "@/lib/planung/zeit";
+import { getStudent, upcomingTests } from "@/lib/repo";
 import { VokabelBalken } from "@/components/lernen/VokabelBalken";
 import { listenStand } from "@/lib/vokabel-training";
-import { listenVon } from "@/lib/vokabellisten";
+import { archivListenVon, listenVon } from "@/lib/vokabellisten";
 
 export const metadata = { title: "Vokabellisten" };
 
@@ -25,6 +28,9 @@ export default async function Vokabellisten({
   if (!student) notFound();
   const first = student.name.split(" ")[0];
   const listen = listenVon(student.id);
+  const archiv = archivListenVon(student.id);
+  const heute = wienerDatum();
+  const tests = upcomingTests(heute, student.id);
   const gespeichert = listen.find((l) => l.id === Number(sp.gespeichert));
   const neu = `/schueler/${student.id}/vokabeln/neu`;
   return (
@@ -37,7 +43,7 @@ export default async function Vokabellisten({
           label: student.name,
         }}
         actions={
-          listen.length > 0 && (
+          (listen.length > 0 || archiv.length > 0) && (
             <>
               <Link
                 href={`${neu}?foto=1`}
@@ -73,7 +79,14 @@ export default async function Vokabellisten({
           )}
         </p>
       )}
-      {listen.length === 0 ? (
+      {listen.length === 0 && archiv.length > 0 ? (
+        <p className="max-w-[900px] text-[14px] text-ink-2">
+          Gerade ist keine Liste da. Ältere liegen im Archiv unten.{" "}
+          <Link href={neu} className="font-semibold underline">
+            Neue Liste
+          </Link>
+        </p>
+      ) : listen.length === 0 ? (
         <Empty
           title={`Noch keine Vokabelliste für ${first}`}
           action={
@@ -143,6 +156,7 @@ export default async function Vokabellisten({
                       Noch nicht geübt.
                     </p>
                   )}
+                  <ArchivZeile art="vokabeln" id={l.id} plan={archivPlan("vokabeln", l, heute, tests)} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link
@@ -163,6 +177,18 @@ export default async function Vokabellisten({
           })}
         </ul>
       )}
+      <ArchivListe
+        art="vokabeln"
+        first={first}
+        eintraege={archiv.map((l) => ({
+          id: l.id,
+          titel: l.title,
+          info: `${l.woerter} ${l.woerter === 1 ? "Wort" : "Wörter"}`,
+          archiviert_at: l.archiviert_at!,
+          archiv_grund: l.archiv_grund,
+          href: `/schueler/${student.id}/vokabeln/${l.id}`,
+        }))}
+      />
     </>
   );
 }

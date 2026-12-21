@@ -32,7 +32,7 @@ export default async function VokabelUebenSeite({
     );
   }
   const liste = getListe(Number(lid));
-  if (!liste || liste.student_id !== student.id) notFound();
+  if (!liste || liste.student_id !== student.id || liste.archiviert_at) notFound();
   const stand = listenStand(student.id, liste);
   if (!stand.woerter) notFound();
   const mehrere = alleListenStand(student.id).length > 1;

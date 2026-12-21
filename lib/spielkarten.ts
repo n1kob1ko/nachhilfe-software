@@ -9,6 +9,7 @@
  * Karten, nie mit KI.
  */
 import { db, json } from "./db";
+import type { ArchivFelder } from "./lernkarten-archiv";
 import type { Kandidat } from "./lernspiele-karten";
 import * as repo from "./repo";
 import { leseLernzettel } from "./spielkarten-lernzettel";
@@ -28,7 +29,7 @@ export type SpielkartenRow = {
   aktiv: number;
   created_at: string;
   updated_at: string;
-};
+} & ArchivFelder;
 export type Spielkarten = SpielkartenRow & { karten: number };
 
 /** Die Fähigkeit der Runden, wenn der Satz an keiner hängt: zählt nicht für eine Fähigkeit im Lernstand. */
@@ -39,9 +40,14 @@ export const FRISCH_TAGE = 30;
 
 const mitZahl = (r: SpielkartenRow): Spielkarten => ({ ...r, karten: leseKarten(r.text).karten.length });
 
-/** Die Sätze eines Schülers, der zuletzt geänderte zuerst. */
+/** Die Sätze eines Schülers, der zuletzt geänderte zuerst; ohne die im Archiv (lib/lernkarten-archiv.ts). */
 export function saetzeVon(studentId: number): Spielkarten[] {
-  return (db().prepare("SELECT * FROM spielkarten WHERE student_id = ? ORDER BY updated_at DESC, id DESC").all(studentId) as SpielkartenRow[]).map(mitZahl);
+  return (db().prepare("SELECT * FROM spielkarten WHERE student_id = ? AND archiviert_at IS NULL ORDER BY updated_at DESC, id DESC").all(studentId) as SpielkartenRow[]).map(mitZahl);
+}
+
+/** Die Sätze im Archiv, der zuletzt archivierte zuerst. */
+export function archivSaetzeVon(studentId: number): Spielkarten[] {
+  return (db().prepare("SELECT * FROM spielkarten WHERE student_id = ? AND archiviert_at IS NOT NULL ORDER BY archiviert_at DESC, id DESC").all(studentId) as SpielkartenRow[]).map(mitZahl);
 }
 
 export function getSatz(id: number): Spielkarten | null {
@@ -51,7 +57,10 @@ export function getSatz(id: number): Spielkarten | null {
 
 export type Speichern = { ok: true; id: number } | { ok: false; fehler: string[] };
 
-/** Speichert einen neuen Satz (ohne id) oder ändert einen desselben Schülers. Zeilen mit Fehlern halten das Speichern auf. */
+/**
+ * Speichert einen neuen Satz (ohne id) oder ändert einen desselben Schülers. Zeilen mit Fehlern halten das Speichern auf.
+ * Ein Satz aus dem Archiv kommt beim Speichern zurück (lib/lernkarten-archiv.ts).
+ */
 export function speichereSatz(input: {
   id?: number | null;
   studentId: number;
@@ -82,7 +91,7 @@ export function speichereSatz(input: {
   if (input.id) {
     const alt = getSatz(input.id);
     if (!alt || alt.student_id !== input.studentId) return { ok: false, fehler: ["Diese Spielkarten gibt es nicht mehr."] };
-    db().prepare("UPDATE spielkarten SET titel = ?, fach = ?, text = ?, lernzettel = ?, aktiv = ?, updated_at = datetime('now') WHERE id = ?").run(titel, fach, text, lernzettel ?? alt.lernzettel, aktiv, input.id);
+    db().prepare("UPDATE spielkarten SET titel = ?, fach = ?, text = ?, lernzettel = ?, aktiv = ?, archiviert_at = NULL, archiv_grund = '', updated_at = datetime('now') WHERE id = ?").run(titel, fach, text, lernzettel ?? alt.lernzettel, aktiv, input.id);
     return { ok: true, id: input.id };
   }
   const r = db()
