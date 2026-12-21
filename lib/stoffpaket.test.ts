@@ -245,3 +245,32 @@ test("„Verwerfen“ removes the unsent drafts and archives the package; a fail
   assert.match(p2.fehler, /nichts Brauchbares/);
   leer.aus();
 });
+
+test("a long pasted list of book task types reaches the KI whole, with its lines; an answer cut off at its limit says so (21.12.2026)", async () => {
+  const { sid, teacher } = await setup();
+  const ki = await mitKi();
+  const sp = await import("./stoffpaket");
+  // sechs Seiten „Aufgabentypen für die Schularbeit“, wie eingefügt: rund 13.500 Zeichen, eine Zeile je Buchaufgabe
+  const liste = Array.from({ length: 160 }, (_, i) => `S. ${58 + (i % 60)}  Nr. ${288 + i}  Aufgabentyp ${i}: Fläche durch Zerlegen berechnen`).join("\n");
+  assert.ok(liste.length > 9_000);
+  const r = sp.starteStoffpaket({ studentId: sid, teacherId: teacher.id, fach: "Mathematik", anweisung: liste, materialIds: [], teile: ["uebung"], keinName: false });
+  assert.ok("id" in r, JSON.stringify(r));
+  await sp.warteAuf(r.id);
+  const text = ki.gefragt[0].content as { type: string; text?: string }[];
+  const prompt = text.map((t) => t.text ?? "").join("\n");
+  assert.match(prompt, /\nS\. 58 Nr\. 288 Aufgabentyp 0: Fläche durch Zerlegen berechnen\nS\. 59 Nr\. 289/);
+  assert.match(prompt, /Nr\. 447 Aufgabentyp 159: Fläche durch Zerlegen berechnen\n>>>/, "the last line is there, on a line of its own");
+  ki.aus();
+
+  // die KI schreibt bis an die Höchstlänge: die Lehrkraft liest, dass „noch einmal“ allein nicht hilft
+  const router = await import("./ai/router");
+  router.resetRouter();
+  router.setTransport(async (req) => ({ parsed: null, refusal: false, failure: "unvollstaendig", problem: "Antwort abgeschnitten: Token-Grenze erreicht", model: req.model, usage: { input: 43_000, output: req.maxTokens, cacheWrite: 0, cacheRead: 0 } }));
+  const r2 = sp.starteStoffpaket({ studentId: sid, teacherId: teacher.id, fach: "Mathematik", anweisung: "Terme", materialIds: [], teile: ["uebung"], keinName: false });
+  assert.ok("id" in r2);
+  await sp.warteAuf(r2.id);
+  const p2 = sp.getStoffpaket(r2.id)!;
+  assert.equal(p2.status, "fehler");
+  assert.equal(p2.fehler, sp.ZU_LANG);
+  router.setTransport(null);
+});

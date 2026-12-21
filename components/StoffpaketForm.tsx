@@ -9,7 +9,8 @@ import { shrinkImage } from "@/components/shrink-image";
 /** Mirrors lib/stoffpaket.ts and lib/ai/stoffpaket.ts (kept here so the browser does not load server code). */
 const MAX_DATEIEN = 10;
 const MAX_BYTES = 10 * 1024 * 1024;
-const TEXT_MAX = 1500;
+/** wie ANWEISUNG_MAX in lib/ai/stoffpaket.ts: auch eine ganze eingefügte Liste der Aufgabentypen passt hinein */
+const TEXT_MAX = 20_000;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 export const STOFF_TEILE: { key: string; label: string; hilfe: string }[] = [
   { key: "lernzettel", label: "Lernzettel", hilfe: "die Infos zum Stoff, A4 und in der Schüler-App" },
