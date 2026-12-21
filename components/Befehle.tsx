@@ -58,6 +58,7 @@ const BEREICHE: { href: string; label: string; icon: LucideIcon }[] = [
 ];
 const AKTIONEN: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/uebungen/neu", label: "Übung erstellen", icon: Plus },
+  { href: "/heft-aus-pdf", label: "PDF als Heft ans Tablet", icon: FileText },
   { href: "/schueler/neu", label: "Neuer Schüler", icon: UserPlus },
 ];
 

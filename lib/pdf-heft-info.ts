@@ -1,0 +1,38 @@
+/**
+ * Was ein PDF-Heft an seiner Übung trägt (`worksheets.settings.pdfHeft`) und wo seine Seitenbilder liegen: ohne schwere Importe,
+ * damit lib/heft.ts es lesen kann. Das Erstellen steht in lib/pdf-heft.ts.
+ */
+import path from "node:path";
+import { MAX_SEITEN } from "./blatt-regeln";
+import { json } from "./db";
+import { uploadsDir } from "./materials";
+
+/** So viele Seiten bekommt der Schüler höchstens (wie jedes Heft, lib/blatt-regeln.ts). */
+export const PDF_HEFT_MAX_SEITEN = MAX_SEITEN;
+/** So breit wird eine Seite gerendert (150 dpi bei A4): am Tablet scharf genug, für die KI gut lesbar. */
+export const SEITE_PX = 1240;
+/** Breite einer Heftseite in Heft-Einheiten (wie lib/heft.ts HEFT_BREITE). */
+const HEFT_BREITE = 1000;
+/** So lange (Tage) wartet ein hochgeladenes PDF-Heft darauf, im Unterricht gesendet zu werden; älteres holt Biko nicht mehr von selbst. */
+export const PDF_HEFT_FRISCH_TAGE = 7;
+
+/** `seiten`: je Seite des Hefts Breite und Höhe des Bildes in Pixeln; `loesungAb`: ab dieser Seite (1 = erste) die Lösungen. */
+export type PdfHeftInfo = { sha: string; datei: number; loesung: number | null; seiten: { b: number; h: number }[]; loesungAb: number | null; quelle: "text" | "ki" | "seiten" };
+
+export function pdfHeftInfo(settings: string | null | undefined): PdfHeftInfo | null {
+  const p = json<{ pdfHeft?: PdfHeftInfo }>(settings ?? "", {}).pdfHeft;
+  if (!p || typeof p.sha !== "string" || !/^[0-9a-f]{64}$/.test(p.sha) || !Array.isArray(p.seiten) || !p.seiten.length) return null;
+  return p;
+}
+
+/** Wie hoch eine Seite im Heft ist, in Heft-Einheiten (1000 breit). */
+export const seitenHoehe = (s: { b: number; h: number }) => Math.round((s.h * HEFT_BREITE) / Math.max(1, s.b));
+
+/** Die Datei einer Seite (0 = erste). Nur über die Route des Hefts ausgeliefert. */
+export const seitenDatei = (sha: string, i: number) => path.join(/*turbopackIgnore: true*/ uploadsDir(), `pdfheft-${sha}-${i + 1}.png`);
+
+/** Breite und Höhe eines PNG aus seinem Kopf. */
+export function pngGroesse(b: Buffer): { b: number; h: number } | null {
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.subarray(12, 16).toString("latin1") !== "IHDR") return null;
+  return { b: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}

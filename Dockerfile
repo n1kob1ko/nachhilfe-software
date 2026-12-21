@@ -12,6 +12,8 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
 WORKDIR /app
+# pdftoppm (poppler-utils): „Eigenes PDF als Heft“ macht aus den Seiten eines PDFs Bilder fürs Tablet (lib/pdf-heft.ts)
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 # TZ: „heute“ and the times of lessons are Vienna time (the host runs in UTC); instrumentation.ts sets it too
 ENV NODE_ENV=production \
     PORT=3000 \

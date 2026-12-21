@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import QRCode from "qrcode";
-import { ArrowLeft, BookOpenCheck, BookOpenText, CalendarClock, Camera, CheckCircle2, ChevronDown, ExternalLink, Images, PenLine, Play, Plus, Printer, ScanLine } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, BookOpenText, CalendarClock, Camera, CheckCircle2, ChevronDown, ExternalLink, FileText, Images, PenLine, Play, Plus, Printer, ScanLine } from "lucide-react";
 import { levelFor } from "@/lib/text-correction-rules";
 import { bestaetigeDokuAction, endUnitAction, resumeUnitAction } from "@/app/session-actions";
 import { EinheitBeenden } from "@/components/EinheitBeenden";
@@ -731,6 +731,10 @@ function UnitExercisesArea({ unit, student, mayManage }: { unit: UnitView; stude
               {/* auf Papier gelöst: fotografieren und wie am Gerät bewerten (lib/papier-einheit.ts) */}
               <Link href={`/einheiten/${unit.id}/papier`} className="btn btn-secondary btn-lg" data-testid="arbeit-fotografieren-uebungen">
                 <ScanLine size={18} aria-hidden /> Arbeit fotografieren
+              </Link>
+              {/* ein eigenes PDF (z. B. aus Claude) als Heft zum Hineinschreiben (lib/pdf-heft.ts) */}
+              <Link href={`/heft-aus-pdf?einheit=${unit.id}`} className="btn btn-secondary btn-lg" data-testid="pdf-heft-werkzeug">
+                <FileText size={18} aria-hidden /> PDF als Heft
               </Link>
               <Link href={`/einheiten/${unit.id}/text`} className="btn btn-secondary btn-lg">
                 <PenLine size={18} aria-hidden /> Textarbeit starten

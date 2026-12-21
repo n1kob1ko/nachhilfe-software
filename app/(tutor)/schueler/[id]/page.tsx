@@ -124,6 +124,10 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <Link href={`/uebungen/neu?schueler=${student.id}`} className="btn btn-secondary btn-lg">
           <Plus size={18} aria-hidden /> Übung erstellen
         </Link>
+        {/* niko 21.12.2026: ein eigenes PDF (z. B. aus Claude) als Heft am Tablet, Biko prüft es (lib/pdf-heft.ts) */}
+        <Link href={`/heft-aus-pdf?schueler=${student.id}`} className="btn btn-secondary btn-lg" data-testid="pdf-heft-profil">
+          <FileText size={18} aria-hidden /> PDF als Heft
+        </Link>
         <Link href={`/schueler/${student.id}?tab=lernverlauf`} className="btn btn-secondary btn-lg">
           <History size={18} aria-hidden /> <span className="sm:hidden">Lernverlauf</span><span className="hidden sm:inline">Lernverlauf ansehen</span>
         </Link>
@@ -1055,6 +1059,15 @@ function School({ student }: { student: repo.Student }) {
           <span className="grid gap-0.5">
             <span className="font-semibold">Gelöstes Blatt einlesen</span>
             <span className="text-[13.5px] text-ink-2">Probeschularbeit oder Test auf Papier fotografieren. Die KI liest es aus, du prüfst und übernimmst.</span>
+          </span>
+        </Link>
+        <Link href={`/heft-aus-pdf?schueler=${student.id}`} className="panel mb-5 flex items-center gap-3 px-4 py-3.5 transition-colors hover:border-line-hover" data-testid="pdf-heft-pruefungen">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-wash text-accent" aria-hidden>
+            <FileText size={20} />
+          </span>
+          <span className="grid gap-0.5">
+            <span className="font-semibold">Eigenes PDF als Heft am Tablet</span>
+            <span className="text-[13.5px] text-ink-2">Probe-SA oder Übung aus Claude: {student.name.split(" ")[0]} schreibt am Tablet mit dem Stift hinein, die KI prüft.</span>
           </span>
         </Link>
         {/* Audit 2026-11-07: das Formular steht hinter einem Knopf, die Liste darüber bleibt kurz */}

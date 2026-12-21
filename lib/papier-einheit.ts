@@ -44,6 +44,11 @@ import * as repo from "./repo";
 import { ALT_KLEINERE_LOESUNG, checkAnswer, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
 import { getUnit, touchUnit, type UnitView } from "./units";
 import { heftAngabe, KI_HINWEIS_HEFT, zeichnenDer } from "./zeichnen";
+import { pdfHeftInfo } from "./pdf-heft-info";
+
+/** Für die Lesung eines PDF-Hefts: was gedruckt ist und was der Schüler geschrieben hat. */
+export const PDF_HEFT_HINWEIS =
+  "Die Seiten sind das gedruckte Blatt (schwarze Schrift, Linien, Grafiken) mit der Handschrift des Schülers darauf in Blau, am Tablet mit dem Stift geschrieben. Bewerte nur das Blaue: die gedruckten Lückenstriche, Kästchen und Beispiele sind keine Antworten. Unter einer Seite können Kästchen mit weiterer Rechnung folgen.";
 
 /** Ein Blatt, das in dieser Einheit auf Papier gelöst worden sein kann. `key`: „z12“ (Zuweisung) oder „u34“ (Übung, nicht gesendet). */
 export type PapierBlatt = {
@@ -494,7 +499,9 @@ export async function liesPapier(o: { unitId: number | null; studentId?: number;
     return { angabe: ohneNamen(z ? heftAngabe(z) : a.aufgabe, r.student.name), loesung: ohneNamen(z ? `${a.loesung}\n${KI_HINWEIS_HEFT}` : a.loesung, r.student.name), punkte: a.max, nummer: a.nr };
   });
   if (r.unit) touchUnit(r.unit.id);
-  const gelesen = await leseBlattMitAufgaben(seiten, { fach: r.unit?.subject || w.subject, aufgaben }, { teacherId: o.teacherId, studentId: r.student.id, unitId: r.unit?.id, trigger: "papier" });
+  // ein eigenes PDF als Heft (lib/pdf-heft.ts): die gedruckte Seite und die Schrift des Schülers liegen auf demselben Bild
+  const hinweis = heft && pdfHeftInfo(w.settings) ? PDF_HEFT_HINWEIS : undefined;
+  const gelesen = await leseBlattMitAufgaben(seiten, { fach: r.unit?.subject || w.subject, aufgaben, hinweis }, { teacherId: o.teacherId, studentId: r.student.id, unitId: r.unit?.id, trigger: "papier" });
   if (!gelesen) throw new Error("Die KI hat das Blatt nicht gelesen. Trag die Bewertung bitte selbst ein.");
   // what the reading said stays on the server: „Übernehmen“ counts the unsure rows from it, never from the browser
   const lesungId = Number(

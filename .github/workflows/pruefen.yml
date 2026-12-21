@@ -26,6 +26,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # pdftoppm für die Tests von „Eigenes PDF als Heft“ (lib/pdf-heft.test.ts); im Docker-Bild ist es auch
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - name: Typen
         run: npx tsc --noEmit
       - name: Tests
