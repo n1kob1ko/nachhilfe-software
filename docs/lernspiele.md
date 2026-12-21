@@ -1314,6 +1314,12 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
   Zeile `Auch: Mitochondrien | Mitochondrium` unter einer Auswahl-Karte sagt, was beim selbst Schreiben außer der
   richtigen Antwort auch stimmt (Mehrzahl, zweite Schreibweise). Zur Auswahl steht nur die erste. Nie eine der falschen
   Antworten.
+- **Immer selbst schreiben** (niko 2026-12-21, Latein-Vokabeln Lektion 1–7 für Victoria: „sie bekommt das deutsche
+  wort und muss es auf latein schreiben“): eine eigene Zeile `Immer selbst schreiben` im Text (am besten ganz oben)
+  macht jede Auswahl-Karte des Satzes zur Schreib-Karte, auch ohne „Schwer“ und auch wenn sie beim letzten Mal falsch
+  war (`SpielKarte.immerSchreiben`, angewandt in `mitSchreiben`). Die falschen Antworten bleiben nötig: sie zählen nie
+  als Tippfehler. Karten, die sich nicht schreiben lassen (Antwort mit `/`, `()`, `?` am Ende, Ziffern, über 30
+  Zeichen), kommen weiter mit Auswahl; die Vorschau nennt sie. Im Torlauf wird nie geschrieben.
 - **Lernzettel** (dieselbe Bitte: „damit er das lernen kann und dann selbst die fragen beantworten muss“): im Editor
   unter den Karten ein zweites Feld „Lernzettel zum Lesen vor dem Quiz“ (`spielkarten.lernzettel`, Regeln in
   lib/spielkarten-lernzettel.ts: `#`/`##` Überschriften, `-` und `1.` Punkte, `Merke:`/`Tipp:`/`Test-Tipp:` als Kasten,

@@ -150,6 +150,7 @@ function Hilfe() {
         </li>
         <li>„Merke: …“ in der Zeile darunter zeigt die App nach einem Fehler bei dieser Karte.</li>
         <li>„Auch: … | …“ darunter: was beim selbst Schreiben („Schwer“) auch stimmt, z. B. Auch: Mitochondrien | Mitochondrium.</li>
+        <li>„Immer selbst schreiben“ als eigene Zeile ganz oben: der Schüler tippt jede Antwort selbst, auch ohne „Schwer“ (gut für Vokabeln: deutsches Wort = Fremdwort | falsch | falsch).</li>
         <li>Gute falsche Antworten sind die, die Schüler wirklich verwechseln (Lamarck und Darwin, Mutation und Selektion).</li>
       </ul>
     </details>
@@ -162,6 +163,7 @@ function Vorschau({ gelesen }: { gelesen: GeleseneKarten }) {
     <section className="panel min-w-0 px-4 py-4" aria-label="Vorschau" data-testid="spielkarten-vorschau">
       <h2 className="text-[15px] font-semibold">
         Vorschau · {karten.length} {karten.length === 1 ? "Karte" : "Karten"}
+        {gelesen.schreiben && <span className="font-normal text-ink-3"> · immer selbst schreiben</span>}
         {karten.length > 0 && karten.length < KARTEN_MIN && <span className="font-normal text-ink-3"> · ins Spiel ab {KARTEN_MIN}</span>}
       </h2>
       {fehler.length > 0 && (
