@@ -28,6 +28,7 @@ import { wortartKandidaten } from "./wortarten-spiel";
 import { grossKandidaten } from "./gross-klein-spiel";
 import { satzgliedKandidaten } from "./satzglieder-spiel";
 import { nomenKandidaten } from "./nomen-bestimmen";
+import { dasArtKandidaten } from "./das-arten";
 import { SATZBAU, SATZBAU_MARKE, SATZBAU_REGEL, type SatzbauGruppe } from "./satzbau-saetze";
 
 type Rng = () => number;
@@ -455,6 +456,8 @@ export function kandidaten(art: SpielArt): Kandidat[] {
     out = satzgliedKandidaten();
   } else if (art === "nomen") {
     out = nomenKandidaten();
+  } else if (art === "dasart") {
+    out = dasArtKandidaten();
   } else if (art === "satzbau") {
     out = satzbauKandidaten();
   } else if (art === "vokabeln" || art === "zeiten" || art === "grammatik" || art === "rechnen" || art === "strahl" || art === "wortschatz" || art === "stoff" || art === "fehler" || art === "lernwoerter" || art === "glas" || art === "stilmittel" || art.startsWith("quiz")) {
@@ -546,7 +549,8 @@ export function waehleKarten(art: SpielArt, o: { stufen: Stufe[]; wiederholen?: 
   const zweiKisten = alle.length > 0 && alle.every((k) => k.karte.faecher.length === 2);
   const grenze = zweiKisten ? Math.ceil(anzahl * 0.58) : Math.ceil(anzahl / 2);
   // „Groß oder klein?“: die Kacheln heißen je Karte anders („Spielen“, „spielen“), gezählt wird groß gegen klein
-  const antwortVon = (karte: SpielKarte) => (art === "gross" ? (karte.marke ?? karte.richtig) : karte.richtig);
+  // „das oder dass: welche Art?“: gezählt wird die Art (Artikel, Relativpronomen …), nicht das Wort
+  const antwortVon = (karte: SpielKarte) => (art === "gross" || art === "dasart" ? (karte.marke ?? karte.richtig) : karte.richtig);
   const nimm = (k: Kandidat) => {
     ketten.push([k.karte, ...(k.folge ?? [])]);
     genommen.add(k.karte.key);
