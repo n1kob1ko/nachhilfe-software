@@ -41,7 +41,7 @@ import { getMaterial, hatDatei } from "./materials";
 import { gradeMathTask } from "./math-task";
 import { punkteDerAufgaben } from "./probeschularbeit";
 import * as repo from "./repo";
-import { ALT_KLEINERE_LOESUNG, checkAnswer, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
+import { ALT_KLEINERE_LOESUNG, checkAnswer, freieGruppen, loesungenUrteil, reihenfolgeEgal, type TaskDraft } from "./tasks";
 import { getUnit, touchUnit, type UnitView } from "./units";
 import { heftAngabe, KI_HINWEIS_HEFT, zeichnenDer } from "./zeichnen";
 
@@ -87,6 +87,8 @@ function punkteVon(w: repo.Worksheet, tasks: repo.Task[]): Map<number, number | 
 }
 
 const REIHENFOLGE_EGAL = "Die Reihenfolge der Lösungen ist egal: beide Lösungen in jeder Reihenfolge sind richtig.";
+/** niko, 15.12.2026: „Adjektive: klein, freundlich“ ist richtig, auch wenn die Lösung „freundlich, klein“ sagt. */
+const GRUPPE_EGAL = "Innerhalb einer Zeile (z. B. „Adjektive: …“) ist die Reihenfolge der Wörter egal; jedes Wort muss nur in der richtigen Zeile stehen.";
 
 /** Die Angabe einer Aufgabe für die Lesung und die Vorschau; eine ältere Aufgabe verlangt dabei nicht mehr „die kleinere Lösung“ zuerst. */
 export function angabeFuerLesung(t: Pick<TaskDraft, "prompt" | "data">): string {
@@ -99,7 +101,8 @@ export function angabeFuerLesung(t: Pick<TaskDraft, "prompt" | "data">): string 
  */
 export function loesungFuerLesung(t: Pick<TaskDraft, "prompt" | "answer" | "data" | "solution" | "solutionSteps">): string {
   const l = loesungText(t);
-  return reihenfolgeEgal(t) ? `${l}\n${REIHENFOLGE_EGAL}` : l;
+  if (reihenfolgeEgal(t)) return `${l}\n${REIHENFOLGE_EGAL}`;
+  return freieGruppen(t).length ? `${l}\n${GRUPPE_EGAL}` : l;
 }
 
 function blattAus(w: repo.Worksheet, student: repo.Student, art: PapierBlatt["art"], am: string, assignmentId: number | null): PapierBlatt | null {
