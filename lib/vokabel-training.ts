@@ -320,7 +320,7 @@ export function starteVokabelRunde(
     rundenListe = woerter[woerter.length - 1].liste;
   } else {
     const liste = getListe(listeId);
-    if (!liste || liste.student_id !== studentId) return null;
+    if (!liste || liste.student_id !== studentId || liste.archiviert_at) return null;
     eintraege = leseListe(liste.text).eintraege;
     if (!eintraege.length) return null;
     stand = standVon(studentId, listeId);

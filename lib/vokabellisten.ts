@@ -4,6 +4,7 @@
  * the builder take their tasks from them (skill EIGENE_VOKABELN), never from the KI.
  */
 import { db } from "./db";
+import type { ArchivFelder } from "./lernkarten-archiv";
 import type { Difficulty, TaskType } from "./curriculum";
 import { mixFor } from "./curriculum";
 import * as repo from "./repo";
@@ -22,7 +23,7 @@ export type VokabellisteRow = {
   text: string;
   created_at: string;
   updated_at: string;
-};
+} & ArchivFelder;
 export type Vokabelliste = VokabellisteRow & { woerter: number };
 
 /** A title has at most this many characters. */
@@ -33,10 +34,17 @@ const mitZahl = (r: VokabellisteRow): Vokabelliste => ({
   woerter: leseListe(r.text).eintraege.length,
 });
 
-/** The lists of one student, the newest first. */
-export function listenVon(studentId: number): Vokabelliste[] {
-  const rows = db().prepare("SELECT * FROM vokabellisten WHERE student_id = ? ORDER BY updated_at DESC, id DESC").all(studentId) as VokabellisteRow[];
+/** The lists of one student, the newest first; without those in the archive (lib/lernkarten-archiv.ts) unless `mitArchiv`. */
+export function listenVon(studentId: number, o: { mitArchiv?: boolean } = {}): Vokabelliste[] {
+  const rows = db()
+    .prepare(`SELECT * FROM vokabellisten WHERE student_id = ?${o.mitArchiv ? "" : " AND archiviert_at IS NULL"} ORDER BY updated_at DESC, id DESC`)
+    .all(studentId) as VokabellisteRow[];
   return rows.map(mitZahl);
+}
+
+/** The lists in the archive, the last archived first. */
+export function archivListenVon(studentId: number): Vokabelliste[] {
+  return (db().prepare("SELECT * FROM vokabellisten WHERE student_id = ? AND archiviert_at IS NOT NULL ORDER BY archiviert_at DESC, id DESC").all(studentId) as VokabellisteRow[]).map(mitZahl);
 }
 
 export function getListe(id: number): Vokabelliste | null {
@@ -46,7 +54,7 @@ export function getListe(id: number): Vokabelliste | null {
 
 export type Speichern = { ok: true; id: number } | { ok: false; fehler: string[] };
 
-/** Saves a new list (no id) or changes one of the same student. Lines with errors stop saving. */
+/** Saves a new list (no id) or changes one of the same student. Lines with errors stop saving. A list from the archive comes back. */
 export function speichereListe(input: { id?: number | null; studentId: number; teacherId: number | null; title: string; text: string }): Speichern {
   const title = input.title.replace(/\s+/g, " ").trim();
   const text = input.text.replace(/\r\n?/g, "\n").trimEnd();
@@ -65,7 +73,7 @@ export function speichereListe(input: { id?: number | null; studentId: number; t
   if (input.id) {
     const alt = getListe(input.id);
     if (!alt || alt.student_id !== input.studentId) return { ok: false, fehler: ["Diese Liste gibt es nicht mehr."] };
-    db().prepare("UPDATE vokabellisten SET title = ?, text = ?, updated_at = datetime('now') WHERE id = ?").run(title, text, input.id);
+    db().prepare("UPDATE vokabellisten SET title = ?, text = ?, archiviert_at = NULL, archiv_grund = '', updated_at = datetime('now') WHERE id = ?").run(title, text, input.id);
     return { ok: true, id: input.id };
   }
   const r = db().prepare("INSERT INTO vokabellisten (student_id, teacher_id, title, text) VALUES (?, ?, ?, ?)").run(input.studentId, input.teacherId, title, text);
@@ -82,9 +90,10 @@ export function loescheListe(id: number): void {
  * another student, a deleted list).
  */
 export function vokabelQuelle(studentId: number, ids?: number[] | null): Quelle & { titel: string[] } {
-  const alle = listenVon(studentId).reverse();
-  const passend = (ids ?? []).map((id) => alle.find((l) => l.id === id)).filter((l): l is Vokabelliste => Boolean(l));
-  const gewaehlt = passend.length ? passend : alle;
+  // eine ausdrücklich gewählte Liste gilt auch aus dem Archiv (eine ältere Übung); „alle“ sind die nicht archivierten
+  const mitArchiv = listenVon(studentId, { mitArchiv: true }).reverse();
+  const passend = (ids ?? []).map((id) => mitArchiv.find((l) => l.id === id)).filter((l): l is Vokabelliste => Boolean(l));
+  const gewaehlt = passend.length ? passend : mitArchiv.filter((l) => !l.archiviert_at);
   const gesehen = new Set<string>();
   const eintraege: Vokabel[] = [];
   for (const l of gewaehlt) {

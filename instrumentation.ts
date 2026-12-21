@@ -21,6 +21,21 @@ export async function register() {
   sweep();
   setInterval(sweep, 5 * 60_000).unref();
 
+  // Lernkarten-Archiv (lib/lernkarten-archiv.ts, niko 2026-12-21): Spielkarten und Vokabellisten, die seit einem Monat nicht
+  // geändert wurden, ins Archiv. Stündlich, damit es auch nach Mitternacht ohne Neustart passiert; die Abfrage ist klein.
+  const { archivLauf } = await import("./lib/lernkarten-archiv");
+  const archiv = () => {
+    try {
+      const r = archivLauf();
+      const n = r.spielkarten.length + r.vokabeln.length;
+      if (n) console.log(`Lernkarten-Archiv: ${r.spielkarten.length} Spielkarten-Sätze und ${r.vokabeln.length} Vokabellisten ins Archiv gelegt.`);
+    } catch (e) {
+      console.error("Lernkarten-Archiv fehlgeschlagen:", e);
+    }
+  };
+  archiv();
+  setInterval(archiv, 60 * 60_000).unref();
+
   // „Biko unterrichtet“ (lib/biko-unterricht.ts): Einheiten, in denen Biko gerade führt, alle paar Sekunden einen Takt weiter
   // (Stoff fertig, Übung fertig, Zeit um), auch wenn gerade niemand eine Seite offen hat. Ohne solche Einheit: eine Abfrage.
   const { bikoTick } = await import("./lib/biko-unterricht");

@@ -2119,6 +2119,16 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   // ein Test-Paket, das für einen weiteren Schüler übernommen wurde (lib/testpaket-kopie.ts, niko 2026-12-10): die id des
   // Pakets, das die KI wirklich gebaut hat; leer = selbst gebaut. Ohne Fremdschlüssel: die Kopie bleibt, wenn das erste weg ist.
   ["stoffpakete", "kopie_von", "INTEGER"],
+  // Lernkarten-Archiv (lib/lernkarten-archiv.ts, niko 2026-12-21 „nach einem Monat automatisch weg, aber für mich gespeichert“):
+  // Spielkarten-Sätze und Vokabellisten kommen einen Monat nach der letzten Änderung ins Archiv (nicht mehr in der
+  // Schüler-App, in den Spielen und in den Listen der Lehrkraft), außer ein Test im selben Fach steht noch an oder die
+  // Lehrkraft hat „Behalten“ gewählt. archiviert_at null = nicht im Archiv; archiv_grund 'auto' | 'hand'.
+  ["spielkarten", "archiviert_at", "TEXT"],
+  ["spielkarten", "archiv_grund", "TEXT NOT NULL DEFAULT ''"],
+  ["spielkarten", "behalten", "INTEGER NOT NULL DEFAULT 0"],
+  ["vokabellisten", "archiviert_at", "TEXT"],
+  ["vokabellisten", "archiv_grund", "TEXT NOT NULL DEFAULT ''"],
+  ["vokabellisten", "behalten", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** Teachers to start with; more can be added later. */
