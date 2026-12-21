@@ -1117,6 +1117,30 @@ lib/stilmittel-saetze.ts, ohne KI:
 - Wie jedes Spiel mit Kacheln auch als Endlos, Blockwerk, Funkelfeld, Torlauf (drei Tore) und im Duell (Stilmittel
   des Jüngeren).
 
+## das oder dass: welche Art? (Deutsch, ab der Unterstufe)
+
+niko 2026-12-21, Grammatik der Deutsch-Schularbeit einer 4. Klasse Gymnasium: „sie müssen dass oder das einfügen und
+erkennen welche art es ist also relativpronomen oder demonstrativ oder artikel“. Spiel `dasart` (lib/das-arten.ts),
+ohne KI. Das alte Spiel „das oder dass“ (`dasdass`, nur einsetzen, Sätze aus der Bank) bleibt, wie es ist.
+
+- **Zwei Karten je Lücke** als Kette (`folge`, wie „Nomen bestimmen“): erst „das“ oder „dass“ wischen, dann mit
+  Kacheln die Art: Artikel, Demonstrativpronomen, Relativpronomen, Konjunktion. Auf der zweiten Karte steht der ganze
+  Satz, das Wort markiert (`mitte`), darüber „Welche Art ist „das“ hier?“.
+- **Regeln = nikos Proben**: Artikel „Gleich danach kommt das Nomen „Haus““; Relativpronomen „„welches“ passt … bezieht
+  sich auf „Haus““; Demonstrativpronomen „steht allein … Man kann „dieses“ einsetzen“; Konjunktion „„Ich weiß, welches
+  du kommst“ ergibt keinen Sinn“ (der Satz mit „welches“ wird aus der Karte gebaut). Bei „dem“, „der“, „die“ heißt die
+  Probe „welchem“, „diesem“ usw.
+- **Sätze** in `DAS_SAETZE` (95 Sätze, 127 Stellen): `Ich weiß, [dass]{k} [das]{a} Buch, [das]{r,Buch} du hast, gut ist.` mit a, d,
+  r, k und beim Artikel das Nomen (fehlt es: das Wort gleich danach), beim Relativpronomen das Bezugswort. Der Test
+  prüft: „dass“ ist immer k und k immer „dass“, das Nomen steht danach, Bezugswort und Beistrich stehen davor.
+- **Stufen**: 0 Artikel und „dass“; 1 Demonstrativ- und Relativpronomen; 2 Fallen und mehrere in einem Satz (Zeile
+  beginnt mit „2|“: „Ich hoffe, das Wetter wird schön.“, „Er sagt, das stimmt nicht.“, nikos Übungssatz); 3 dieselben
+  Arten bei „von dem“, „der“ allein, „welches“ (nur die Art-Karte). Ein Satz kommt einmal je Runde (`gruppe`); keine
+  Art steht in mehr als der Hälfte der Ketten (gezählt wird `marke`).
+- **Lernstand**: deutsch.recht.dasdass. Im Stoff bringt deutsch.recht.dasdass zuerst dieses Spiel, dann das alte;
+  deutsch.wortarten.bestimmen.pronomen bringt es auch. Zum Üben in Deutsch ab der 5. Schulstufe, vor „das oder dass“.
+  Kein Selbstschreiben (die Antworten sind feste Wörter).
+
 ## Wortarten und „ich gehe, du gehst“ (Volksschule)
 
 niko 2026-11-25: „spiel für volksschule wortarten bestimmen. also verben adjektive nomen und ein weiteres spiel mit

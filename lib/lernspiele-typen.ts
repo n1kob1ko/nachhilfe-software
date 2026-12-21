@@ -57,7 +57,7 @@ import type { BiotestDaten } from "./biotest";
 import type { OeDaten } from "./oesterreich";
 import type { Zeichnen } from "./zeichnen";
 
-export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported", "graphen"] as const;
+export const SPIEL_ARTEN = ["artikel", "wortarten", "konjugieren", "gross", "satzglieder", "nomen", "lernwoerter", "praepositionen", "deklination", "faelle", "dasart", "dasdass", "satzteile", "perfekt", "praeteritum", "satzbau", "wortschatz", "vokabeln", "irregular", "zeiten", "grammatik", "rechnen", "strahl", "stoff", "glas", "wort", "quizmathe", "quizdeutsch", "quizenglisch", "stilmittel", "fehler", "phantom", "vorlage", "blatt", "europa", "bio", "biotest", "oesterreich", "physik", "funktionen", "geometrie", "reported", "graphen"] as const;
 export type SpielArt = (typeof SPIEL_ARTEN)[number];
 
 export const istSpielArt = (x: unknown): x is SpielArt => typeof x === "string" && (SPIEL_ARTEN as readonly string[]).includes(x);
@@ -83,6 +83,7 @@ export const SPIEL_TITEL: Record<SpielArt, string> = {
   praepositionen: "Präposition und Fall",
   deklination: "Adjektiv-Endungen",
   faelle: "Die vier Fälle",
+  dasart: "das oder dass: welche Art?",
   dasdass: "das oder dass",
   satzteile: "Hauptsatz oder Gliedsatz",
   perfekt: "Perfekt: haben oder sein",
@@ -129,6 +130,7 @@ export const SPIEL_FACH: Record<SpielArt, "Deutsch" | "Englisch" | "Mathematik" 
   praepositionen: "Deutsch",
   deklination: "Deutsch",
   faelle: "Deutsch",
+  dasart: "Deutsch",
   dasdass: "Deutsch",
   satzteile: "Deutsch",
   perfekt: "Deutsch",
@@ -189,6 +191,7 @@ export const SPIEL_KURZ: Record<SpielArt, string> = {
   praepositionen: "mit dem, für den: der richtige Fall",
   deklination: "großer, große, großes: die Endung",
   faelle: "Wer? Wessen? Wem? Wen?",
+  dasart: "Ein s oder zwei, dann: Artikel, Demonstrativ- oder Relativpronomen?",
   dasdass: "Ein s oder zwei?",
   satzteile: "Welcher Teil kann allein stehen?",
   perfekt: "ist gegangen oder hat gegangen?",
@@ -235,6 +238,7 @@ export const SPIEL_DEKO: Record<SpielArt, string[]> = {
   praepositionen: ["dem", "den", "der"],
   deklination: ["-en", "-es", "-em"],
   faelle: ["Wem?", "Wen?", "Wer?"],
+  dasart: ["dieses?", "welches?", "dass"],
   dasdass: ["das", "dass", "welches"],
   satzteile: ["weil", "dass", "wenn"],
   perfekt: ["hat", "ist", "sind"],
@@ -281,6 +285,7 @@ export const SPIEL_AUFGABE: Record<SpielArt, string> = {
   praepositionen: "Welcher Artikel passt nach der Präposition?",
   deklination: "Welche Endung braucht das Adjektiv?",
   faelle: "In welchem Fall steht der markierte Teil?",
+  dasart: "Setz „das“ oder „dass“ ein. Dann: Welche Art ist es?",
   dasdass: "das oder dass?",
   satzteile: "Ist der markierte Teil Hauptsatz oder Gliedsatz?",
   perfekt: "haben oder sein?",
@@ -597,6 +602,7 @@ export const SPIEL_SEIT: Record<string, string> = {
   geometrie: "2026-12-09",
   reported: "2026-12-09",
   graphen: "2026-12-12",
+  dasart: "2026-12-21",
   gross: "2026-11-27",
   satzglieder: "2026-11-27",
   nomen: "2026-11-27",

@@ -64,6 +64,7 @@ import { WORTARTEN_SKILL } from "./wortarten";
 import { KONJUGIEREN_SKILL } from "./verben-beugen";
 import { GROSS_SKILL } from "./gross-klein-spiel";
 import { NOMEN_SKILL } from "./nomen-bestimmen";
+import { DASART_SKILL } from "./das-arten";
 import { STIL_GRUPPEN, STIL_OBERSTUFE_AB, STIL_SKILLS, STIL_UNTERSTUFE, STILMITTEL, stilmittelBis, stilmittelKandidaten, stilmittelVonKarte, type StilGruppe, type StilmittelId } from "./stilmittel";
 
 /** Die Fähigkeit, die ein Spiel übt, und welche Fähigkeiten im Stoff zu ihm führen. */
@@ -80,6 +81,8 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   praepositionen: "deutsch.grammatik.praepositionen",
   deklination: "deutsch.grammatik.adjektivdeklination",
   faelle: "deutsch.grammatik.faelle",
+  // das oder dass: welche Art? (lib/das-arten.ts): einsetzen und die Art bestimmen
+  dasart: DASART_SKILL,
   dasdass: "deutsch.recht.dasdass",
   satzteile: "deutsch.satz.hauptsatz-gliedsatz",
   perfekt: "deutsch.grammatik.perfekt",
@@ -135,7 +138,7 @@ export const SPIEL_SKILL: Record<SpielArt, string> = {
   fehler: FEHLER_SKILL,
 };
 /** Ab welcher Schulstufe ein Spiel zum Weiterüben angeboten wird (der Stoff selbst kann es früher bringen). */
-const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99, reported: 99, graphen: 99 };
+const SPIEL_AB: Record<SpielArt, number> = { artikel: 1, wortarten: 2, konjugieren: 2, lernwoerter: 3, nomen: 3, gross: 3, satzglieder: 3, praepositionen: 3, deklination: 5, faelle: 5, dasart: 5, dasdass: 5, satzteile: 5, perfekt: 4, praeteritum: 4, satzbau: 3, wortschatz: 3, vokabeln: 3, irregular: 6, zeiten: 5, grammatik: 5, rechnen: 1, strahl: 1, stoff: 1, glas: 99, wort: 99, quizmathe: 1, quizdeutsch: 1, quizenglisch: 3, stilmittel: 6, fehler: 99, phantom: 99, vorlage: 99, blatt: 99, europa: 99, bio: 99, biotest: 99, oesterreich: 99, physik: 99, funktionen: 99, geometrie: 99, reported: 99, graphen: 99 };
 /** Fähigkeiten im Stoff und die Spiele dazu, das passendste zuerst. Unterfähigkeiten („….ersatzprobe“) zählen mit. */
 const FUEHRT_ZU: Record<string, SpielArt[]> = {
   "deutsch.grammatik.artikel": ["artikel"],
@@ -143,7 +146,9 @@ const FUEHRT_ZU: Record<string, SpielArt[]> = {
   // „Die vier Fälle“: Fälle bestimmen und der Fall nach der Präposition
   "deutsch.grammatik.faelle": ["faelle", "praepositionen"],
   "deutsch.grammatik.adjektivdeklination": ["deklination"],
-  "deutsch.recht.dasdass": ["dasdass"],
+  // zuerst einsetzen und die Art bestimmen (Artikel, Demonstrativ-, Relativpronomen, Konjunktion), dann nur das oder dass
+  "deutsch.recht.dasdass": ["dasart", "dasdass"],
+  "deutsch.wortarten.bestimmen.pronomen": ["dasart"],
   "deutsch.satz.hauptsatz-gliedsatz": ["satzteile", "satzbau"],
   "deutsch.satz.satzreihe-gefuege": ["satzteile", "satzbau"],
   // Satzglieder bestimmen (lib/satzglieder-spiel.ts) zuerst, dann die Umstellprobe im Satzbau
@@ -228,7 +233,7 @@ export function spielVorschlaege(student: repo.Student, o: { heute: string; lern
 
   if (student.subjects.includes("Deutsch") || out.some((v) => SPIEL_FACH[v.art] === "Deutsch")) {
     // die übrigen zum Weiterüben; Artikel für die Kleinen zuerst, Endungen erst ab der Unterstufe
-    const reihe: SpielArt[] = student.grade <= 4 ? ["wortarten", "konjugieren", "nomen", "gross", "satzglieder", "lernwoerter", "artikel", "satzbau", "praepositionen", "perfekt", "praeteritum", "wortschatz"] : ["praepositionen", "deklination", "faelle", "dasdass", "satzteile", "satzbau", "stilmittel", "perfekt", "praeteritum", "wortschatz", "artikel"];
+    const reihe: SpielArt[] = student.grade <= 4 ? ["wortarten", "konjugieren", "nomen", "gross", "satzglieder", "lernwoerter", "artikel", "satzbau", "praepositionen", "perfekt", "praeteritum", "wortschatz"] : ["praepositionen", "deklination", "faelle", "dasart", "dasdass", "satzteile", "satzbau", "stilmittel", "perfekt", "praeteritum", "wortschatz", "artikel"];
     // ab der Oberstufe ist die Grammatik der Unterstufe kein Stoff mehr: das Quiz mit den Themen der Schulstufe und die
     // Stilmittel (Textanalyse, Interpretation) zuerst
     if (student.grade >= 9) add(["quizdeutsch", "stilmittel"], "Zum Üben", "fach");
