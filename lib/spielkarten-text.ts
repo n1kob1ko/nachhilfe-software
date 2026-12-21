@@ -12,16 +12,21 @@
  * - `Auch: … | …` darunter (nur bei Auswahl): was beim selbst Schreiben („Schwer“) außer der richtigen Antwort auch
  *   stimmt, etwa die Mehrzahl oder eine zweite Schreibweise (niko 2026-12-13, Bio-Test: „Mitochondrien“ und
  *   „Mitochondrium“). Zur Auswahl steht nur die erste.
+ * - `Immer selbst schreiben` als eigene Zeile (am besten ganz oben): jede Karte, die sich schreiben lässt, kommt immer
+ *   zum selbst Schreiben, auch ohne „Schwer“ (niko 2026-12-21, Latein-Vokabeln für Victoria: „sie bekommt das deutsche
+ *   wort und muss es auf latein schreiben“). Die Antworten nach „|“ bleiben: sie zählen nie als Tippfehler.
  * - Leere Zeilen und Zeilen mit `#` am Anfang zählen nicht.
  */
+import { schreibForm } from "./antwort-schreiben";
 import { festerZufall, REIHE_TRENNER, zahlAus, type SpielKarte } from "./lernspiele-typen";
 
 export type EigeneKarte =
-  | { art: "wahl"; frage: string; richtig: string; falsch: string[]; merke: string; auch?: string[]; zeile?: number }
+  | { art: "wahl"; frage: string; richtig: string; falsch: string[]; merke: string; auch?: string[]; zeile?: number; schreiben?: true }
   | { art: "reihe"; frage: string; teile: string[]; merke: string; zeile?: number };
 
 export type Meldung = { zeile: number; text: string };
-export type GeleseneKarten = { karten: EigeneKarte[]; fehler: Meldung[]; hinweise: Meldung[] };
+/** `schreiben`: der Satz hat die Zeile „Immer selbst schreiben“. */
+export type GeleseneKarten = { karten: EigeneKarte[]; fehler: Meldung[]; hinweise: Meldung[]; schreiben: boolean };
 
 /** So viele Karten braucht ein Satz, damit er ins Spiel kommt, und so viele hat er höchstens. */
 export const KARTEN_MIN = 4;
@@ -36,6 +41,7 @@ const STANDARD_AUFTRAG = "Bring in die richtige Reihenfolge.";
 
 const LUECKE = /_{2,}/;
 const AUCH = /^auch\s*:\s*(.*)$/i;
+const IMMER_SCHREIBEN = /^immer selbst schreiben\.?$/i;
 const sauber = (s: string) => s.replace(/\s+/g, " ").trim();
 const gleich = (a: string, b: string) => a.toLocaleLowerCase("de") === b.toLocaleLowerCase("de");
 
@@ -52,10 +58,15 @@ export function leseKarten(text: string): GeleseneKarten {
   const hinweise: Meldung[] = [];
   const gesehen = new Map<string, number>();
   const zeilen = text.replace(/\r\n?/g, "\n").split("\n");
+  let schreiben = false;
   zeilen.forEach((roh, i) => {
     const zeile = i + 1;
     const z = sauber(roh);
     if (!z || z.startsWith("#")) return;
+    if (IMMER_SCHREIBEN.test(z)) {
+      schreiben = true;
+      return;
+    }
     const auch = z.match(AUCH);
     if (auch) {
       const letzte = karten[karten.length - 1];
@@ -94,7 +105,22 @@ export function leseKarten(text: string): GeleseneKarten {
   });
   if (karten.length > KARTEN_MAX) fehler.push({ zeile: 0, text: `Höchstens ${KARTEN_MAX} Karten in einem Satz. Teil den Stoff auf zwei auf.` });
   else if (karten.length > 0 && karten.length < KARTEN_MIN) hinweise.push({ zeile: 0, text: `Ins Spiel kommt der Satz ab ${KARTEN_MIN} Karten.` });
-  return { karten, fehler, hinweise };
+  if (schreiben)
+    for (const k of karten) {
+      if (k.art !== "wahl") continue;
+      k.schreiben = true;
+      if (!schreibForm("stoff", alsSpielKarte(k, ""))) hinweise.push({ zeile: k.zeile ?? 0, text: `Zeile ${k.zeile}: „${k.richtig}“ kommt mit Auswahl, nicht zum Schreiben (${warumNicht(k)}).` });
+    }
+  return { karten, fehler, hinweise, schreiben };
+}
+
+/** Warum eine Karte trotz „Immer selbst schreiben“ mit Auswahl kommt (die Regeln von schreibForm, lib/antwort-schreiben.ts). */
+function warumNicht(k: Extract<EigeneKarte, { art: "wahl" }>): string {
+  if (k.falsch.length < 2) return "braucht mindestens zwei falsche Antworten";
+  if (/[()/]/.test(k.richtig)) return "keine Klammern und kein „/“ in der Antwort";
+  if (/[.?!…]$/.test(k.richtig)) return "kein Satzzeichen am Ende der Antwort";
+  if (/\d/.test(k.richtig)) return "keine Ziffern in der Antwort";
+  return "Antwort zu lang oder Frage mit mehreren richtigen Antworten";
 }
 
 /**
@@ -104,7 +130,7 @@ export function leseKarten(text: string): GeleseneKarten {
 function vorigeKarte(zeilen: string[], i: number, ueberMerke = false): number | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const z = sauber(zeilen[j]);
-    if (!z || z.startsWith("#") || AUCH.test(z)) continue;
+    if (!z || z.startsWith("#") || AUCH.test(z) || IMMER_SCHREIBEN.test(z)) continue;
     if (/^(merke|tipp|regel)\s*:/i.test(z)) {
       if (ueberMerke) continue;
       return undefined;
@@ -157,7 +183,8 @@ function leseZeile(z: string, zeile: number, fehler: Meldung[]): EigeneKarte | n
 
 /** Schreibt Karten als Text (für die Vorschläge der KI, damit die Lehrkraft sie im selben Feld ändert). */
 export function kartenAlsText(karten: EigeneKarte[]): string {
-  return karten
+  const immer = karten.some((k) => k.art === "wahl" && k.schreiben) ? "Immer selbst schreiben\n" : "";
+  return immer + karten
     .map((k) => {
       const zeile = k.art === "wahl" ? `${k.frage} = ${[k.richtig, ...k.falsch].join(" | ")}` : `${k.frage}: ${k.teile.join(" > ")}`;
       const auch = k.art === "wahl" && k.auch?.length ? `\nAuch: ${k.auch.join(" | ")}` : "";
@@ -205,5 +232,6 @@ export function alsSpielKarte(k: EigeneKarte, skill: string): SpielKarte {
     regel: k.merke,
     kurz: k.richtig,
     ...(k.auch?.length ? { auch: k.auch } : {}),
+    ...(k.schreiben ? { immerSchreiben: true as const } : {}),
   };
 }

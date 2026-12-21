@@ -126,12 +126,12 @@ export function schreibAnfang(art: SpielArt, karte: SpielKarte): string | null {
 
 /**
  * Die Karten einer Runde mit der Art zu antworten: `schwer` schreibt jede, die sich schreiben lässt; sonst die, deren
- * Key in `schreiben` steht (beim letzten Mal richtig). Die übrigen bleiben, wie sie sind.
+ * Key in `schreiben` steht (beim letzten Mal richtig), und die mit `immerSchreiben` (Spielkarten „Immer selbst schreiben“). Die übrigen bleiben, wie sie sind.
  */
 export function mitSchreiben(art: SpielArt, karten: SpielKarte[], o: { schwer?: boolean; schreiben?: Set<string> }): SpielKarte[] {
   if (!hatSchreiben(art)) return karten;
   return karten.map((k) => {
-    if (!o.schwer && !o.schreiben?.has(k.key)) return k;
+    if (!o.schwer && !k.immerSchreiben && !o.schreiben?.has(k.key)) return k;
     const form = schreibForm(art, k);
     return form && form !== k.form ? { ...k, form } : k;
   });

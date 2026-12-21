@@ -178,3 +178,36 @@ test("Blätter, Europa, Biolabor: beim Üben kommt, was richtig war, zum Schreib
   assert.ok(wieder.length > 0, "ein Land kommt wieder");
   assert.ok(wieder.every((k) => k.europa?.antwort === "schreiben"), "Hauptstadt und Flagge: geschrieben");
 });
+
+test("Spielkarten „Immer selbst schreiben“: jede schreibbare Karte wird geschrieben, auch ohne Schwer und nach einem Fehler", async () => {
+  const s = await import("./antwort-schreiben");
+  const t = await import("./spielkarten-text");
+  const g = t.leseKarten("Immer selbst schreiben\nder Freund = amicus | amica | amat\nAuch: amicus m\ngut (Adjektiv) = bonus, a, um | bene | optime\nwas? = quid? | quis? | quem?\nzwei = duo | sex");
+  assert.equal(g.schreiben, true);
+  assert.deepEqual(g.fehler, []);
+  // „quid?“ endet mit „?“, „duo“ hat nur eine falsche Antwort: beide bleiben Auswahl, die Vorschau sagt es
+  assert.deepEqual(g.hinweise.map((h) => h.zeile), [5, 6]);
+  const karten = g.karten.map((k) => t.alsSpielKarte(k, "stoff.eigen"));
+  assert.deepEqual(s.mitSchreiben("stoff", karten, { schreiben: new Set() }).map((x) => x.form), ["schreiben", "schreiben", "kacheln", "wischen"]);
+  assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bonus/a/um"), "fast", "Schrägstriche statt Beistriche: nur die Schreibung");
+  assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bene"), "falsch");
+  // ohne die Zeile: wie bisher nur mit Schwer
+  const ohne = t.leseKarten("der Freund = amicus | amica | amat").karten.map((k) => t.alsSpielKarte(k, "stoff.eigen"));
+  assert.deepEqual(s.mitSchreiben("stoff", ohne, { schreiben: new Set() }).map((x) => x.form), ["kacheln"]);
+  assert.match(t.kartenAlsText(g.karten), /^Immer selbst schreiben\n/);
+});
+
+test("Spielkarten „Immer selbst schreiben“ in der Runde: geschrieben ohne Schwer, auch nach einem Fehler; Torlauf nie", async () => {
+  const { sp, student } = await setup();
+  const { speichereSatz } = await import("./spielkarten");
+  const text = ["Immer selbst schreiben", "der Freund = amicus | amica | amat", "die Schule = schola | stilus | liber", "das Buch = liber | schola | stilus", "der Lehrer = magister | puer | puella", "das Mädchen = puella | puer | magister"].join("\n");
+  assert.ok(speichereSatz({ studentId: student.id, teacherId: null, titel: "Latein L1", fach: "Latein", text, aktiv: true }).ok);
+  const a = sp.starteRunde(student, "stoff", { rng: rng(11) });
+  assert.ok(a.karten.length >= 4);
+  assert.ok(a.karten.every((k) => k.form === "schreiben"), "gleich beim ersten Mal");
+  sp.beendeRunde(student.id, a.rundeId, a.karten.map((k) => ({ key: k.key, wahl: "falsch" })));
+  const b = sp.starteRunde(student, "stoff", { rng: rng(12) });
+  assert.ok(b.karten.every((k) => k.form === "schreiben"), "auch nach einem Fehler");
+  const t = sp.starteRunde(student, "stoff", { rng: rng(13), endlos: "neu", tor: true });
+  assert.ok(t.karten.every((k) => k.form !== "schreiben"), "Torlauf: Tore");
+});

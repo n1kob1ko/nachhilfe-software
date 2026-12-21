@@ -397,6 +397,8 @@ export type SpielKarte = {
   richtig: string;
   /** Beim Selbstschreiben (lib/antwort-schreiben.ts): was außer `richtig` auch stimmt (ein zweites Stilmittel im Satz) */
   auch?: string[];
+  /** Spielkarten mit „Immer selbst schreiben“ (lib/spielkarten-text.ts): kommt immer zum Schreiben, auch ohne „Schwer“ */
+  immerSchreiben?: true;
   /** Der ganze richtige Satz oder „die Haustür“ */
   loesung: string;
   /** Kurze Regel, die nach einem Fehler erscheint; nur, was für diese Karte sicher stimmt */
