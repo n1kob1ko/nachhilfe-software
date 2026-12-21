@@ -11,6 +11,7 @@ import { alleFachNamen } from "@/lib/faecher";
 import { fachAus } from "@/lib/school";
 import { bestaetigeZuordnung, getLesung, setzeStatus, stoffAusLesung } from "@/lib/pruefungsstoff";
 import { stoffzettelFuer } from "@/lib/stoffzettel";
+import { pruefungSchnellEintragen, verschiebePruefung, type SchnellErgebnis } from "@/lib/pruefung-schnell";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => (str(f, k) === "" ? null : Number(str(f, k).replace(",", ".")));
@@ -122,6 +123,43 @@ export async function cancelExamAction(testId: number) {
   repo.setTestStatus(testId, "abgesagt");
   revalidatePath(`/schueler/${t.student_id}`);
   revalidatePath("/");
+}
+
+/** „Prüfung eintragen“ auf Heute (lib/pruefung-schnell.ts): ohne Umweg über das Profil, mit Antwort für die Meldung. */
+export async function schnellPruefungAction(formData: FormData): Promise<SchnellErgebnis> {
+  const teacher = await requireTeacher();
+  const r = pruefungSchnellEintragen(
+    {
+      studentId: Number(str(formData, "student_id")),
+      wann: str(formData, "wann") === "geschrieben" ? "geschrieben" : "kommt",
+      kind: str(formData, "kind"),
+      subject: str(formData, "subject"),
+      date: str(formData, "date"),
+      topics: str(formData, "topics"),
+      grade: num(formData, "grade"),
+      points: num(formData, "points"),
+      maxPoints: num(formData, "max_points"),
+    },
+    teacher.id,
+  );
+  if (r.ok) {
+    revalidatePath(`/schueler/${r.studentId}`);
+    revalidatePath("/");
+  }
+  return r;
+}
+
+/** „Verschoben“ in „Note fehlt“ auf Heute: neuer Tag, wieder geplant. */
+export async function verschiebePruefungAction(testId: number, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireTeacher();
+  const t = repo.getTest(testId);
+  if (!t) return { ok: false, error: "Diese Prüfung gibt es nicht mehr." };
+  const r = verschiebePruefung(testId, str(formData, "date"));
+  if (r.ok) {
+    revalidatePath(`/schueler/${t.student_id}`);
+    revalidatePath("/");
+  }
+  return r;
 }
 
 /** The skills an exam covers, as ticked on the preparation page („Stoff zuordnen“ or „Fähigkeiten der Prüfung ändern“). */
