@@ -984,7 +984,7 @@ export const BLATT_AUFGABEN_SYSTEM = [
  */
 export async function leseBlattMitAufgaben(
   pages: { mime: "application/pdf" | "image/jpeg" | "image/png" | "image/webp"; base64: string }[],
-  ctx: { fach: string; aufgaben: { angabe: string; loesung: string; punkte: number | null; nummer?: string }[] },
+  ctx: { fach: string; aufgaben: { angabe: string; loesung: string; punkte: number | null; nummer?: string }[]; hinweis?: string },
   meta: AIMeta = {},
 ): Promise<BlattMitAufgabenGelesen | null> {
   const blocks: Part[] = pages.map((f) => (f.mime === "application/pdf" ? { type: "pdf", base64: f.base64 } : { type: "image", mime: f.mime, base64: f.base64 }));
@@ -993,7 +993,7 @@ export async function leseBlattMitAufgaben(
   return unwrap(
     await runAI("blatt", BlattMitAufgabenSchema, BLATT_AUFGABEN_SYSTEM, [
       ...blocks,
-      { type: "text", text: `Fach: ${ctx.fach}.\n\nDie Aufgaben des Blatts (${ctx.aufgaben.length}):\n\n${liste}\n\nLies die Antworten des Schülers ab${pages.length > 1 ? ` (${pages.length} Seiten)` : ""} und bewerte jede Aufgabe der Liste.` },
+      { type: "text", text: `Fach: ${ctx.fach}.${ctx.hinweis ? `\n\n${ctx.hinweis}` : ""}\n\nDie Aufgaben des Blatts (${ctx.aufgaben.length}):\n\n${liste}\n\nLies die Antworten des Schülers ab${pages.length > 1 ? ` (${pages.length} Seiten)` : ""} und bewerte jede Aufgabe der Liste.` },
     ], { meta }),
   );
 }

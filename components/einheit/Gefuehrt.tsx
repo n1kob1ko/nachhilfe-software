@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CalendarClock, Camera, Check, Eye, Keyboard, Loader2, NotebookPen, PenLine, Printer, RotateCcw, Send, ShieldAlert, Sparkles, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Camera, Check, Eye, FileText, Keyboard, Loader2, NotebookPen, PenLine, Printer, RotateCcw, Send, ShieldAlert, Sparkles, Wrench } from "lucide-react";
 import {
   ansichtAction,
   papierOhneFotoAction,
@@ -81,6 +81,8 @@ import { druckLinkZumFotografieren } from "@/lib/arbeitsblatt";
 import { KiGrenzeHinweis } from "@/components/cockpit/Cockpit";
 import { BikoKarte } from "@/components/einheit/BikoKarte";
 import { lese as leseBiko } from "@/lib/biko-unterricht";
+import { pdfHeftSendenAction } from "@/app/pdf-heft-actions";
+import { offenesPdfHeft, pdfHeftGeht } from "@/lib/pdf-heft";
 
 const first = (n: string) => n.split(" ")[0];
 const skillName = (id: string | null) => (id ? (repo.getSkill(id)?.name ?? id) : "");
@@ -163,6 +165,8 @@ export async function Gefuehrt({ unit, student, folien, stoffHand = false, biko 
       {!bikoFuehrt && a.stufe === "schluss" && <SchlussKarte unit={unit} name={name} />}
 
       {!b.an && biko && <BikoKarte unit={unit} />}
+
+      <PdfHeftZeile unit={unit} name={name} bikoFuehrt={bikoFuehrt} />
 
       <form action={ansichtAction.bind(null, unit.id, true)} className="border-t border-line pt-2">
         <button className="treffer mx-auto flex min-h-[44px] items-center gap-2 text-[14.5px] text-ink-2 hover:text-ink" data-testid="mehr-werkzeuge">
@@ -1344,3 +1348,37 @@ function SchlussKarte({ unit, name }: { unit: UnitView; name: string }) {
   );
 }
 
+/**
+ * Eigenes PDF als Heft (lib/pdf-heft.ts; niko, 21.12.2026: „wenn es das schon gibt, dann habe ich das nicht gefunden“): in jeder
+ * Stufe sichtbar. Liegt ein hochgeladenes PDF für diesen Schüler bereit, steht es hier mit „Ans Tablet“ (führt Biko, schickt er es
+ * in „Üben“ selbst); sonst eine Zeile zum Hochladen. Solange ein Heft am Tablet läuft, nur die Zeile.
+ */
+function PdfHeftZeile({ unit, name, bikoFuehrt }: { unit: UnitView; name: string; bikoFuehrt: boolean }) {
+  const bereit = offenesPdfHeft(unit);
+  const geht = pdfHeftGeht(unit);
+  const laeuft = heftDerEinheit(unit.id);
+  const frei = !laeuft || laeuft.status === "geprueft";
+  const link = `/heft-aus-pdf?einheit=${unit.id}`;
+  if (bereit && geht.ok && frei)
+    return (
+      <div className="panel flex flex-wrap items-center gap-3 border-accent/40 px-4 py-3" data-testid="pdf-heft-bereit">
+        <FileText size={20} className="shrink-0 text-accent" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Dein PDF „{bereit.titel}“ liegt bereit</span>
+          <span className="block text-[14px] text-ink-2">
+            {bereit.seiten === 1 ? "1 Seite" : `${bereit.seiten} Seiten`} · {name} schreibt mit dem Stift hinein, beim „Fertig“ prüft die KI.{bikoFuehrt ? " Biko schickt es in „Üben“ selbst." : ""}
+          </span>
+        </span>
+        <form action={pdfHeftSendenAction.bind(null, unit.id, bereit.worksheetId)}>
+          <FormKnopf className="btn btn-primary" data-testid="pdf-heft-jetzt" icon={<Send size={17} aria-hidden />}>
+            Ans Tablet
+          </FormKnopf>
+        </form>
+      </div>
+    );
+  return (
+    <Link href={link} className="treffer -mt-2 inline-flex min-h-[44px] w-fit items-center gap-2 px-1 text-[14.5px] font-medium text-accent hover:underline" data-testid="pdf-heft-link">
+      <FileText size={16} aria-hidden /> Eigenes PDF als Heft ans Tablet
+    </Link>
+  );
+}

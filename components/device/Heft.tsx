@@ -19,6 +19,10 @@ const KAESTCHEN = 25;
 const LINIE = 48;
 const STIFT = 2.8;
 const TINTE = "#1c2740";
+/** Im eigenen PDF (lib/pdf-heft.ts) schreibt der Stift blau wie eine Füllfeder: so trennt die KI Schrift und Druck. */
+const TINTE_PDF = "#1f4fd1";
+/** So breit gehen die Seiten eines PDF-Hefts beim „Fertig“ ab (wie gerendert, lib/pdf-heft-info.ts SEITE_PX). */
+const PDF_SEITE_PX = 1240;
 /** So nah (in Heft-Einheiten) muss der Radierer an einen Strich, damit er ihn wegnimmt. */
 const RADIUS = 14;
 
@@ -48,6 +52,7 @@ export function Heft({
   linien = false,
   vorweg = "",
   kontrolle = [],
+  pdf,
 }: {
   assignmentId: number;
   titel: string;
@@ -58,8 +63,11 @@ export function Heft({
   linien?: boolean;
   vorweg?: string;
   kontrolle?: string[];
+  /** eigenes PDF als Heft: je Feld eine Seite mit ihrem Bild */
+  pdf?: { seiten: { url: string; hoehe: number }[] };
 }) {
   const router = useRouter();
+  const tinte = pdf ? TINTE_PDF : TINTE;
   const [felder, setFelder] = useState(start);
   const [verlauf, setVerlauf] = useState<{ i: number; striche: Strich[] }[]>([]);
   const [werkzeug, setWerkzeug] = useState<Werkzeug>("stift");
@@ -168,7 +176,7 @@ export function Heft({
   const gibAb = async () => {
     setAbgeben("laeuft");
     try {
-      const seiten = seitenBilder(titel, aufgaben, felder, linien);
+      const seiten = pdf ? await pdfSeitenBilder(pdf.seiten, felder) : seitenBilder(titel, aufgaben, felder, linien);
       const r = await fetch(`/geraet/heft/${assignmentId}/abgeben`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ felder, seiten }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) return setAbgeben(j.error ?? "Das Abgeben hat nicht geklappt. Bitte noch einmal.");
@@ -222,8 +230,20 @@ export function Heft({
       )}
 
       <HeftVorweg text={vorweg} />
+      {pdf && <PdfErgebnis aufgaben={aufgaben} />}
       <div ref={liste} className="grid gap-5">
-        {aufgaben.map((a, i) => (
+        {pdf &&
+          pdf.seiten.map((seite, i) => (
+            <section key={seite.url} className="overflow-hidden rounded-2xl border border-line bg-white" aria-label={`Seite ${i + 1}`} data-testid="heft-pdf-seite">
+              {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={false} seite={seite} tinte={tinte} aendere={(s, radiert) => aendere(i, s, radiert)} />}
+              {offen && felder[i].hoehe < MAX_HOEHE && (
+                <button type="button" onClick={() => mehrPlatz(i)} className="treffer flex min-h-[44px] w-full items-center justify-center gap-1.5 border-t border-line text-[14.5px] font-medium text-accent">
+                  <Plus size={16} aria-hidden /> Mehr Platz unter Seite {i + 1}
+                </button>
+              )}
+            </section>
+          ))}
+        {!pdf && aufgaben.map((a, i) => (
           <Fragment key={a.taskId}>
           {a.abschnitt && <HeftAbschnitt a={a.abschnitt} />}
           <section className="overflow-hidden rounded-2xl border border-line bg-white" aria-label={`Aufgabe ${a.nr}`} data-testid="heft-aufgabe">
@@ -252,7 +272,7 @@ export function Heft({
                 {a.hinweis}
               </p>
             )}
-            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} vorlage={a.vorlage} aendere={(s, radiert) => aendere(i, s, radiert)} />}
+            {breite > 0 && <Feld feld={felder[i]} breite={breite} werkzeug={werkzeug} finger={finger} offen={offen} linien={linien} vorlage={a.vorlage} tinte={tinte} aendere={(s, radiert) => aendere(i, s, radiert)} />}
             {offen && felder[i].hoehe < MAX_HOEHE && (
               <button type="button" onClick={() => mehrPlatz(i)} className="treffer flex min-h-[44px] w-full items-center justify-center gap-1.5 border-t border-line text-[14.5px] font-medium text-accent">
                 <Plus size={16} aria-hidden /> Mehr Platz
@@ -303,7 +323,30 @@ function Knopf({ an = false, onClick, disabled = false, testid, children }: { an
 }
 
 /** Ein Feld unter einer Aufgabe: karierter (Mathe) oder linierter Hintergrund, darauf die Striche. */
-function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere }: { feld: HeftFeld; breite: number; werkzeug: Werkzeug; finger: boolean; offen: boolean; linien: boolean; vorlage?: Vorlage; aendere: (s: Strich[], radiert?: boolean) => void }) {
+function Feld({
+  feld,
+  breite,
+  werkzeug,
+  finger,
+  offen,
+  linien,
+  vorlage,
+  seite,
+  tinte,
+  aendere,
+}: {
+  feld: HeftFeld;
+  breite: number;
+  werkzeug: Werkzeug;
+  finger: boolean;
+  offen: boolean;
+  linien: boolean;
+  vorlage?: Vorlage;
+  /** eigenes PDF: das Bild der Seite oben im Feld, darunter Kästchen für „Mehr Platz“ */
+  seite?: { url: string; hoehe: number };
+  tinte: string;
+  aendere: (s: Strich[], radiert?: boolean) => void;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   // Funktion zeichnen (lib/zeichnen.ts): Wertetabelle und Koordinatensystem liegen als Bild unter den Strichen, auf den Kästchen
   const vorlageUrl = useMemo(() => (vorlage ? vorlageBild(vorlage) : null), [vorlage]);
@@ -322,8 +365,8 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
     const ctx = c.getContext("2d")!;
     ctx.setTransform(dpr * massstab, 0, 0, dpr * massstab, 0, 0);
     ctx.clearRect(0, 0, BREITE, feld.hoehe);
-    zeichne(ctx, feld.striche);
-  }, [feld.striche, feld.hoehe, breite, hoehe, massstab]);
+    zeichne(ctx, feld.striche, tinte);
+  }, [feld.striche, feld.hoehe, breite, hoehe, massstab, tinte]);
 
   const punkt = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
@@ -336,7 +379,7 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
       radiert.current = bleibt;
       const ctx = ref.current!.getContext("2d")!;
       ctx.clearRect(0, 0, BREITE, feld.hoehe);
-      zeichne(ctx, bleibt);
+      zeichne(ctx, bleibt, tinte);
     }
   };
 
@@ -357,10 +400,10 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
     }
     strich.current = [x, y];
     const ctx = ref.current!.getContext("2d")!;
-    stil(ctx);
+    stil(ctx, tinte);
     ctx.beginPath();
     ctx.arc(x, y, STIFT / 2, 0, Math.PI * 2);
-    ctx.fillStyle = TINTE;
+    ctx.fillStyle = tinte;
     ctx.fill();
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -378,7 +421,7 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
     const s = strich.current;
     if (!s) return;
     const ctx = ref.current!.getContext("2d")!;
-    stil(ctx);
+    stil(ctx, tinte);
     // auch die Zwischenpunkte, die der Browser zusammenfasst: die Schrift bleibt rund
     const events = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [e.nativeEvent];
     ctx.beginPath();
@@ -410,7 +453,7 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
 
   return (
     <div className="relative">
-      <SpiegelSchicht striche={feld.striche} hoehe={feld.hoehe} />
+      <SpiegelSchicht striche={feld.striche} hoehe={feld.hoehe} tinte={tinte} />
       <canvas
         ref={ref}
         className="block w-full"
@@ -419,7 +462,14 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
           touchAction: "none",
           cursor: offen ? (werkzeug === "radierer" ? "cell" : "crosshair") : "default",
           backgroundColor: "#fff",
-          ...(linien
+          ...(seite
+            ? {
+                backgroundImage: `url("${seite.url}"), linear-gradient(#dfe6f1 1px, transparent 1px), linear-gradient(90deg, #dfe6f1 1px, transparent 1px)`,
+                backgroundSize: `${breite}px ${seite.hoehe * massstab}px, ${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px, ${KAESTCHEN * massstab}px ${KAESTCHEN * massstab}px`,
+                backgroundRepeat: "no-repeat, repeat, repeat",
+                backgroundPosition: "0 0, 0 0, 0 0",
+              }
+            : linien
             ? { backgroundImage: "linear-gradient(transparent calc(100% - 1px), #c9d3e3 calc(100% - 1px))", backgroundSize: `100% ${LINIE * massstab}px` }
             : vorlageUrl && vorlage
               ? {
@@ -448,26 +498,26 @@ function Feld({ feld, breite, werkzeug, finger, offen, linien, vorlage, aendere 
  * blendet sie ein (components/device/SchuelerBildschirm.tsx). Je Strich ein Element: beim Schreiben geht so nur der neue
  * Strich über die Leitung. Ein Strich erscheint, sobald der Stift abhebt.
  */
-function SpiegelSchicht({ striche, hoehe }: { striche: Strich[]; hoehe: number }) {
+function SpiegelSchicht({ striche, hoehe, tinte }: { striche: Strich[]; hoehe: number; tinte: string }) {
   return (
     <svg className="heft-spiegel" viewBox={`0 0 ${BREITE} ${hoehe}`} preserveAspectRatio="none" aria-hidden data-testid="heft-spiegel">
       {striche.map((s, k) =>
-        s.length === 2 ? <circle key={k} cx={s[0]} cy={s[1]} r={STIFT / 2} fill={TINTE} /> : <path key={k} d={strichPfad(s)} fill="none" stroke={TINTE} strokeWidth={STIFT} strokeLinecap="round" strokeLinejoin="round" />,
+        s.length === 2 ? <circle key={k} cx={s[0]} cy={s[1]} r={STIFT / 2} fill={tinte} /> : <path key={k} d={strichPfad(s)} fill="none" stroke={tinte} strokeWidth={STIFT} strokeLinecap="round" strokeLinejoin="round" />,
       )}
     </svg>
   );
 }
 
-function stil(ctx: CanvasRenderingContext2D) {
-  ctx.strokeStyle = TINTE;
+function stil(ctx: CanvasRenderingContext2D, tinte = TINTE) {
+  ctx.strokeStyle = tinte;
   ctx.lineWidth = STIFT;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 }
 
-function zeichne(ctx: CanvasRenderingContext2D, striche: Strich[]) {
-  stil(ctx);
-  ctx.fillStyle = TINTE;
+function zeichne(ctx: CanvasRenderingContext2D, striche: Strich[], tinte = TINTE) {
+  stil(ctx, tinte);
+  ctx.fillStyle = tinte;
   for (const s of striche) {
     if (s.length === 2) {
       ctx.beginPath();
@@ -589,4 +639,85 @@ export function seitenBilder(titel: string, aufgaben: Pick<HeftAufgabe, "nr" | "
     }
     return c.toDataURL("image/png");
   });
+}
+
+/**
+ * Eigenes PDF: nach dem Prüfen oben je Aufgabe ihre Nummer und wie sie ausgegangen ist, dazu der Hinweis oder die Zeile mit dem
+ * Fehler (die Aufgaben selbst stehen auf den Seiten darunter).
+ */
+function PdfErgebnis({ aufgaben }: { aufgaben: HeftAufgabe[] }) {
+  const mit = aufgaben.filter((a) => a.urteil || a.hinweis);
+  if (!mit.length) return null;
+  return (
+    <ul className="panel grid divide-y divide-line px-4" data-testid="heft-pdf-ergebnis">
+      {mit.map((a) => (
+        <li key={a.taskId} className="grid gap-1.5 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[17px] font-semibold">{/^\d/.test(a.nr) ? `Aufgabe ${a.nr}` : a.nr}</span>
+            {a.urteil && (
+              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[14px] font-semibold ${URTEIL[a.urteil].klasse}`}>
+                {a.urteil === "richtig" ? <Check size={15} aria-hidden /> : a.urteil === "falsch" ? <X size={15} aria-hidden /> : null}
+                {URTEIL[a.urteil].text}
+              </span>
+            )}
+          </div>
+          {a.weg?.falsch && (a.urteil === "falsch" || a.urteil === "teilweise") && (
+            <p className="rounded-xl bg-red-wash px-3.5 py-2 text-[15.5px] leading-relaxed text-[#16213a]">
+              <span className="font-semibold">Schau dir Zeile {a.weg.falsch} an:</span> <MathText text={a.weg.zeilen[a.weg.falsch - 1]} />
+              {a.weg.grund && <span className="block text-[14.5px] text-ink-2">{a.weg.grund}</span>}
+            </p>
+          )}
+          {a.hinweis && <p className="rounded-xl bg-[#fff1dc] px-3.5 py-2 text-[15.5px] leading-relaxed text-[#16213a]">{a.hinweis}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ein Bild laden (dieselbe Adresse wie am Bildschirm, also aus dem Speicher des Browsers). */
+function ladeBild(url: string): Promise<HTMLImageElement> {
+  return new Promise((ok, nein) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => nein(new Error("Eine Seite ließ sich nicht laden."));
+    img.src = url;
+  });
+}
+
+/**
+ * Eigenes PDF: je Seite ein Bild zum Abgeben (PNG, so breit wie gerendert): die gedruckte Seite, darunter die Kästchen von
+ * „Mehr Platz“, darauf die Schrift in Blau. Kein Name steht darauf (das hat die Lehrkraft beim Hochladen bestätigt).
+ */
+export async function pdfSeitenBilder(seiten: { url: string; hoehe: number }[], felder: Pick<HeftFeld, "hoehe" | "striche">[]): Promise<string[]> {
+  const k = PDF_SEITE_PX / BREITE;
+  const out: string[] = [];
+  for (let i = 0; i < seiten.length; i++) {
+    const f = felder[i];
+    const c = document.createElement("canvas");
+    c.width = PDF_SEITE_PX;
+    c.height = Math.round(f.hoehe * k);
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.scale(k, k);
+    // Kästchen nur unter der Seite
+    if (f.hoehe > seiten[i].hoehe) {
+      ctx.strokeStyle = "#e6ebf3";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let y = seiten[i].hoehe; y <= f.hoehe; y += KAESTCHEN) {
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(BREITE, y + 0.5);
+      }
+      for (let x = 0; x <= BREITE; x += KAESTCHEN) {
+        ctx.moveTo(x + 0.5, seiten[i].hoehe);
+        ctx.lineTo(x + 0.5, f.hoehe);
+      }
+      ctx.stroke();
+    }
+    ctx.drawImage(await ladeBild(seiten[i].url), 0, 0, BREITE, seiten[i].hoehe);
+    zeichne(ctx, f.striche, TINTE_PDF);
+    out.push(c.toDataURL("image/png"));
+  }
+  return out;
 }

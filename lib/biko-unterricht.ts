@@ -61,6 +61,7 @@ import {
 import { KORRIGIEREN_WARTE_MIN, schreibLage, schreibZeile, ZEIGEN_WARTE_MIN, type SchreibLage, type SchreibStand } from "./biko-schreiben";
 import { offeneTipps, schlageTippsVor, TIPP_WARTE_S, tippStand, type HeftTipp } from "./biko-heft-tipps";
 import { alsHeft, gehtAlsHeft, getHeft, heftDerEinheit, heftGeht, istHeft, pruefeHeft } from "./heft";
+import { offenesPdfHeft, pdfHeftGeht } from "./pdf-heft";
 import { activeLaptop } from "./laptop";
 import { merkeZuordnung, splitTopics, stoffVorschlag, topicTokens } from "./lehrplan";
 import type { LernpaketSchritt } from "./lernpakete";
@@ -665,7 +666,11 @@ export function ergebnisSatz(e: Auswertung, wo = "", leer = 0): string {
 }
 
 /** Wie viele Aufgaben das Kind im Heft ausgelassen hat (Feld ohne Strich); ohne Heft 0. */
-const leerImHeft = (assignmentId: number) => getHeft(assignmentId)?.felder.filter((f) => !f.striche.length).length ?? 0;
+const leerImHeft = (assignmentId: number) => {
+  const h = getHeft(assignmentId);
+  // im eigenen PDF ist ein Feld eine Seite, keine Aufgabe: was ausgelassen ist, sagt dort die Lesung
+  return h && !h.pdf ? h.felder.filter((f) => !f.striche.length).length : 0;
+};
 
 /**
  * Das Kind hat das Ergebnis gesehen: die letzte Antwort der Übung ist schon ein paar Sekunden her. Im Heft kommen alle Ergebnisse
@@ -687,7 +692,7 @@ function uebungStand(assignmentId: number, fertig: boolean): { stand: "laeuft" |
 
 type Naechstes =
   | { art: "schluss"; grund: string }
-  | { art: "blatt"; worksheetId: number; test?: string; wunsch?: boolean }
+  | { art: "blatt"; worksheetId: number; test?: string; wunsch?: boolean; pdf?: boolean }
   | { art: "ueben"; skillId: string; warum: "fehler" | "neu" | "nochmal" | "wunsch" }
   /** zu einem Test-Thema neue Aufgaben erstellen lassen (`entsteht`: es läuft schon) */
   | { art: "neue"; paketId: number; thema: string; entsteht: boolean; wunsch?: boolean }
@@ -747,6 +752,9 @@ function naechstes(l: Lauf, a: Ablauf): Naechstes {
   if (l.d.uebungen >= MAX_UEBUNGEN) return { art: "schluss", grund: `Das waren ${MAX_UEBUNGEN} Übungen.` };
   const wunsch = wunschSchritt(l);
   if (wunsch) return wunsch;
+  // ein eigenes PDF, das die Lehrkraft für diesen Schüler hochgeladen hat (lib/pdf-heft.ts): es kommt vor allem anderen, als Heft
+  const pdf = pdfHeftGeht(l.unit).ok ? offenesPdfHeft(l.unit, l.now) : null;
+  if (pdf) return { art: "blatt", worksheetId: pdf.worksheetId, pdf: true };
   const u = uebenStand(l.unit.id);
   const test = testSchritt(l, rest);
   if (test) {
@@ -908,7 +916,7 @@ async function beimUeben(l: Lauf, a: Ablauf): Promise<Weiter> {
   l.geaendert = true;
   frei(l);
   const titel = repo.getWorksheet(out.worksheetId)?.title ?? "Übung";
-  sage(l, `Übung geschickt: „${titel}“, ${repo.listTasks(out.worksheetId).length} Aufgaben${heft ? ", im Heft mit dem Stift" : ""}${dann.art === "ueben" && dann.warum === "fehler" ? " (zu den Fehlern)" : ""}${wunsch ? " (dein Wunsch)" : dann.art === "blatt" && dann.test ? " (nach dem Test-Fahrplan)" : ""}.`);
+  sage(l, `Übung geschickt: „${titel}“, ${repo.listTasks(out.worksheetId).length} Aufgaben${heft ? ", im Heft mit dem Stift" : ""}${dann.art === "ueben" && dann.warum === "fehler" ? " (zu den Fehlern)" : ""}${wunsch ? " (dein Wunsch)" : dann.art === "blatt" && dann.test ? " (nach dem Test-Fahrplan)" : dann.art === "blatt" && dann.pdf ? " (dein PDF; beim „Fertig“ lese und prüfe ich es)" : ""}.`);
   return "fertig";
 }
 

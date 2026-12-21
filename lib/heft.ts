@@ -20,6 +20,7 @@ import { notifyUnitTablets, pushLive } from "./live";
 import { saveUpload } from "./materials";
 import { activeLaptop } from "./laptop";
 import { gelesenerWeg, lesungDerArbeit, liesPapier, papierTor, speicherePapier, type GelesenerWeg } from "./papier-einheit";
+import { pdfHeftInfo, seitenHoehe } from "./pdf-heft-info";
 import * as repo from "./repo";
 import { getUnit, touchUnit } from "./units";
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag, type Abschnitt } from "./uebungsheft-ansicht";
@@ -71,7 +72,17 @@ export type Heft = {
   /** Übungsheft zu den Fehlern: was oben steht, und die Kontroll-Liste unten */
   vorweg: string;
   kontrolle: string[];
+  /**
+   * Eigenes PDF als Heft (lib/pdf-heft.ts): je Seite des PDFs ein Feld (`felder[i].taskId` = -(i + 1)), darunter das Bild der Seite.
+   * Die Aufgaben stehen nur auf den Seiten; `aufgaben` trägt ihre Nummern und nach dem Prüfen ihr Ergebnis.
+   */
+  pdf?: { seiten: { url: string; hoehe: number }[] };
 };
+
+/** Das Feld der Seite i (0 = erste) eines PDF-Hefts: negative Schlüssel, damit sie nie eine Aufgabe treffen. */
+export const pdfFeldId = (i: number) => -(i + 1);
+/** Die Adresse des Bildes der Seite i (0 = erste) eines PDF-Hefts: nur für das Tablet der Einheit und ihre Lehrkraft. */
+export const pdfSeitenUrl = (assignmentId: number, i: number) => `/geraet/heft/${assignmentId}/seite/${i + 1}`;
 
 type Row = { assignment_id: number; unit_id: number | null; student_id: number; felder: string; version: number; status: HeftStatus; grund: string; material_ids: string; papier_id: number | null };
 
@@ -153,6 +164,8 @@ export function heftGeht(unit: { id: number; student_id: number; subject: string
     | { subject: string; source_task_id: number | null; probe_test_id: number | null; settings: string | null }
     | undefined;
   if (!w || w.source_task_id !== null) return false;
+  // ein eigenes PDF (lib/pdf-heft.ts) ist zum Hineinschreiben gemacht: in jedem Fach als Heft, wo der Stift geht
+  if (pdfHeftInfo(w.settings)) return (a.mode === "normal" || a.mode === "test") && stiftGeht(unit);
   const rolle = paketRolle(w.settings);
   if (rolle === "uebung" || rolle === "tag" || rolle === "test") {
     const mathe = !w.subject || w.subject === "Mathematik";
@@ -234,6 +247,30 @@ export function getHeft(assignmentId: number): Heft | null {
     };
   });
   const felder = json<HeftFeld[]>(r.felder, []);
+  const pdf = pdfHeftInfo(w.settings);
+  if (pdf) {
+    const seiten = pdf.seiten.map((x, i) => ({ url: pdfSeitenUrl(a.id, i), hoehe: seitenHoehe(x) }));
+    return {
+      assignmentId: a.id,
+      unitId: r.unit_id,
+      studentId: r.student_id,
+      titel: ohneVorname(w.title, a.student_id),
+      status: r.status,
+      grund: r.grund,
+      version: r.version,
+      // je Seite ein Feld, mindestens so hoch wie die Seite („Mehr Platz“ hängt Kästchen darunter)
+      felder: seiten.map((x, i) => {
+        const f = felder.find((y) => y.taskId === pdfFeldId(i)) ?? { taskId: pdfFeldId(i), hoehe: x.hoehe, striche: [] };
+        return f.hoehe < x.hoehe ? { ...f, hoehe: x.hoehe } : f;
+      }),
+      aufgaben: aufgaben.map(({ vorlage: _v, abschnitt: _a, ...x }) => x),
+      materialIds: json<number[]>(r.material_ids, []),
+      linien: false,
+      vorweg: "",
+      kontrolle: [],
+      pdf: { seiten },
+    };
+  }
   return {
     assignmentId: a.id,
     unitId: r.unit_id,
@@ -288,6 +325,9 @@ export function bereinige(roh: unknown, taskIds: number[]): HeftFeld[] | null {
   return out;
 }
 
+/** Die Schlüssel der Felder: je Aufgabe ihre id, im PDF-Heft je Seite (`pdfFeldId`). */
+const feldIds = (h: Heft) => h.felder.map((f) => f.taskId);
+
 /** Das Heft gehört zu einer laufenden Einheit des Lehrers, dem das Tablet gehört. */
 export function heftAmGeraet(assignmentId: number, deviceTeacherId: number): Heft | null {
   const h = getHeft(assignmentId);
@@ -299,7 +339,7 @@ export function heftAmGeraet(assignmentId: number, deviceTeacherId: number): Hef
 /** Laufend speichern, solange der Schüler schreibt. */
 export function speichereHeft(h: Heft, roh: unknown): { version: number } | { fehler: string } {
   if (h.status !== "schreibt") return { fehler: "Das Heft ist schon abgegeben." };
-  const felder = bereinige(roh, h.aufgaben.map((a) => a.taskId));
+  const felder = bereinige(roh, feldIds(h));
   if (!felder) return { fehler: "Das Heft ist zu voll." };
   db().prepare("UPDATE hefte SET felder = ?, version = version + 1, updated_at = datetime('now') WHERE assignment_id = ? AND status = 'schreibt'").run(JSON.stringify(felder), h.assignmentId);
   // Schreiben ist Unterricht: sonst hält ein Update eine Einheit, in der 20 Minuten nur im Heft gerechnet wird, für eine Pause.
@@ -315,7 +355,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
  */
 export function gibAb(h: Heft, roh: unknown, seiten: Buffer[]): { ok: true } | { fehler: string } {
   if (h.status !== "schreibt") return { fehler: "Das Heft ist schon abgegeben." };
-  const felder = bereinige(roh, h.aufgaben.map((a) => a.taskId));
+  const felder = bereinige(roh, feldIds(h));
   if (!felder) return { fehler: "Das Heft ist zu voll." };
   if (!seiten.length || seiten.length > HEFT_MAX_SEITEN || seiten.some((s) => s.length > MAX_SEITE_BYTES || !s.subarray(0, 4).equals(PNG))) return { fehler: "Die Seiten sind nicht angekommen. Bitte noch einmal „Fertig“." };
   const unit = h.unitId ? getUnit(h.unitId) : null;

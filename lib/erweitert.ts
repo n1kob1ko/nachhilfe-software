@@ -20,6 +20,7 @@ function eintraege(admin: boolean, z: ErweitertZahlen): Record<string, Erweitert
   return {
     schueler: { href: "/schueler", label: "Schüler", hint: "Profile, Lernstand, Lernverlauf, Prüfungen und Stoff", icon: "Users" },
     uebungen: { href: "/uebungen", label: "Übungen", hint: "Übungen erstellen, prüfen, freigeben und zuweisen", icon: "BookOpenCheck" },
+    pdfHeft: { href: "/heft-aus-pdf", label: "Eigenes PDF als Heft", hint: "Ein Blatt aus Claude hochladen: am Tablet mit dem Stift hineinschreiben, die KI prüft", icon: "FileText" },
     abrechnung: { href: "/abrechnung", label: "Abrechnung", hint: "Stattgefundene Einheiten pro Monat, auch als CSV", icon: "ReceiptText" },
     planung: {
       href: "/planung",
@@ -82,13 +83,13 @@ export function erweitertGruppen(teacher: { is_admin: number | boolean }, z: Erw
   const nimm = (...keys: string[]) => keys.map((k) => e[k]);
   if (admin)
     return [
-      { title: "Arbeit", items: nimm("schueler", "uebungen", "planung", "abrechnung", "woche", "offen", "vorbereitung", "spieleTesten", "phantomVorlage") },
+      { title: "Arbeit", items: nimm("schueler", "uebungen", "pdfHeft", "planung", "abrechnung", "woche", "offen", "vorbereitung", "spieleTesten", "phantomVorlage") },
       { title: "Verwaltung", items: nimm("lehrer", "raeume", "faecher", "lehrplan", "statistik", "datenqualitaet", "kiKosten", "biko", "bikoHeute", "feedback", "export", "import") },
       { title: "Unterricht und Material", zu: true, items: nimm("blaetter", "einheiten", "diagnose", "bibliothek", "lernpakete", "praesentationen", "material", "referenzen", "geraete", "faehigkeiten") },
       { title: "Konto", items: nimm("passwort") },
     ];
   return [
-    { title: "Arbeit", items: nimm("schueler", "uebungen", "woche", "offen", "vorbereitung", "blaetter", "geraete", "lehrer", "spieleTesten", "phantomVorlage") },
+    { title: "Arbeit", items: nimm("schueler", "uebungen", "pdfHeft", "woche", "offen", "vorbereitung", "blaetter", "geraete", "lehrer", "spieleTesten", "phantomVorlage") },
     { title: "Konto", items: nimm("passwort", "feedback") },
     {
       title: "Alles Weitere",

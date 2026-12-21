@@ -6,7 +6,8 @@
  *   nicht ein zweites Mal.
  * - Zeigt das Tablet gerade das Whiteboard, landet eine neu gesendete Übung dort und das Tablet bleibt am Whiteboard.
  */
-import { heftBeimSenden } from "./heft";
+import { heftBeimSenden, istHeft } from "./heft";
+import { pdfHeftInfo } from "./pdf-heft-info";
 import { activeLaptop } from "./laptop";
 import { parseView, showOnTablet, type Delivery } from "./live";
 import * as repo from "./repo";
@@ -39,6 +40,12 @@ export function uebungAufsWhiteboard(unitId: number, assignmentId: number): numb
   return neu.length;
 }
 
+/** Ob eine Zuweisung zu einem eigenen PDF-Heft gehört. */
+const pdfHeftZuweisung = (assignmentId: number) => {
+  const a = repo.getAssignment(assignmentId);
+  return Boolean(a && pdfHeftInfo(repo.getWorksheet(a.worksheet_id)?.settings));
+};
+
 /** Ob das Gerät der Einheit gerade das Whiteboard zeigt. */
 export const zeigtWhiteboard = (unit: Pick<UnitView, "device_view">) => parseView(unit.device_view).kind === "tafel";
 
@@ -50,8 +57,8 @@ export const zeigtWhiteboard = (unit: Pick<UnitView, "device_view">) => parseVie
 export function zeigeUebung(unit: UnitView, assignmentId: number, o: { heft?: boolean } = {}): Delivery {
   // Mathe kommt als Heft zum Schreiben mit dem Stift (lib/heft.ts), außer die Lehrkraft wählt „Lieber tippen“
   if (o.heft !== false && unit.status === "gestartet") heftBeimSenden(unit, assignmentId);
-  // der Laptop hat kein Whiteboard
-  if (unit.status === "gestartet" && zeigtWhiteboard(unit) && !activeLaptop(unit.id)) {
+  // der Laptop hat kein Whiteboard; ein eigenes PDF (lib/pdf-heft.ts) lebt von seinen Seiten und kommt immer als Heft
+  if (unit.status === "gestartet" && zeigtWhiteboard(unit) && !activeLaptop(unit.id) && !(istHeft(assignmentId) && pdfHeftZuweisung(assignmentId))) {
     uebungAufsWhiteboard(unit.id, assignmentId);
     return showOnTablet(unit, { kind: "tafel" });
   }

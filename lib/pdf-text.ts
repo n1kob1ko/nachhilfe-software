@@ -13,7 +13,8 @@ import { constants, inflateSync } from "node:zlib";
 export class PdfFehler extends Error {}
 
 /** Was das Formular bekommt, wie beim Foto (lib/textinterpretation-foto.ts textAusGelesen). */
-export type PdfGelesen = { titel: string; zeilen: string[]; seiten: number; hinweise: string[] };
+/** `seitenZeilen`: der Text je Seite, Zeile für Zeile wie gedruckt (ohne Leerzeilen und ohne das Weglassen der Zeilennummern). */
+export type PdfGelesen = { titel: string; zeilen: string[]; seiten: number; hinweise: string[]; seitenZeilen?: string[][] };
 
 const MAX_SEITEN = 40;
 const MAX_STROM = 20 * 1024 * 1024;
@@ -715,5 +716,5 @@ export function liesPdfText(buf: Buffer): PdfGelesen {
     });
     hinweise.push("Zeilennummern am Rand wurden weggelassen; die App zählt die Zeilen selbst.");
   }
-  return { titel, zeilen, seiten: Math.min(seiten.length, MAX_SEITEN), hinweise };
+  return { titel, zeilen, seiten: Math.min(seiten.length, MAX_SEITEN), hinweise, seitenZeilen: alle.map((seite) => seite.map((z) => z.text)) };
 }
