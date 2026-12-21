@@ -6,6 +6,7 @@ import { Frisch } from "@/components/Frisch";
 import { AlteAnker } from "@/components/heute/AlteAnker";
 import { SchuelerKarte } from "@/components/heute/SchuelerKarte";
 import { SchuelerWahl } from "@/components/heute/SchuelerWahl";
+import { NoteFehltListe, PruefungEintragen } from "@/components/heute/Pruefungen";
 import { TestsInSichtListe } from "@/components/heute/TestsInSicht";
 import { TodoListe } from "@/components/heute/TodoListe";
 import { Avatar } from "@/components/Art";
@@ -20,6 +21,8 @@ import { expectedSubject } from "@/lib/learning";
 import { bisBeginnLabel, zeitfenster } from "@/lib/planung/heute";
 import { ZEITZONE, wienerDatum, wienerMinuten } from "@/lib/planung/zeit";
 import * as repo from "@/lib/repo";
+import { fachNamen } from "@/lib/faecher";
+import { noteFehlt, schnellSchueler } from "@/lib/pruefung-schnell";
 import { offeneAbschluesse } from "@/lib/situation";
 import { SICHT_TAGE, testsInSicht } from "@/lib/testplan";
 import { listUnits, platzFuerEinheit, runningUnits } from "@/lib/units";
@@ -101,6 +104,7 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
   const woche = meineWoche(teacher.id, now);
   const fortschritt = schuelerFortschritt(teacher.id, now.getTime());
   const tests = testsInSicht(teacher.id, now);
+  const noten = noteFehlt(teacher.id, now);
   // das Tagesbriefing von Biko (lib/biko.ts), nur für die Verwaltung und nur wenn es für heute fertig ist
   const biko = bikoFuer(teacher) ? briefingHeute(teacher.id, now) : null;
   // Teil des Morgen-Briefings (niko 14.12.2026, Biko Punkt 4): wer seit gestern zu Hause geübt hat, ohne KI
@@ -239,12 +243,30 @@ export default async function HeutePage({ searchParams }: { searchParams: Promis
           )}
         </Karte>
 
-        {/* Tests in den nächsten 14 Tagen (lib/testplan.ts): mit Ampel je Thema und den Einheiten, die noch bleiben */}
-        {tests.length > 0 && (
-          <Karte id="tests" titel={`Tests in den nächsten ${SICHT_TAGE} Tagen`} className="md:col-span-2 xl:col-span-3" testid="heute-tests">
-            <TestsInSichtListe tests={tests} />
-          </Karte>
-        )}
+        {/* Prüfungen (niko 21.12.2026: direkt am Dashboard eintragen): „Prüfung eintragen“, „Note fehlt“ für vorbei ohne
+            Ergebnis (lib/pruefung-schnell.ts) und die Tests der nächsten 14 Tage mit Ampel (lib/testplan.ts) */}
+        <Karte
+          id="tests"
+          titel="Prüfungen"
+          className="md:col-span-2 xl:col-span-3"
+          testid="heute-tests"
+          action={<PruefungEintragen schueler={schnellSchueler(teacher.id, now)} faecher={fachNamen()} heute={wienerDatum(now)} />}
+        >
+          {noten.length > 0 && (
+            <div className="mb-4" data-testid="heute-note-fehlt">
+              <h3 className="mb-2 text-[14px] font-semibold text-amber">Note fehlt</h3>
+              <NoteFehltListe punkte={noten} heute={wienerDatum(now)} />
+            </div>
+          )}
+          {tests.length > 0 ? (
+            <>
+              <h3 className="mb-2 text-[14px] font-semibold text-ink-2">In den nächsten {SICHT_TAGE} Tagen</h3>
+              <TestsInSichtListe tests={tests} />
+            </>
+          ) : (
+            <p className="text-[15px] text-ink-2">In den nächsten {SICHT_TAGE} Tagen steht keine Prüfung an.</p>
+          )}
+        </Karte>
 
         {biko?.status === "fertig" && (
           <Karte
