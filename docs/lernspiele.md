@@ -1318,8 +1318,12 @@ den schüler kann ich das wo anlegen?“. Für jeden Stoff, den die fertigen Spi
   wort und muss es auf latein schreiben“): eine eigene Zeile `Immer selbst schreiben` im Text (am besten ganz oben)
   macht jede Auswahl-Karte des Satzes zur Schreib-Karte, auch ohne „Schwer“ und auch wenn sie beim letzten Mal falsch
   war (`SpielKarte.immerSchreiben`, angewandt in `mitSchreiben`). Die falschen Antworten bleiben nötig: sie zählen nie
-  als Tippfehler. Karten, die sich nicht schreiben lassen (Antwort mit `/`, `()`, `?` am Ende, Ziffern, über 30
+  als Tippfehler. Karten, die sich nicht schreiben lassen (Antwort mit `/`, `()`, `?` am Ende, Ziffern, über 48
   Zeichen), kommen weiter mit Auswahl; die Vorschau nennt sie. Im Torlauf wird nie geschrieben.
+  **Stammformen** (niko 2026-12-22, „bei Victoria wegen Latein nur Stammformen“): in solchen Sätzen darf die Antwort
+  bis 48 Zeichen und 8 Wörter lang sein (`SCHREIB_MAX_IMMER`). Hat die Antwort einen Beistrich („portare, porto,
+  portavi“, „bonus, a, um“), wird jede Form genau geprüft (`formenGlatt`): Beistrich, Schrägstrich und Leerzeichen
+  zählen gleich, Betonungszeichen (á, ā) nicht, Tippfehler gibt es nicht, die Reihenfolge zählt.
 - **Lernzettel** (dieselbe Bitte: „damit er das lernen kann und dann selbst die fragen beantworten muss“): im Editor
   unter den Karten ein zweites Feld „Lernzettel zum Lesen vor dem Quiz“ (`spielkarten.lernzettel`, Regeln in
   lib/spielkarten-lernzettel.ts: `#`/`##` Überschriften, `-` und `1.` Punkte, `Merke:`/`Tipp:`/`Test-Tipp:` als Kasten,
