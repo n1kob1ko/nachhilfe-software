@@ -2,7 +2,7 @@
 
 import { Check, Lightbulb, PenLine } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { pruefeKarte, SCHREIB_MAX, schreibAnfang, type SchreibErgebnis } from "@/lib/antwort-schreiben";
+import { pruefeKarte, SCHREIB_MAX, SCHREIB_MAX_IMMER, schreibAnfang, type SchreibErgebnis } from "@/lib/antwort-schreiben";
 import type { SpielArt, SpielKarte } from "@/lib/lernspiele-typen";
 import { eingesetzt, gesetzt, KartenInhalt, type Stand } from "./KartenInhalt";
 import { Funken, vibriere } from "./SpielTeile";
@@ -128,7 +128,7 @@ export function SchreibFeld({
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="done"
-            maxLength={SCHREIB_MAX + 10}
+            maxLength={(karte.immerSchreiben ? SCHREIB_MAX_IMMER : SCHREIB_MAX) + 10}
             data-testid="schreib-feld"
           />
           {!stand && (

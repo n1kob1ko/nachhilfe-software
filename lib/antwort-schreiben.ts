@@ -55,6 +55,8 @@ export const schreibEnglisch = (art: SpielArt) => SPIELE[art]?.englisch ?? false
 
 /** So lang darf eine Antwort zum Schreiben sein. */
 export const SCHREIB_MAX = 30;
+/** Bei Spielkarten mit „Immer selbst schreiben“ (so lang wie eine Antwort dort sein darf, lib/spielkarten-text.ts). */
+export const SCHREIB_MAX_IMMER = 48;
 
 const woerter = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 /** Fragen, auf die es mehrere richtige Antworten gäbe, wenn die Auswahl fehlt („Welcher Buchstabe ist ein Selbstlaut?“). */
@@ -86,7 +88,9 @@ export function schreibForm(art: SpielArt, karte: SpielKarte): Extract<SpielForm
   const r = karte.richtig.trim();
   if (!r || r.includes(REIHE_TRENNER) || !karte.faecher.includes(karte.richtig)) return null;
   if (art === "quizmathe") return karte.mathe && karte.mitte === undefined && quizZahl(karte) ? "tippen" : null;
-  if (karte.mathe || r.length > SCHREIB_MAX || woerter(r) > 3 || /[.?!…]$/.test(r) || /\d/.test(r)) return null;
+  // „Immer selbst schreiben“: die Lehrkraft will es so, auch Stammformen („portare, porto, portavi“)
+  const [laenge, worte] = karte.immerSchreiben ? [SCHREIB_MAX_IMMER, 8] : [SCHREIB_MAX, 3];
+  if (karte.mathe || r.length > laenge || woerter(r) > worte || /[.?!…]$/.test(r) || /\d/.test(r)) return null;
   // ein markierter Teil im Satz: nur bei den Stilmitteln ist die Antwort ein Name, sonst wird nach dem Teil gefragt
   if (karte.mitte !== undefined && art !== "stilmittel") return null;
   switch (art) {
@@ -179,8 +183,12 @@ export function abstand(a: string, b: string): number {
  * Stimmt das Geschriebene? `richtig`: die Antwort (und `auch`: andere, die ebenso stimmen). `falsche`: die falschen
  * Antworten der Karte, die nie als Tippfehler durchgehen. `streng`: nur Groß/klein, Leerzeichen und Apostrophe sind egal.
  */
-export function pruefeSchreiben(eingabe: string, richtig: string, o: { auch?: string[]; falsche?: string[]; streng?: boolean; englisch?: boolean } = {}): SchreibErgebnis {
+export function pruefeSchreiben(eingabe: string, richtig: string, o: { auch?: string[]; falsche?: string[]; streng?: boolean; englisch?: boolean; formen?: boolean } = {}): SchreibErgebnis {
   const en = !!o.englisch;
+  if (o.formen) {
+    const e = formenGlatt(eingabe);
+    return e && [richtig, ...(o.auch ?? [])].some((g) => formenGlatt(g) === e) ? "richtig" : "falsch";
+  }
   const glatt = schreibGlatt(eingabe, en);
   if (!glatt) return "falsch";
   const gut = [richtig, ...(o.auch ?? [])];
@@ -208,6 +216,23 @@ export function pruefeSchreiben(eingabe: string, richtig: string, o: { auch?: st
   return "fast";
 }
 
+/**
+ * Formen einer Liste („portare, porto, portavi“, „bonus, a, um“) für den Vergleich: klein, ohne Betonungszeichen
+ * (á, ā; Umlaute bleiben), Beistrich, Schrägstrich und Leerzeichen zählen gleich. Keine Tippfehler: bei Stammformen ist
+ * der Buchstabe der Fehler („portai“ statt „portavi“).
+ */
+export function formenGlatt(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300\u0301\u0304\u0306]/g, "")
+    .normalize("NFC")
+    .toLocaleLowerCase("de-AT")
+    .replace(/[.!?;:]+$/, "")
+    .split(/[\s,/]+/)
+    .filter(Boolean)
+    .join(",");
+}
+
 /** Prüft das Geschriebene für eine Karte dieses Spiels. */
 export function pruefeKarte(art: SpielArt, karte: SpielKarte, eingabe: string): SchreibErgebnis {
   return pruefeSchreiben(eingabe, karte.einsatz && art !== "fehler" ? karte.einsatz : karte.richtig, {
@@ -215,6 +240,8 @@ export function pruefeKarte(art: SpielArt, karte: SpielKarte, eingabe: string): 
     falsche: karte.faecher.filter((f) => f !== karte.richtig),
     streng: schreibStreng(art),
     englisch: schreibEnglisch(art),
+    // Spielkarten „Immer selbst schreiben“ mit mehreren Formen: jede Form genau
+    formen: !!karte.immerSchreiben && karte.richtig.includes(","),
   });
 }
 

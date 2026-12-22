@@ -189,7 +189,8 @@ test("Spielkarten „Immer selbst schreiben“: jede schreibbare Karte wird gesc
   assert.deepEqual(g.hinweise.map((h) => h.zeile), [5, 6]);
   const karten = g.karten.map((k) => t.alsSpielKarte(k, "stoff.eigen"));
   assert.deepEqual(s.mitSchreiben("stoff", karten, { schreiben: new Set() }).map((x) => x.form), ["schreiben", "schreiben", "kacheln", "wischen"]);
-  assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bonus/a/um"), "fast", "Schrägstriche statt Beistriche: nur die Schreibung");
+  assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bonus/a/um"), "richtig", "Schrägstriche statt Beistriche zählen gleich");
+  assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bonus"), "falsch", "alle Formen");
   assert.equal(s.pruefeKarte("stoff", { ...karten[1], form: "schreiben" }, "bene"), "falsch");
   // ohne die Zeile: wie bisher nur mit Schwer
   const ohne = t.leseKarten("der Freund = amicus | amica | amat").karten.map((k) => t.alsSpielKarte(k, "stoff.eigen"));
@@ -210,4 +211,21 @@ test("Spielkarten „Immer selbst schreiben“ in der Runde: geschrieben ohne Sc
   assert.ok(b.karten.every((k) => k.form === "schreiben"), "auch nach einem Fehler");
   const t = sp.starteRunde(student, "stoff", { rng: rng(13), endlos: "neu", tor: true });
   assert.ok(t.karten.every((k) => k.form !== "schreiben"), "Torlauf: Tore");
+});
+
+test("Spielkarten „Immer selbst schreiben“ mit Stammformen: lange Antwort wird geschrieben, jede Form genau", async () => {
+  const s = await import("./antwort-schreiben");
+  const t = await import("./spielkarten-text");
+  const g = t.leseKarten("Immer selbst schreiben\nerbauen = aedificare, aedifico, aedificavi | portare, porto, portavi | regnare, regno, regnavi\nKrieg führen = bellum gerere, gero, gessi | legere, lego, legi | rapere, rapio, rapui\nnicht nur – sondern auch = non solum – sed etiam | saepe | non");
+  assert.deepEqual(g.hinweise.filter((h) => h.zeile > 0), [], "alle zum Schreiben, auch über 30 Zeichen und vier Wörter");
+  const [a, b] = g.karten.map((k) => ({ ...t.alsSpielKarte(k, "stoff.eigen"), form: "schreiben" as const }));
+  assert.equal(s.pruefeKarte("stoff", a, "aedificare aedifico aedificavi"), "richtig");
+  assert.equal(s.pruefeKarte("stoff", a, "Aedificáre, aedifico, aedificāvi."), "richtig", "Betonungszeichen und Punkt zählen nicht");
+  assert.equal(s.pruefeKarte("stoff", a, "aedificare"), "falsch", "nur der Infinitiv reicht nicht");
+  assert.equal(s.pruefeKarte("stoff", a, "aedificare, aedifico, aedificai"), "falsch", "kein Tippfehler bei Stammformen");
+  assert.equal(s.pruefeKarte("stoff", a, "aedifico, aedificare, aedificavi"), "falsch", "Reihenfolge zählt");
+  assert.equal(s.pruefeKarte("stoff", b, "bellum gerere, gero, gessi"), "richtig");
+  // ohne „Immer selbst schreiben“ bleibt die alte Grenze (30 Zeichen, 3 Wörter)
+  const ohne = t.alsSpielKarte(t.leseKarten("erbauen = aedificare, aedifico, aedificavi | portare | regnare").karten[0], "stoff.eigen");
+  assert.equal(s.schreibForm("stoff", ohne), null);
 });
