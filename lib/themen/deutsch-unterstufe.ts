@@ -336,6 +336,20 @@ const BEREICHE: Bereich[] = [
           "Im Gliedsatz das Verb an die zweite Stelle gesetzt (…, weil es ist kalt.)",
         ],
       },
+      {
+        id: "deutsch.satz.adverbialsaetze",
+        name: "Adverbialsätze: Zeit, Grund, Bedingung, Gegengrund, Zweck, Folge, Art und Weise, Ort",
+        suchwoerter: ["Adverbialsatz", "Gliedsatzarten", "Umstandssätze", "Temporalsatz", "Kausalsatz", "Konditionalsatz", "Konzessivsatz", "Finalsatz", "Konsekutivsatz", "Modalsatz", "Lokalsatz"],
+        stufen: [7, 9],
+        erklaerung:
+          "Ein Adverbialsatz ist ein Gliedsatz, der einen Umstand nennt. Man bestimmt ihn mit Frage und Bindewort: Temporalsatz (Wann? als, nachdem), Kausalsatz (Warum? weil, da), Konditionalsatz (Bedingung: wenn, falls), Konzessivsatz (Gegengrund: obwohl), Finalsatz (Wozu? damit), Konsekutivsatz (Folge: sodass), Modalsatz (Wie? indem), Lokalsatz (Wo? wo). Beispiel: Obwohl es regnete, gingen wir hinaus.",
+        fehler: [
+          "Zweck und Folge verwechselt (…, damit er gewinnt: Absicht; …, sodass er gewann: Folge)",
+          "Grund und Gegengrund verwechselt (obwohl als Kausalsatz bestimmt)",
+          "„wenn“ immer als Bedingung bestimmt (Immer wenn es donnert, …: Zeit)",
+          "Einen Objekt- oder Relativsatz für einen Adverbialsatz gehalten (Ich weiß, wann er kommt. Die Zeit, als wir klein waren.)",
+        ],
+      },
     ],
   },
   {
@@ -956,6 +970,8 @@ const VORAUSSETZUNGEN: [string, string][] = [
   ["deutsch.satz.adverbiale", "deutsch.vs.sprache.satzglieder"],
   ["deutsch.satz.attribute", "deutsch.satz.satzglieder"],
   ["deutsch.satz.satzreihe-gefuege", "deutsch.satz.hauptsatz-gliedsatz"],
+  ["deutsch.satz.adverbialsaetze", "deutsch.satz.satzreihe-gefuege"],
+  ["deutsch.satz.adverbialsaetze", "deutsch.satz.adverbiale"],
   ["deutsch.text.lesestrategien", "deutsch.vs.lesen.verstehen"],
   ["deutsch.literatur.ballade", "deutsch.literatur.gedicht"],
   ["deutsch.schreiben.erzaehlung", "deutsch.vs.schreiben.erzaehlen"],

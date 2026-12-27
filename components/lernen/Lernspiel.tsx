@@ -2040,6 +2040,7 @@ const VORSCHAU: Record<SpielArt, string[]> = {
   deklination: ["-e", "-en", "-er", "-es", "-em"],
   faelle: ["Nominativ", "Genitiv", "Dativ", "Akkusativ"],
   dasart: ["Artikel", "Relativpronomen", "dass"],
+  adverbial: ["Kausalsatz", "Finalsatz", "Temporalsatz"],
   dasdass: ["das", "dass"],
   satzteile: ["Hauptsatz", "Gliedsatz"],
   perfekt: ["haben", "sein"],
