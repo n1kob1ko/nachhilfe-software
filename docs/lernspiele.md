@@ -1141,6 +1141,30 @@ ohne KI. Das alte Spiel „das oder dass“ (`dasdass`, nur einsetzen, Sätze au
   deutsch.wortarten.bestimmen.pronomen bringt es auch. Zum Üben in Deutsch ab der 5. Schulstufe, vor „das oder dass“.
   Kein Selbstschreiben (die Antworten sind feste Wörter).
 
+## Adverbialsätze erkennen (Deutsch, ab der 3. Klasse)
+
+niko 2026-12-27: „adverbialsätze erkenneen als spiel“, dazu „kein Adversativsatz“. Spiel `adverbial`
+(lib/adverbialsaetze.ts), ohne KI, Fähigkeit deutsch.satz.adverbialsaetze (neu in lib/themen/deutsch-unterstufe.ts,
+Satzlehre, 7. bis 9. Schulstufe, mit Quizfragen in lib/quiz/deutsch-unterstufe.ts).
+
+- **Karte**: ein Satzgefüge, der Gliedsatz ist markiert (`mitte`), darüber „Welcher Adverbialsatz ist markiert?“,
+  darunter Kacheln in fester Reihenfolge: Temporalsatz, Kausalsatz, Konditionalsatz, Konzessivsatz, Finalsatz,
+  Konsekutivsatz, Modalsatz, Lokalsatz, ab Stufe 3 „kein Adverbialsatz“. Höchstens sechs Kacheln: die richtige, was
+  man mit ihr verwechselt (Zweck und Folge, Grund und Gegengrund, Zeit und Bedingung), der Rest fest je Satz.
+- **Regel nach einem Fehler**: das Bindewort, was es nennt, die Frage und die Art: „„weil“ nennt den Grund (Warum?):
+  Kausalsatz (Grund).“ Bei „wenn“ als Bedingung die Probe „falls“, bei „um … zu“ und „ohne … zu“ der Satz zur
+  Infinitivgruppe. Eine Zeile kann hinter ` || ` einen eigenen Satz mitbringen (für die Fallen).
+- **Kein Adversativsatz** (niko): „während“ steht nur für die Zeit, „wohingegen“ kommt nicht vor; der Test prüft das.
+- **Sätze** in `ADVERBIAL_SAETZE` (120 Zeilen, 126 Gliedsätze): `Wir bleiben drinnen, [weil es regnet]{k}.` mit t, k,
+  b (Bedingung), z (Gegengrund), f, o, m, l und n:o / n:s / n:a,Nomen (Objekt-, Subjekt-, Attributsatz).
+- **Stufen**: 0 Zeit, Grund, Bedingung (drei Kacheln); 1 dazu Gegengrund, Zweck, Folge (sechs Kacheln); 2 Art und
+  Weise, Ort, „um … zu“, „ohne … zu“, eingeschobene Gliedsätze, zwei in einem Satz; 3 Fallen: „immer wenn“, „als ob“,
+  Zweck oder Folge, „die Zeit, als …“, „Ich frage mich, warum …“. Ein Satz kommt einmal je Runde (`gruppe`).
+- **Stoff**: deutsch.satz.adverbialsaetze (Suchwörter Adverbialsatz, Gliedsatzarten, Kausalsatz …) bringt dieses
+  Spiel zuerst, dann „Hauptsatz oder Gliedsatz“ und das Quiz. Zum Üben in Deutsch ab der 7. Schulstufe, nach
+  „Hauptsatz oder Gliedsatz“. Kein Selbstschreiben (die Antworten sind feste Namen). Wie jedes Kachelspiel auch als
+  Endlos, Blockwerk, Funkelfeld, Torlauf und im Duell.
+
 ## Wortarten und „ich gehe, du gehst“ (Volksschule)
 
 niko 2026-11-25: „spiel für volksschule wortarten bestimmen. also verben adjektive nomen und ein weiteres spiel mit
