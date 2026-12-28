@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlattDokument } from "@/components/arbeitsblatt/Mappe";
 import { MappeSettings } from "@/components/arbeitsblatt/MappeSettings";
+import { PdfSeiten } from "@/components/arbeitsblatt/PdfSeiten";
 import { PageStyle } from "@/components/arbeitsblatt/Sheet";
 import { requireTeacher } from "@/lib/auth";
 import { blattFuerZuweisung, blattTitel } from "@/lib/blatt-druck";
+import { getHeft, pdfFeldId } from "@/lib/heft";
 import { BLATT_STANDARD, leseMappeOptionen } from "@/lib/mappe-druck";
+import { pdfHeftInfo } from "@/lib/pdf-heft-info";
+import * as repo from "@/lib/repo";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -24,6 +28,14 @@ export default async function AusgefuelltesBlattPage({ params, searchParams }: P
   const defaultTitle = blattTitel(b);
   const o = leseMappeOptionen(await searchParams, defaultTitle, BLATT_STANDARD);
   const u = b.uebung;
+  const back = { href: `/schueler/${b.student.id}/ergebnis/${b.assignment.id}`, label: "Zum Ergebnis" };
+  // eigenes PDF als Heft (lib/pdf-heft.ts): die echten Seiten mit dem, was der Schüler mit dem Stift darauf geschrieben hat
+  const pdf = pdfHeftInfo(repo.getWorksheet(b.assignment.worksheet_id)?.settings);
+  if (pdf) {
+    const heft = getHeft(b.assignment.id);
+    const felder = pdf.seiten.map((_, i) => heft?.felder.find((f) => f.taskId === pdfFeldId(i)) ?? null);
+    return <PdfSeiten worksheetId={b.assignment.worksheet_id} info={pdf} titel={defaultTitle} back={back} felder={felder} ueberschrift="Ausgefülltes Blatt drucken" />;
+  }
   return (
     <div className="ab-screen">
       <PageStyle o={o} />
@@ -31,7 +43,7 @@ export default async function AusgefuelltesBlattPage({ params, searchParams }: P
         options={o}
         defaultTitle={defaultTitle}
         path={`/arbeitsblatt/zuweisung/${b.assignment.id}`}
-        back={{ href: `/schueler/${b.student.id}/ergebnis/${b.assignment.id}`, label: "Zum Ergebnis" }}
+        back={back}
         inhalt={{ uebungen: 1, aufgaben: u.bearbeitet, offen: u.aufgaben.length - u.bearbeitet, texte: 0, tafel: 0 }}
         standard={BLATT_STANDARD}
         ueberschrift="Ausgefülltes Blatt drucken"

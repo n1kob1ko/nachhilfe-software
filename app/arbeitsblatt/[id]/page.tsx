@@ -1,9 +1,11 @@
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag } from "@/lib/uebungsheft-ansicht";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PdfSeiten } from "@/components/arbeitsblatt/PdfSeiten";
 import { SheetPage } from "@/components/arbeitsblatt/SheetPage";
 import { buildSheet, readOptions } from "@/lib/arbeitsblatt";
 import { requireTeacher } from "@/lib/auth";
+import { pdfHeftInfo } from "@/lib/pdf-heft-info";
 import { blattDaten } from "@/lib/probeschularbeit";
 import * as repo from "@/lib/repo";
 import { klassenLabel, stufeLabel } from "@/lib/school";
@@ -91,6 +93,9 @@ export default async function WorksheetSheetPage({
     : w.kind === "bibliothek"
       ? { href: `/uebungen/bibliothek/${w.id}`, label: "Aufgabenbibliothek" }
       : { href: `/uebungen/${w.id}`, label: "Zur Übung" };
+  // eigenes PDF als Heft (lib/pdf-heft.ts): gedruckt werden die echten Seiten, nicht die aus dem Text gelesenen Aufgaben
+  const pdf = pdfHeftInfo(w.settings);
+  if (pdf) return <PdfSeiten worksheetId={w.id} info={pdf} titel={title} back={back} />;
   return (
     <SheetPage
       doc={doc}

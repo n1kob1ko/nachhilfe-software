@@ -1189,3 +1189,55 @@
 .ab-schluessel th {
   font-weight: 600;
 }
+
+/* ---------- eigenes PDF als Heft (components/arbeitsblatt/PdfSeiten.tsx): die echten Seiten, randlos ---------- */
+.ab-pdf-seite {
+  position: relative;
+  box-sizing: border-box;
+  width: 210mm;
+  margin: 0 auto 8mm;
+  background: #fff;
+  overflow: hidden;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 12px 32px -16px rgba(0, 0, 0, 0.25);
+}
+.ab-pdf-seite > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ab-pdf-schrift {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ab-pdf-weiter {
+  background-color: #fff;
+  background-image:
+    linear-gradient(#dfe6f1 1px, transparent 1px),
+    linear-gradient(90deg, #dfe6f1 1px, transparent 1px);
+  background-size: 5mm 5mm;
+}
+.ab-pdf-weiter-titel {
+  position: absolute;
+  top: 3mm;
+  left: 5mm;
+  margin: 0;
+  font: 9pt sans-serif;
+  color: #666;
+}
+@media print {
+  /* einen Hauch schmaler als das Blatt: sonst rundet der Drucker die Seite über A4 hinaus und hängt je ein leeres Blatt an */
+  .ab-pdf-seite {
+    width: 208mm;
+    margin: 0 auto;
+    box-shadow: none;
+    break-after: page;
+    break-inside: avoid;
+  }
+  .ab-preview > .contents:last-child > .ab-pdf-seite:last-child {
+    break-after: auto;
+  }
+}

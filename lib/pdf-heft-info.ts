@@ -36,3 +36,6 @@ export function pngGroesse(b: Buffer): { b: number; h: number } | null {
   if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.subarray(12, 16).toString("latin1") !== "IHDR") return null;
   return { b: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
+
+/** Eine Seite (0 = erste) für die Lehrkraft (app/material/pdf-heft/[id]/seite/[n]): Vorschau der Übung und Ausdruck. */
+export const lehrerSeitenUrl = (worksheetId: number, i: number) => `/material/pdf-heft/${worksheetId}/seite/${i + 1}`;
