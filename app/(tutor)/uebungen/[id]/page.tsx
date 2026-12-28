@@ -30,6 +30,7 @@ import { requireTeacher } from "@/lib/auth";
 import { klassenLabel, stufeLabel } from "@/lib/school";
 import { GAP } from "@/lib/tasks";
 import { heftInfo } from "@/lib/uebungsheft-ansicht";
+import { lehrerSeitenUrl, pdfHeftInfo } from "@/lib/pdf-heft-info";
 import { HeftAbschnitt, HeftKontrolle, HeftVorweg } from "@/components/HeftAbschnitt";
 import { wordRange } from "@/lib/textinterpretation";
 import { shortNames } from "@/lib/vornamen";
@@ -50,6 +51,8 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   const students = repo.listStudents().map(({ id, name }) => ({ id, name }));
   const draft = w.status === "entwurf";
   const heft = heftInfo(w.settings);
+  // eigenes PDF als Heft (lib/pdf-heft.ts): am Tablet stehen die echten Seiten, die Aufgaben unten braucht nur die KI zum Prüfen
+  const pdf = pdfHeftInfo(w.settings);
   const editable = repo.worksheetAttemptCount(w.id) === 0;
   // drafts are checked with solutions in view; printed sheets usually without
   const showSolutions = sp.loesungen ? sp.loesungen !== "0" : true;
@@ -344,11 +347,34 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
             <Link href={`/arbeitsblatt/${w.id}`} className="btn btn-secondary">
               <Printer size={15} aria-hidden /> PDF / Drucken
             </Link>
-            <span className="text-[13px] text-ink-3">{probe ? "Als A4 mit Punkten und Notenschlüssel" : "Als A4-Arbeitsblatt, mit oder ohne Lösungen"}</span>
+            <span className="text-[13px] text-ink-3">{pdf ? "Die Seiten deines PDFs, genau wie am Tablet" : probe ? "Als A4 mit Punkten und Notenschlüssel" : "Als A4-Arbeitsblatt, mit oder ohne Lösungen"}</span>
           </div>
         )}
-        {tasks.length > 1 && !tasks.some((t) => t.type === "reading") && <BlattWahl worksheetId={w.id} an={alsBlatt(w.settings)} />}
+        {!pdf && tasks.length > 1 && !tasks.some((t) => t.type === "reading") && <BlattWahl worksheetId={w.id} an={alsBlatt(w.settings)} />}
       </section>
+
+      {pdf && (
+        <section className="no-print mb-8" aria-label="Seiten am Tablet" data-testid="pdf-heft-seiten">
+          <h2 className="mb-1 text-[18px] font-semibold">So sieht es am Tablet aus</h2>
+          <p className="mb-3 max-w-[80ch] text-[14px] text-ink-2">
+            Dein PDF, Seite für Seite. Der Schüler schreibt mit dem Stift direkt darauf.
+            {pdf.loesungAb ? ` Die Lösungen ab Seite ${pdf.loesungAb} bleiben bei dir.` : ""}
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {pdf.seiten.map((_, i) => (
+              <Link key={i} href={`/arbeitsblatt/${w.id}`} className="block overflow-hidden rounded-xl border border-line bg-white shadow-sm" aria-label={`Seite ${i + 1}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- die Seite ist schon ein fertiges Bild */}
+                <img src={lehrerSeitenUrl(w.id, i)} alt={`Seite ${i + 1}`} loading="lazy" className="block w-full" />
+              </Link>
+            ))}
+          </div>
+          <h2 className="mt-8 mb-1 text-[18px] font-semibold">Aufgaben zum Prüfen</h2>
+          <p className="max-w-[80ch] text-[14px] text-ink-2">
+            So hat die App die Aufgaben aus deinem PDF gelesen. Der Schüler sieht diese Liste nicht. Beim „Fertig“ liest die KI die Seiten mit der
+            Handschrift und ordnet sie diesen Aufgaben zu.
+          </p>
+        </section>
+      )}
 
       {!editable && (
         <p className="no-print mb-6 max-w-[80ch] text-[14px] text-ink-2">
