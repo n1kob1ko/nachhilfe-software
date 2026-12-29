@@ -9,6 +9,7 @@ import { blattFuerZuweisung, blattTitel } from "@/lib/blatt-druck";
 import { getHeft, pdfFeldId } from "@/lib/heft";
 import { BLATT_STANDARD, leseMappeOptionen } from "@/lib/mappe-druck";
 import { pdfHeftInfo } from "@/lib/pdf-heft-info";
+import { punkteText } from "@/lib/probeschularbeit-regeln";
 import * as repo from "@/lib/repo";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -34,7 +35,11 @@ export default async function AusgefuelltesBlattPage({ params, searchParams }: P
   if (pdf) {
     const heft = getHeft(b.assignment.id);
     const felder = pdf.seiten.map((_, i) => heft?.felder.find((f) => f.taskId === pdfFeldId(i)) ?? null);
-    return <PdfSeiten worksheetId={b.assignment.worksheet_id} info={pdf} titel={defaultTitle} back={back} felder={felder} ueberschrift="Ausgefülltes Blatt drucken" />;
+    // nach dem Prüfen: die rote Korrektur am Rand und die Punkte oben, wie am Tablet
+    const marken = heft?.status === "geprueft" ? heft.aufgaben.flatMap((a) => (a.marke ? [a.marke] : [])) : [];
+    const e = heft?.status === "geprueft" ? heft.pdf?.ergebnis : undefined;
+    const summe = e ? `${punkteText(e.erreicht)} / ${punkteText(e.gesamt)} P${e.note ? ` · ${e.note}` : ""}` : undefined;
+    return <PdfSeiten worksheetId={b.assignment.worksheet_id} info={pdf} titel={defaultTitle} back={back} felder={felder} ueberschrift="Ausgefülltes Blatt drucken" marken={marken} summe={summe} />;
   }
   return (
     <div className="ab-screen">

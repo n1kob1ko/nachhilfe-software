@@ -21,6 +21,7 @@ import { saveUpload } from "./materials";
 import { activeLaptop } from "./laptop";
 import { gelesenerWeg, lesungDerArbeit, liesPapier, papierTor, speicherePapier, type GelesenerWeg } from "./papier-einheit";
 import { pdfHeftInfo, seitenHoehe } from "./pdf-heft-info";
+import { ergebnis } from "./probeschularbeit";
 import * as repo from "./repo";
 import { getUnit, touchUnit } from "./units";
 import { abschnitte, auftragVon, heftInfo, ohneAuftrag, type Abschnitt } from "./uebungsheft-ansicht";
@@ -46,7 +47,8 @@ const MAX_SEITE_BYTES = 4 * 1024 * 1024;
 /** Ein Strich: x und y abwechselnd, in Heft-Einheiten. */
 export type Strich = number[];
 /** `ms`: wie lange an dieser Aufgabe geschrieben und überlegt wurde (das Tablet zählt mit); `radiert`: wie oft etwas wegradiert wurde. */
-export type HeftFeld = { taskId: number; hoehe: number; striche: Strich[]; ms?: number; radiert?: number };
+/** `alt`: in der Verbesserung eines PDF-Hefts die ersten so vielen Striche, die schon geprüft sind (bleiben blau, radieren geht nicht). */
+export type HeftFeld = { taskId: number; hoehe: number; striche: Strich[]; ms?: number; radiert?: number; alt?: number };
 export type HeftStatus = "schreibt" | "pruefen" | "geprueft" | "fehler";
 export type HeftUrteil = "richtig" | "teilweise" | "falsch" | "offen";
 /** `abschnitt`: beim Übungsheft zu den Fehlern (lib/uebungsheft.ts) der Teil (Merke) und die Übung vor ihrer ersten Aufgabe. */
@@ -55,7 +57,9 @@ export type HeftUrteil = "richtig" | "teilweise" | "falsch" | "offen";
  * `vorlage`: Funktion zeichnen (lib/zeichnen.ts): Wertetabelle, Koordinatensystem und Schreibzeilen, die im Feld unter den Strichen
  * liegen (nichts von der Lösung). `hinweis`: nach dem Prüfen ein Satz dazu, was am Graphen oder an der Antwort nicht gepasst hat.
  */
-export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null; weg?: GelesenerWeg | null; vorlage?: Vorlage; hinweis?: string };
+/** `marke`: im PDF-Heft nach dem Prüfen die rote Korrektur am Rand der Seite (Seite 0 = erste, y in Heft-Einheiten), z. B. „✓ 3/3“. */
+export type HeftMarke = { seite: number; y: number; text: string };
+export type HeftAufgabe = { taskId: number; nr: string; text: string; urteil: HeftUrteil | null; abschnitt?: Abschnitt | null; weg?: GelesenerWeg | null; vorlage?: Vorlage; hinweis?: string; marke?: HeftMarke; punkte?: { erreicht: number | null; max: number } };
 export type Heft = {
   assignmentId: number;
   unitId: number | null;
@@ -76,7 +80,20 @@ export type Heft = {
    * Eigenes PDF als Heft (lib/pdf-heft.ts): je Seite des PDFs ein Feld (`felder[i].taskId` = -(i + 1)), darunter das Bild der Seite.
    * Die Aufgaben stehen nur auf den Seiten; `aufgaben` trägt ihre Nummern und nach dem Prüfen ihr Ergebnis.
    */
-  pdf?: { seiten: { url: string; hoehe: number }[] };
+  pdf?: PdfHeftAnsicht;
+};
+
+/**
+ * Eigenes PDF am Tablet: die Seiten; `runde` 2 = Verbesserung (neue Striche grün); `verbessern`: der Knopf „Verbessern“ geht
+ * (geprüft, keine Probe-Schularbeit, etwas falsch, noch nicht verbessert); `test`: als Probe-Schularbeit gesendet;
+ * `ergebnis`: Punkte und Note, wenn das Blatt Punkte hat.
+ */
+export type PdfHeftAnsicht = {
+  seiten: { url: string; hoehe: number }[];
+  runde?: number;
+  verbessern?: boolean;
+  test?: boolean;
+  ergebnis?: { erreicht: number; gesamt: number; note: string | null };
 };
 
 /** Das Feld der Seite i (0 = erste) eines PDF-Hefts: negative Schlüssel, damit sie nie eine Aufgabe treffen. */
@@ -84,7 +101,7 @@ export const pdfFeldId = (i: number) => -(i + 1);
 /** Die Adresse des Bildes der Seite i (0 = erste) eines PDF-Hefts: nur für das Tablet der Einheit und ihre Lehrkraft. */
 export const pdfSeitenUrl = (assignmentId: number, i: number) => `/geraet/heft/${assignmentId}/seite/${i + 1}`;
 
-type Row = { assignment_id: number; unit_id: number | null; student_id: number; felder: string; version: number; status: HeftStatus; grund: string; material_ids: string; papier_id: number | null };
+type Row = { assignment_id: number; unit_id: number | null; student_id: number; felder: string; version: number; status: HeftStatus; grund: string; material_ids: string; papier_id: number | null; runde?: number };
 
 /** Ob gerade eine Übung als Heft gehen kann: nur mit KI, die Bilder liest (sonst prüft niemand die Seiten). */
 export function heftMoeglich(studentId: number): boolean {
@@ -204,6 +221,22 @@ function ohneVorname(titel: string, studentId: number) {
   return vorname && titel.startsWith(`${vorname} – `) ? titel.slice(vorname.length + 3) : titel;
 }
 
+/** Die Punkte einer Aufgabe nach ihrer letzten endgültigen Antwort: richtig alle, teilweise die Teilpunkte (sonst die Hälfte), sonst 0; offen = null. */
+function erreichtVonVersuch(versuche: repo.Attempt[], taskId: number, max: number): number | null {
+  const f = [...versuche].reverse().find((v) => v.task_id === taskId && v.final);
+  if (!f || f.review === "offen") return f ? null : 0;
+  if (f.review === "teilweise") return f.punkte != null && f.punkte < max ? f.punkte : Math.round(max) / 2;
+  return f.correct ? max : 0;
+}
+
+const zahl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
+
+/** Die rote Korrektur am Rand: ✓, ✗ oder ½, dahinter die Punkte („2/3“), wenn das Blatt welche hat. */
+export function markenText(urteil: HeftUrteil, punkte?: { erreicht: number | null; max: number }): string {
+  const zeichen = urteil === "richtig" ? "✓" : urteil === "falsch" ? "✗" : urteil === "teilweise" ? "½" : "?";
+  return punkte && punkte.erreicht != null ? `${zeichen} ${zahl(punkte.erreicht)}/${zahl(punkte.max)}` : zeichen;
+}
+
 /** Wie eine Aufgabe ausgegangen ist (die letzte endgültige Antwort): eine offene Antwort wartet auf den Lehrer. */
 function urteilVon(versuche: repo.Attempt[], taskId: number): HeftUrteil | null {
   const f = [...versuche].reverse().find((v) => v.task_id === taskId && v.final);
@@ -250,6 +283,19 @@ export function getHeft(assignmentId: number): Heft | null {
   const pdf = pdfHeftInfo(w.settings);
   if (pdf) {
     const seiten = pdf.seiten.map((x, i) => ({ url: pdfSeitenUrl(a.id, i), hoehe: seitenHoehe(x) }));
+    // die rote Korrektur am Rand: wo die Aufgabe auf ihrer Seite beginnt, ✓/✗ und die Punkte
+    const max = new Map((db().prepare("SELECT id, points FROM tasks WHERE worksheet_id = ?").all(w.id) as { id: number; points: number | null }[]).map((x) => [x.id, x.points]));
+    const pdfAufgaben = aufgaben.map((x, i) => {
+      const t = tasks[i];
+      const m = max.get(t.id) ?? null;
+      const punkte = x.urteil && m != null ? { erreicht: erreichtVonVersuch(versuche, t.id, m), max: m } : undefined;
+      const lage = t.data.lage;
+      const marke = x.urteil && lage && lage.seite < seiten.length ? { seite: lage.seite, y: Math.round(lage.y * seiten[lage.seite].hoehe), text: markenText(x.urteil, punkte) } : undefined;
+      return { ...x, ...(punkte ? { punkte } : {}), ...(marke ? { marke } : {}) };
+    });
+    const test = a.mode === "test";
+    const runde = r.runde ?? 1;
+    const pe = r.status === "geprueft" ? ergebnis(a.id) : null;
     return {
       assignmentId: a.id,
       unitId: r.unit_id,
@@ -263,12 +309,18 @@ export function getHeft(assignmentId: number): Heft | null {
         const f = felder.find((y) => y.taskId === pdfFeldId(i)) ?? { taskId: pdfFeldId(i), hoehe: x.hoehe, striche: [] };
         return f.hoehe < x.hoehe ? { ...f, hoehe: x.hoehe } : f;
       }),
-      aufgaben: aufgaben.map(({ vorlage: _v, abschnitt: _a, ...x }) => x),
+      aufgaben: pdfAufgaben.map(({ vorlage: _v, abschnitt: _a, ...x }) => x),
       materialIds: json<number[]>(r.material_ids, []),
       linien: false,
       vorweg: "",
       kontrolle: [],
-      pdf: { seiten },
+      pdf: {
+        seiten,
+        runde,
+        test,
+        verbessern: r.status === "geprueft" && !test && runde < 2 && pdfAufgaben.some((x) => x.urteil === "falsch" || x.urteil === "teilweise"),
+        ...(pe && pe.gesamt > 0 ? { ergebnis: { erreicht: pe.erreicht, gesamt: pe.gesamt, note: pe.note ? `${pe.note.note} (${pe.note.label})` : null } } : {}),
+      },
     };
   }
   return {
@@ -325,6 +377,20 @@ export function bereinige(roh: unknown, taskIds: number[]): HeftFeld[] | null {
   return out;
 }
 
+/**
+ * Verbesserung eines PDF-Hefts: die schon geprüften Striche (`alt`) bleiben, wie der Server sie hat, was immer das Tablet schickt;
+ * nur was danach kommt, ist neu.
+ */
+export function mitAlterSchrift(felder: HeftFeld[], gespeichert: HeftFeld[]): HeftFeld[] {
+  return felder.map((f) => {
+    const g = gespeichert.find((x) => x.taskId === f.taskId);
+    if (!g?.alt) return f;
+    const alt = g.striche.slice(0, g.alt);
+    const schon = new Set(alt.map((x) => x.join(",")));
+    return { ...f, striche: [...alt, ...f.striche.filter((x) => !schon.has(x.join(",")))], alt: alt.length };
+  });
+}
+
 /** Die Schlüssel der Felder: je Aufgabe ihre id, im PDF-Heft je Seite (`pdfFeldId`). */
 const feldIds = (h: Heft) => h.felder.map((f) => f.taskId);
 
@@ -339,8 +405,9 @@ export function heftAmGeraet(assignmentId: number, deviceTeacherId: number): Hef
 /** Laufend speichern, solange der Schüler schreibt. */
 export function speichereHeft(h: Heft, roh: unknown): { version: number } | { fehler: string } {
   if (h.status !== "schreibt") return { fehler: "Das Heft ist schon abgegeben." };
-  const felder = bereinige(roh, feldIds(h));
-  if (!felder) return { fehler: "Das Heft ist zu voll." };
+  const roheFelder = bereinige(roh, feldIds(h));
+  if (!roheFelder) return { fehler: "Das Heft ist zu voll." };
+  const felder = mitAlterSchrift(roheFelder, h.felder);
   db().prepare("UPDATE hefte SET felder = ?, version = version + 1, updated_at = datetime('now') WHERE assignment_id = ? AND status = 'schreibt'").run(JSON.stringify(felder), h.assignmentId);
   // Schreiben ist Unterricht: sonst hält ein Update eine Einheit, in der 20 Minuten nur im Heft gerechnet wird, für eine Pause.
   if (h.unitId) touchUnit(h.unitId);
@@ -355,8 +422,9 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
  */
 export function gibAb(h: Heft, roh: unknown, seiten: Buffer[]): { ok: true } | { fehler: string } {
   if (h.status !== "schreibt") return { fehler: "Das Heft ist schon abgegeben." };
-  const felder = bereinige(roh, feldIds(h));
-  if (!felder) return { fehler: "Das Heft ist zu voll." };
+  const roheFelder = bereinige(roh, feldIds(h));
+  if (!roheFelder) return { fehler: "Das Heft ist zu voll." };
+  const felder = mitAlterSchrift(roheFelder, h.felder);
   if (!seiten.length || seiten.length > HEFT_MAX_SEITEN || seiten.some((s) => s.length > MAX_SEITE_BYTES || !s.subarray(0, 4).equals(PNG))) return { fehler: "Die Seiten sind nicht angekommen. Bitte noch einmal „Fertig“." };
   const unit = h.unitId ? getUnit(h.unitId) : null;
   if (!unit) return { fehler: "Die Einheit läuft nicht mehr." };
@@ -384,6 +452,14 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
   const h = getHeft(assignmentId);
   const unit = h?.unitId ? getUnit(h.unitId) : null;
   if (!h || !unit || (h.status !== "pruefen" && h.status !== "fehler")) return;
+  const a = repo.getAssignment(assignmentId);
+  const w = a ? repo.getWorksheet(a.worksheet_id) : null;
+  const pdf = w ? pdfHeftInfo(w.settings) : null;
+  const tasks = w ? repo.listTasks(w.id) : [];
+  const runde = (db().prepare("SELECT runde FROM hefte WHERE assignment_id = ?").pluck().get(assignmentId) as number | undefined) ?? 1;
+  // die Verbesserung: nur die Aufgaben ohne endgültige Antwort (die falschen von vorhin) werden gelesen
+  const fertig = new Set(repo.listAttemptsForAssignment(assignmentId).filter((x) => x.final).map((x) => x.task_id));
+  const zuVerbessern = pdf && runde >= 2 ? tasks.filter((t) => !fertig.has(t.id)) : [];
   db().prepare("UPDATE hefte SET status = 'pruefen', grund = '', updated_at = datetime('now') WHERE assignment_id = ?").run(assignmentId);
   const fehler = (grund: string) => {
     db().prepare("UPDATE hefte SET status = 'fehler', grund = ?, updated_at = datetime('now') WHERE assignment_id = ?").run(grund.slice(0, 300), assignmentId);
@@ -392,21 +468,33 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
   };
   try {
     const blatt = `z${assignmentId}`;
-    const v = await liesPapier({ unitId: unit.id, blattKey: blatt, materialIds: h.materialIds, teacherId: unit.teacher_id });
+    const hinweis = zuVerbessern.length
+      ? `Das ist die Verbesserung: Zuerst hat der Schüler in Blau geschrieben, was in Grün steht, hat er danach verbessert. Bewerte die Aufgaben (${zuVerbessern.map((t) => t.data.nummer || t.position).join(", ")}) mit der grünen Verbesserung, wo sie etwas Blaues ersetzt oder ergänzt.`
+      : undefined;
+    const v = await liesPapier({ unitId: unit.id, blattKey: blatt, materialIds: h.materialIds, teacherId: unit.teacher_id, beendetOk: true, hinweis });
     // Ein Feld ohne Strich ist nicht bearbeitet, was immer die Lesung dazu sagt; ebenso eine Aufgabe, die die Lesung sicher als leer
     // sieht. Solche Aufgaben zählen weder als richtig noch als falsch (Test mit echter KI, 27.11.2026: die leere Aufgabe galt als Fehler).
-    const ohneStrich = new Set(h.felder.filter((f) => !f.striche.length).map((f) => f.taskId));
+    // Im PDF-Heft ist ein Feld eine Seite: leer ist dann jede Aufgabe auf einer Seite ohne (neuen) Strich.
+    const ohneStrich = pdf ? pdfOhneStrich(h, tasks) : new Set(h.felder.filter((f) => !f.striche.length).map((f) => f.taskId));
     const zeilen = v.zeilen.map((z) => (z.taskId != null && (ohneStrich.has(z.taskId) || (z.bewertung === "leer" && !z.pruefen && !z.offen)) ? { ...z, antwort: "", bewertung: "leer" as const, pruefen: false, offen: false, grund: "", fehler: "" } : z));
     // im Probetest zählt eine nicht bearbeitete Aufgabe wie bei jedem Test als falsch; in einer Übung zählt sie nirgends
     const test = repo.getAssignment(assignmentId)?.mode === "test";
     // Funktion zeichnen: den Graphen misst die App aus den Strichen nach, die Lesung bewertet nur das Geschriebene
     const graphen = heftGraphen(h);
     const mitGraph = zeilen.map((z) => (z.taskId != null && graphen.has(z.taskId) ? zeileMitGraph(z, graphen.get(z.taskId)!.mass) : z));
-    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen: mitGraph, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: !test });
+    const out = speicherePapier({ unitId: unit.id, teacherId: unit.teacher_id, blatt, zeilen: mitGraph, materialIds: h.materialIds, gelesen: "ki", leerZaehltNicht: !test, beendetOk: true });
     if ("error" in out) return fehler(out.error);
-    // wie lange an jeder Aufgabe geschrieben wurde (vom Tablet mitgezählt), an ihre eben gespeicherte Antwort
-    const zeit = db().prepare("UPDATE attempts SET time_ms = ?, active_ms = ? WHERE id = (SELECT MAX(id) FROM attempts WHERE assignment_id = ? AND task_id = ?)");
-    for (const f of h.felder) if (f.ms && f.striche.length) zeit.run(f.ms, f.ms, assignmentId, f.taskId);
+    // wie lange an jeder Aufgabe geschrieben wurde (vom Tablet mitgezählt), an ihre eben gespeicherte Antwort; im PDF-Heft zählt das
+    // Tablet je Seite, die Zeit geht dann zu gleichen Teilen an die Aufgaben dieser Seite (Lukas, 28.12.2026: „Zeit gesamt 0 s“)
+    const zeit = db().prepare("UPDATE attempts SET time_ms = time_ms + ?, active_ms = COALESCE(active_ms, 0) + ? WHERE id = (SELECT MAX(id) FROM attempts WHERE assignment_id = ? AND task_id = ?)");
+    const zeiten = pdf ? pdfZeiten(h, runde >= 2 ? zuVerbessern : tasks) : new Map(h.felder.filter((f) => f.ms && f.striche.length).map((f) => [f.taskId, f.ms!] as const));
+    for (const [taskId, ms] of zeiten) if (ms > 0) zeit.run(ms, ms, assignmentId, taskId);
+    // die Verbesserung: was nicht neu bewertet wurde (keine neue Antwort), behält sein Ergebnis von vorhin
+    if (zuVerbessern.length) {
+      const jetzt = new Set(repo.listAttemptsForAssignment(assignmentId).filter((x) => x.final).map((x) => x.task_id));
+      for (const t of zuVerbessern)
+        if (!jetzt.has(t.id)) db().prepare("UPDATE attempts SET final = 1 WHERE id = (SELECT MAX(id) FROM attempts WHERE assignment_id = ? AND task_id = ?)").run(assignmentId, t.id);
+    }
     db().prepare("UPDATE hefte SET status = 'geprueft', papier_id = ?, updated_at = datetime('now') WHERE assignment_id = ?").run(out.papierId, assignmentId);
     pushLive(unit.id);
     // das Tablet zeigt jetzt je Aufgabe, wie sie ausgegangen ist
@@ -416,6 +504,65 @@ export async function pruefeHeft(assignmentId: number): Promise<void> {
     const satz = (e instanceof Error ? e.message : "").replace(/\s*\(.*$/s, "").trim();
     fehler(`${satz || "Das Heft konnte nicht geprüft werden"}${/[.!?]$/.test(satz) ? "" : "."} Tippe auf „Noch einmal prüfen“.`);
   }
+}
+
+/**
+ * PDF-Heft: die Aufgaben, die auf einer Seite ohne Strich stehen (in der Verbesserung: ohne neuen Strich). Ohne bekannte Lage
+ * gilt eine Aufgabe nur dann als leer, wenn das ganze Heft leer ist.
+ */
+export function pdfOhneStrich(h: Pick<Heft, "felder">, tasks: Pick<repo.Task, "id" | "data">[]): Set<number> {
+  const leer = (f: HeftFeld | undefined) => !f || f.striche.length <= (f.alt ?? 0);
+  const allesLeer = h.felder.every(leer);
+  return new Set(tasks.filter((t) => (t.data.lage ? leer(h.felder.find((f) => f.taskId === pdfFeldId(t.data.lage!.seite))) : allesLeer)).map((t) => t.id));
+}
+
+/**
+ * PDF-Heft: die Zeit je Aufgabe aus der Zeit je Seite (das Tablet zählt je Feld, und ein Feld ist eine Seite): zu gleichen Teilen an
+ * die Aufgaben dieser Seite; ohne bekannte Lage geht die ganze Zeit zu gleichen Teilen an alle Aufgaben.
+ */
+export function pdfZeiten(h: Pick<Heft, "felder">, tasks: Pick<repo.Task, "id" | "data">[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const ohneLage = tasks.filter((t) => !t.data.lage);
+  let rest = 0;
+  h.felder.forEach((f, i) => {
+    const ms = f.ms ?? 0;
+    if (!ms) return;
+    const hier = tasks.filter((t) => t.data.lage?.seite === i);
+    if (!hier.length || ohneLage.length === tasks.length) {
+      rest += ms;
+      return;
+    }
+    for (const t of hier) out.set(t.id, (out.get(t.id) ?? 0) + Math.round(ms / hier.length));
+  });
+  const alle = ohneLage.length ? ohneLage : tasks;
+  if (rest && alle.length) for (const t of alle) out.set(t.id, (out.get(t.id) ?? 0) + Math.round(rest / alle.length));
+  return out;
+}
+
+/**
+ * „Verbessern“ am Tablet (PDF-Heft, nicht als Probe-Schularbeit): das geprüfte Heft geht noch einmal auf. Die falschen und teilweise
+ * richtigen Aufgaben werden wieder offen, alles Geschriebene bleibt (blau, nicht radierbar), Neues kommt grün dazu. Beim nächsten
+ * „Fertig“ liest die KI nur die offenen Aufgaben, mit der grünen Verbesserung. Einmal je Heft.
+ */
+export function starteVerbesserung(assignmentId: number): { ok: true } | { fehler: string } {
+  const h = getHeft(assignmentId);
+  if (!h?.pdf) return { fehler: "Nur ein eigenes PDF als Heft lässt sich so verbessern." };
+  if (!h.pdf.verbessern) return { fehler: h.pdf.test ? "Eine Probe-Schularbeit wird nicht verbessert." : "Hier gibt es nichts mehr zu verbessern." };
+  const falsch = h.aufgaben.filter((x) => x.urteil === "falsch" || x.urteil === "teilweise").map((x) => x.taskId);
+  // die Zeit zählt ab jetzt neu (sie geht beim nächsten Prüfen zur Zeit von vorhin dazu)
+  const felder = h.felder.map(({ ms: _ms, ...f }) => ({ ...f, alt: f.striche.length }));
+  db().transaction(() => {
+    for (const id of falsch) db().prepare("UPDATE attempts SET final = 0 WHERE assignment_id = ? AND task_id = ? AND final = 1").run(assignmentId, id);
+    db()
+      .prepare("UPDATE hefte SET status = 'schreibt', runde = 2, felder = ?, version = version + 1, grund = '', updated_at = datetime('now') WHERE assignment_id = ? AND status = 'geprueft'")
+      .run(JSON.stringify(felder), assignmentId);
+    db().prepare("UPDATE assignments SET completed_at = NULL WHERE id = ?").run(assignmentId);
+  })();
+  if (h.unitId) {
+    touchUnit(h.unitId);
+    pushLive(h.unitId);
+  }
+  return { ok: true };
 }
 
 /** Was die Lehrkraft zu einer Zeichen-Aufgabe sieht: die richtige Kurve, die Punkte der Tabelle und die Messung des Gezeichneten. */

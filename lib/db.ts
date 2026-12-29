@@ -2129,6 +2129,11 @@ const COLUMNS: [table: string, column: string, definition: string][] = [
   ["vokabellisten", "archiviert_at", "TEXT"],
   ["vokabellisten", "archiv_grund", "TEXT NOT NULL DEFAULT ''"],
   ["vokabellisten", "behalten", "INTEGER NOT NULL DEFAULT 0"],
+  // Eigenes PDF als Heft (lib/pdf-heft.ts, niko 29.12.2026): die Teilpunkte, die die KI bei „teilweise“ vergeben hat (2 von 3);
+  // null = die übliche Hälfte. Zählt nur, solange die Bewertung „teilweise“ ist (eine geänderte Bewertung gilt wie immer)
+  ["attempts", "punkte", "REAL"],
+  // PDF-Heft „Verbessern“ (lib/heft.ts `starteVerbesserung`): 1 = erstes Abgeben, 2 = die Verbesserung
+  ["hefte", "runde", "INTEGER NOT NULL DEFAULT 1"],
 ];
 
 /** Teachers to start with; more can be added later. */

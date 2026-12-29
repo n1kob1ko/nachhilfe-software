@@ -13,8 +13,11 @@ import { constants, inflateSync } from "node:zlib";
 export class PdfFehler extends Error {}
 
 /** Was das Formular bekommt, wie beim Foto (lib/textinterpretation-foto.ts textAusGelesen). */
-/** `seitenZeilen`: der Text je Seite, Zeile für Zeile wie gedruckt (ohne Leerzeilen und ohne das Weglassen der Zeilennummern). */
-export type PdfGelesen = { titel: string; zeilen: string[]; seiten: number; hinweise: string[]; seitenZeilen?: string[][] };
+/**
+ * `seitenZeilen`: der Text je Seite, Zeile für Zeile wie gedruckt (ohne Leerzeilen und ohne das Weglassen der Zeilennummern).
+ * `seitenLagen`: je Seite und Zeile, wie weit unten sie steht (0 = oberer Rand, 1 = unterer), wenn die Seite ihre Größe nennt.
+ */
+export type PdfGelesen = { titel: string; zeilen: string[]; seiten: number; hinweise: string[]; seitenZeilen?: string[][]; seitenLagen?: (number | null)[][] };
 
 const MAX_SEITEN = 40;
 const MAX_STROM = 20 * 1024 * 1024;
@@ -302,19 +305,25 @@ class Datei {
     return data;
   }
   /** The pages in order, each with its Resources (inherited from the page tree). */
-  seiten(): { page: Dict; res: Dict | undefined }[] {
-    const out: { page: Dict; res: Dict | undefined }[] = [];
+  seiten(): { page: Dict; res: Dict | undefined; box?: number[] }[] {
+    const out: { page: Dict; res: Dict | undefined; box?: number[] }[] = [];
     const seen = new Set<Dict>();
-    const walk = (node: Dict | undefined, res: Dict | undefined, tiefe: number) => {
+    // MediaBox is inherited like Resources: the page's own, else its parent's
+    const kasten = (node: Dict, erbe: number[] | undefined) => {
+      const b = this.array(node.get("MediaBox")).map((x) => this.zahl(x));
+      return b.length === 4 && b.every((x) => Number.isFinite(x)) && b[3] !== b[1] ? b : erbe;
+    };
+    const walk = (node: Dict | undefined, res: Dict | undefined, box: number[] | undefined, tiefe: number) => {
       if (!node || seen.has(node) || tiefe > 30 || out.length >= MAX_SEITEN + 1) return;
       seen.add(node);
       const r = this.dict(node.get("Resources")) ?? res;
+      const k = kasten(node, box);
       const type = this.name(node.get("Type"));
-      if (type === "Pages" || (!type && node.has("Kids"))) for (const k of this.array(node.get("Kids"))) walk(this.dict(k), r, tiefe + 1);
-      else if (type === "Page" || node.has("Contents")) out.push({ page: node, res: r });
+      if (type === "Pages" || (!type && node.has("Kids"))) for (const kid of this.array(node.get("Kids"))) walk(this.dict(kid), r, k, tiefe + 1);
+      else if (type === "Page" || node.has("Contents")) out.push({ page: node, res: r, box: k });
     };
     const katalog = [...this.objs.values()].reverse().find((o) => isDict(o.val) && this.name(o.val.get("Type")) === "Catalog");
-    if (katalog && isDict(katalog.val)) walk(this.dict(katalog.val.get("Pages")), undefined, 0);
+    if (katalog && isDict(katalog.val)) walk(this.dict(katalog.val.get("Pages")), undefined, undefined, 0);
     if (!out.length)
       for (const [, o] of [...this.objs.entries()].sort((a, b) => a[0] - b[0]))
         if (isDict(o.val) && this.name(o.val.get("Type")) === "Page") out.push({ page: o.val, res: this.dict(o.val.get("Resources")) });
@@ -663,7 +672,9 @@ export function liesPdfText(buf: Buffer): PdfGelesen {
   const hinweise: string[] = [];
   if (seiten.length > MAX_SEITEN) hinweise.push(`Nur die ersten ${MAX_SEITEN} Seiten gelesen.`);
   const alle: Zeile[][] = [];
-  for (const { page, res } of seiten.slice(0, MAX_SEITEN)) {
+  const kaesten: (number[] | undefined)[] = [];
+  for (const { page, res, box } of seiten.slice(0, MAX_SEITEN)) {
+    kaesten.push(box);
     const c = f.get(page.get("Contents"));
     const teile = (Array.isArray(c) ? c : [page.get("Contents")]).map((x) => f.obj(x)).filter((o): o is Obj => Boolean(o));
     const data = teile.map((o) => f.dekodiere(o) ?? "").join("\n");
@@ -716,5 +727,14 @@ export function liesPdfText(buf: Buffer): PdfGelesen {
     });
     hinweise.push("Zeilennummern am Rand wurden weggelassen; die App zählt die Zeilen selbst.");
   }
-  return { titel, zeilen, seiten: Math.min(seiten.length, MAX_SEITEN), hinweise, seitenZeilen: alle.map((seite) => seite.map((z) => z.text)) };
+  // how far down each line stands, for marks next to a task on the page (lib/pdf-heft.ts)
+  const seitenLagen = alle.map((seite, i) => {
+    const b = kaesten[i];
+    const [unten, oben] = b ? [Math.min(b[1], b[3]), Math.max(b[1], b[3])] : [0, 842];
+    return seite.map((z) => {
+      const l = (oben - z.y) / (oben - unten);
+      return Number.isFinite(l) && l >= 0 && l <= 1 ? Math.round(l * 1000) / 1000 : null;
+    });
+  });
+  return { titel, zeilen, seiten: Math.min(seiten.length, MAX_SEITEN), hinweise, seitenZeilen: alle.map((seite) => seite.map((z) => z.text)), seitenLagen };
 }

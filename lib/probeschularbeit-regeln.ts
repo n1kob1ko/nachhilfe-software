@@ -156,6 +156,15 @@ export function noteFuer(punkte: number, gesamt: number, grenzen: readonly numbe
   return zeile?.note ?? NOTEN[4];
 }
 
+/**
+ * Die Note nach einem Notenschlüssel in Punkten, wie er auf einer Schularbeit steht („Sehr gut ab 22“, lib/probe-extern-regeln.ts
+ * `liesPunkteSchluessel`): ab [Sehr gut, Gut, Befriedigend, Genügend] Punkten.
+ */
+export function noteNachPunkten(punkte: number, ab: readonly number[]): Note {
+  const i = ab.findIndex((x) => punkte >= x);
+  return NOTEN[i < 0 ? 4 : i];
+}
+
 /** „12,5“: Punkte wie auf dem Blatt, halbe mit Komma. */
 export const punkteText = (p: number) => (Number.isInteger(p) ? String(p) : p.toFixed(1).replace(".", ","));
 

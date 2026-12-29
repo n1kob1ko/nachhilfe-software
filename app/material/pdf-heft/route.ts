@@ -51,11 +51,12 @@ export async function POST(request: Request) {
       datei: { name: datei.name, data: Buffer.from(await datei.arrayBuffer()) },
       loesung: loesung instanceof File && loesung.size ? { name: loesung.name, data: Buffer.from(await loesung.arrayBuffer()) } : null,
       unitId: unit?.id ?? null,
+      testId: Number(form.get("pruefung")) || null,
     });
     let gesendet = false;
     let nichtGesendet = "";
     if (unit && form.get("senden") === "1") {
-      const s = sendePdfHeft(unit.id, e.worksheetId);
+      const s = sendePdfHeft(unit.id, e.worksheetId, { test: form.get("test") === "1" });
       if ("fehler" in s) nichtGesendet = s.fehler;
       else gesendet = true;
       revalidatePath(`/einheiten/${unit.id}`);

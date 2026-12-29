@@ -1369,10 +1369,14 @@ function PdfHeftZeile({ unit, name, bikoFuehrt }: { unit: UnitView; name: string
             {bereit.seiten === 1 ? "1 Seite" : `${bereit.seiten} Seiten`} · {name} schreibt mit dem Stift hinein, beim „Fertig“ prüft die KI.{bikoFuehrt ? " Biko schickt es in „Üben“ selbst." : ""}
           </span>
         </span>
-        <form action={pdfHeftSendenAction.bind(null, unit.id, bereit.worksheetId)}>
+        <form action={pdfHeftSendenAction.bind(null, unit.id, bereit.worksheetId)} className="flex flex-wrap gap-2">
           <FormKnopf className="btn btn-primary" data-testid="pdf-heft-jetzt" icon={<Send size={17} aria-hidden />}>
             Ans Tablet
           </FormKnopf>
+          {/* wie eine Schularbeit: leere Aufgaben 0 Punkte, keine Tipps, kein Verbessern */}
+          <button className="btn btn-ghost" name="test" value="1" data-testid="pdf-heft-jetzt-test">
+            Als Probe-Schularbeit
+          </button>
         </form>
       </div>
     );
