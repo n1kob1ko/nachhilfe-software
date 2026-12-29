@@ -244,3 +244,42 @@ test("Physik-SA 7. Klasse: alle Lösungen ergeben volle Punkte, Rechenwerte in a
   assert.ok(!luecke("F6", 0, "76"));
   assert.ok(luecke("G9", 0, "12"));
 });
+
+test("PUP Sozialpsychologie 7. Klasse: Schwerpunkt Watzlawick und Schulz von Thun, Lösungen in allen Schreibweisen", () => {
+  const t = eigenerTest("pup-sozialpsychologie-7")!;
+  assert.equal(t.fach, "Psychologie und Philosophie");
+  assert.equal(t.teile.length, 5);
+  const alle = t.teile.flatMap((x) => x.fragen);
+  assert.equal(alle.length, 59);
+  assert.equal(gesamtPunkte(t), 244);
+  const e = bewerteTest(t, richtigeAntworten(t));
+  for (const f of e.fragen) if (f.art !== "offen") assert.equal(f.punkte, f.max, f.id);
+  // die beiden Schwerpunkte (D Watzlawick, E Schulz von Thun) sind die größten Teile nach den Experimenten
+  const punkte = Object.fromEntries(e.teile.map((x) => [x.id, x.max]));
+  assert.ok(punkte.D + punkte.E > punkte.A + punkte.C);
+  assert.ok(punkte.D >= 50 && punkte.E >= 50);
+  const luecke = (id: string, i: number, wert: string) => {
+    const f = alle.find((x) => x.id === id)!;
+    assert.ok(f.art === "luecken");
+    return f.luecken[i].some((a) => normLuecke(a) === normLuecke(wert));
+  };
+  // Umlaute ausgeschrieben, Komma oder Punkt, Zahl oder Wort
+  assert.ok(luecke("D1", 7, "komplementär"));
+  assert.ok(luecke("D1", 7, "Komplementaer"));
+  assert.ok(luecke("D1", 3, "interpunktion"));
+  assert.ok(luecke("B3", 1, "31.8"));
+  assert.ok(luecke("B9", 3, "sechs"));
+  assert.ok(luecke("C3", 1, "entschluesselt"));
+  assert.ok(luecke("E8", 2, "Empfaenger"));
+  // die Paare im Axiom-Lückentext sind nicht vertauschbar
+  assert.ok(!luecke("D1", 4, "analog"));
+  assert.ok(!luecke("D1", 6, "komplementär"));
+  assert.ok(!luecke("C3", 0, "dekodiert"));
+  // „Du, da vorne ist grün!“: jede Seite genau einmal
+  const e3 = alle.find((f) => f.id === "E3");
+  assert.ok(e3?.art === "auswahl");
+  assert.deepEqual(e3.items.map((i) => i[1]), ["Sachinhalt", "Selbstoffenbarung", "Beziehung", "Appell"]);
+  // keine Lösung in der Ansicht für den Schüler
+  assert.ok(!JSON.stringify(testAnsicht(t)).includes('"richtig'));
+  assert.ok(!JSON.stringify(testAnsicht(t)).includes("muster"));
+});
