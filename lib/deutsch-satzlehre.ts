@@ -942,7 +942,23 @@ const verwechselt = (f: Fall, statt: Fall) => `${FALL_KURZ[statt]} statt ${FALL_
  * whole Wortgruppe. `ziel` is the Wortgruppe as it stands in the right sentence (for multiple choice).
  */
 type FallLuecke = { satz: Satz; ziel: string; fall: Fall; praep?: string; vorlage?: { x: NP; fall: Fall } };
+/** In brackets stands the Begleiter as it goes with the noun in the Nominativ: „(die) Oma“, „(meine) Lehrerin“. */
+const nomCue = (x: NP) => begleiter(x.b, x.n.genus, "nom");
+/**
+ * A Fälle gap whose word in brackets is not already the answer. „Das ist die Tasche ___ (der) Trainerin.“ gave the
+ * Genitiv away (niko 17.12.2026); with the Nominativ in brackets only the feminine and neuter Akkusativ still look the
+ * same („für ___ (die) Oma“), so such a sentence is drawn again.
+ */
 function fallSatz(rng: Rng, st: Stufe, fuerFix = false): FallLuecke {
+  let f = fallSatzEinmal(rng, st, fuerFix);
+  for (let i = 0; i < 30 && verraeten(f.satz); i++) f = fallSatzEinmal(rng, st, fuerFix);
+  return f;
+}
+/** True when a gap's word in brackets is one of its right answers. */
+export function verraeten(s: Satz): boolean {
+  return s.luecken.some((l) => l.cue !== undefined && l.richtig.some((r) => r.toLowerCase() === l.cue!.toLowerCase()));
+}
+function fallSatzEinmal(rng: Rng, st: Stufe, fuerFix: boolean): FallLuecke {
   const kind = art(rng, { dat: 3, akk: 2, praep: st >= 1 ? 3 : 0, pron: 2, gen: st >= 2 && !fuerFix ? 2 : 0 });
   const titel = "Setze das Wort in Klammern im richtigen Fall ein.";
   if (kind === "pron") {
@@ -979,10 +995,10 @@ function fallSatz(rng: Rng, st: Stufe, fuerFix = false): FallLuecke {
       satz: {
         titel,
         text: s.replace(GAP, `${GAP} ${x.n.wort}`),
-        luecken: [L(art0, [F(begleiter(x.b, x.n.genus, anderer(p.fall)), label), F(begleiter(x.b, x.n.genus, "nom"), `Das ist der Nominativ: ${label}`)], x.b)],
+        luecken: [L(art0, [F(begleiter(x.b, x.n.genus, anderer(p.fall)), label), F(begleiter(x.b, x.n.genus, "nom"), `Das ist der Nominativ: ${label}`)], nomCue(x))],
         regel,
         hilfe: FALL_REGEL,
-        tipp: `„${p.p}“ verlangt den ${FALL_NAME[p.fall]}. Wie heißt „${x.b}“ in diesem Fall vor „${x.n.wort}“?`,
+        tipp: `„${p.p}“ verlangt den ${FALL_NAME[p.fall]}. Wie heißt „${nomCue(x)}“ in diesem Fall vor „${x.n.wort}“?`,
       },
       ziel: richtigNp,
       fall: p.fall,
@@ -1003,10 +1019,10 @@ function fallSatz(rng: Rng, st: Stufe, fuerFix = false): FallLuecke {
       satz: {
         titel,
         text: `Das ist ${dingNp} ${GAP} ${x.n.gen[0]}.`,
-        luecken: [L(richtig, fehler, x.b)],
+        luecken: [L(richtig, fehler, nomCue(x))],
         regel: `${wessen} ${cap(form(x, "gen"))}: ${FALL_NAME.gen}.`,
         hilfe: FALL_REGEL,
-        tipp: `Frag: ${wessen} Darauf antwortet der Genitiv. Wie heißt „${x.b}“ im Genitiv vor „${x.n.wort}“?`,
+        tipp: `Frag: ${wessen} Darauf antwortet der Genitiv. Wie heißt „${nomCue(x)}“ im Genitiv vor „${x.n.wort}“?`,
       },
       ziel: form(x, "gen"),
       fall: "gen",
@@ -1029,10 +1045,10 @@ function fallSatz(rng: Rng, st: Stufe, fuerFix = false): FallLuecke {
       satz: {
         titel,
         text: text.replace(GAP, `${GAP} ${x.n.wort}`),
-        luecken: [L(begleiter(x.b, x.n.genus, "dat"), [F(begleiter(x.b, x.n.genus, "akk"), label), F(begleiter(x.b, x.n.genus, "nom"), `Das ist der Nominativ: ${label}`), F(begleiter(x.b, x.n.genus, "gen"), `Das ist der Genitiv: ${label}`)], x.b)],
+        luecken: [L(begleiter(x.b, x.n.genus, "dat"), [F(begleiter(x.b, x.n.genus, "akk"), label), F(begleiter(x.b, x.n.genus, "nom"), `Das ist der Nominativ: ${label}`), F(begleiter(x.b, x.n.genus, "gen"), `Das ist der Genitiv: ${label}`)], nomCue(x))],
         regel: `Wem? ${richtigNp}: ${FALL_NAME.dat}.`,
         hilfe: FALL_REGEL,
-        tipp: `„${verbInf}“ verlangt ein Dativobjekt: Frag „Wem?“. Wie heißt „${x.b}“ im Dativ vor „${x.n.wort}“?`,
+        tipp: `„${verbInf}“ verlangt ein Dativobjekt: Frag „Wem?“. Wie heißt „${nomCue(x)}“ im Dativ vor „${x.n.wort}“?`,
       },
       ziel: richtigNp,
       fall: "dat",
@@ -1053,10 +1069,10 @@ function fallSatz(rng: Rng, st: Stufe, fuerFix = false): FallLuecke {
     satz: {
       titel,
       text: text.replace(GAP, `${GAP} ${x.n.wort}`),
-      luecken: [L(begleiter(x.b, "m", "akk"), [F(begleiter(x.b, "m", "dat"), label), F(begleiter(x.b, "m", "nom"), `Das ist der Nominativ: ${label}`)], x.b)],
+      luecken: [L(begleiter(x.b, "m", "akk"), [F(begleiter(x.b, "m", "dat"), label), F(begleiter(x.b, "m", "nom"), `Das ist der Nominativ: ${label}`)], nomCue(x))],
       regel: `Wen oder was? ${richtigNp}: ${FALL_NAME.akk}.`,
       hilfe: FALL_REGEL,
-      tipp: `„${v.f[1]}“ verlangt ein Akkusativobjekt: Frag „Wen oder was?“. Wie heißt „${x.b}“ im Akkusativ vor „${x.n.wort}“?`,
+      tipp: `„${v.f[1]}“ verlangt ein Akkusativobjekt: Frag „Wen oder was?“. Wie heißt „${nomCue(x)}“ im Akkusativ vor „${x.n.wort}“?`,
     },
     ziel: richtigNp,
     fall: "akk",
