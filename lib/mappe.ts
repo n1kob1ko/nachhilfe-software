@@ -14,7 +14,7 @@ import { englischFormat } from "./englisch-matura-formate";
 import { leseRichtigFalsch } from "./englisch-matura-pruefen";
 import * as repo from "./repo";
 import { klassenLabel, stufeLabel } from "./school";
-import { GAP, lueckenZuordnung, reihenfolgeEgal, sameAnswer } from "./tasks";
+import { freieGruppen, GAP, lueckenZuordnung, sameAnswer } from "./tasks";
 import { textsForUnit, getText, textDoc, type TextView } from "./texts";
 import type { TextDoc } from "./text-doc";
 import { getPictureStory, storyImages, type PictureStory, type StoryImage } from "./picture-story";
@@ -114,14 +114,18 @@ export function lueckenFuerMappe(
   if (!werte) return undefined;
   const erwartet = t.answer.blanks ?? [t.answer.accepted ?? []];
   const passt = (text: string, m: string) => sameAnswer(text, m, t.answer.mode ?? "text", t.answer.contractions, t.answer.satzzeichen);
-  // die Lösungen einer Gleichung zählen in jeder Reihenfolge: falsch ist die Zahl, die keine Lösung ist; daneben steht eine, die noch fehlt
-  const egal = reihenfolgeEgal(t);
-  const hat = egal ? lueckenZuordnung(erwartet, erwartet.map((_, i) => (werte[i] ?? "").trim()), passt, true) : [];
-  const fehlt = erwartet.filter((_, j) => !hat.includes(j));
+  // die Lösungen einer Gleichung und die Wörter einer Zeile „Nomen: ___, ___“ zählen in jeder Reihenfolge: falsch ist, was keine
+  // Lösung seiner Gruppe ist; daneben steht eine, die in der Gruppe noch fehlt
+  const gruppen = t.answer.blanks ? freieGruppen(t) : [];
+  const egal = gruppen.length > 0;
+  const hat = egal ? lueckenZuordnung(erwartet, erwartet.map((_, i) => (werte[i] ?? "").trim()), passt, gruppen) : [];
+  const fehlt = gruppen.map((g) => g.filter((j) => !hat.includes(j)));
+  const gruppeVon = (i: number) => gruppen.findIndex((g) => g.includes(i));
   return Array.from({ length: Math.max(werte.length, erwartet.length) }, (_, i) => {
     const text = (werte[i] ?? "").trim();
-    const moeglich = egal && i < erwartet.length ? (hat[i] >= 0 ? erwartet[hat[i]] : (fehlt.shift() ?? [])) : (erwartet[i] ?? []);
-    if (!o.markieren || !moeglich.length || (egal ? hat[i] >= 0 : moeglich.some((m) => passt(text, m)))) return { text };
+    const g = egal && i < erwartet.length ? gruppeVon(i) : -1;
+    const moeglich = g >= 0 ? (hat[i] >= 0 ? erwartet[hat[i]] : erwartet[fehlt[g].shift() ?? -1] ?? []) : (erwartet[i] ?? []);
+    if (!o.markieren || !moeglich.length || (g >= 0 ? hat[i] >= 0 : moeglich.some((m) => passt(text, m)))) return { text };
     return { text, falsch: true, ...(o.loesung ? { richtig: moeglich[0] } : {}) };
   });
 }

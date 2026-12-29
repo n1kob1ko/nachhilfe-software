@@ -531,11 +531,12 @@ function finden(c: Ctx): Made | null {
     return {
       type: "cloze",
       category: "wortarten",
-      prompt: `Schreib ${many ? `alle ${name}` : `${c.focus === "artikel" ? "den" : c.focus === "praeposition" || c.focus === "konjunktion" ? "die" : "das"} ${WORTART_LABEL[c.focus]}`} aus dem Satz heraus${many ? ", in der Reihenfolge, in der sie im Satz stehen" : ""}.\n${quote(s)}\n${name}: ${hits.map(() => GAP).join(", ")}`,
+      prompt: `Schreib ${many ? `alle ${name}` : `${c.focus === "artikel" ? "den" : c.focus === "praeposition" || c.focus === "konjunktion" ? "die" : "das"} ${WORTART_LABEL[c.focus]}`} aus dem Satz heraus.\n${quote(s)}\n${name}: ${hits.map(() => GAP).join(", ")}`,
       data: {},
       // Nomen: die Großschreibung gehört zur Antwort („wanderer, baum“ galt als richtig, Test 26.11.2026); bei den anderen
       // Wortarten zählt sie nicht, ein Verb am Satzanfang darf klein abgeschrieben werden
-      answer: { blanks: hits.map((t) => [t.w]), mode: c.focus === "nomen" ? "exact" : "text", criteria: [many ? `Alle ${name} des Satzes, kein anderes Wort.` : `Das richtige Wort, kein anderes.`] },
+      // die Wörter in jeder Reihenfolge (niko, 15.12.2026)
+      answer: { blanks: hits.map((t) => [t.w]), ...(many ? { gruppen: [hits.map((_, i) => i)] } : {}), mode: c.focus === "nomen" ? "exact" : "text", criteria: [many ? `Alle ${name} des Satzes, kein anderes Wort.` : `Das richtige Wort, kein anderes.`] },
       solution: [`${name}: ${hits.map((t) => t.w).join(", ")}`, ...hits.map((t) => reason(t, s)).filter(Boolean)].join("\n"),
       hints: hintsFor([c.focus]),
       errorMap: [],
@@ -543,6 +544,16 @@ function finden(c: Ctx): Made | null {
     };
   }
   return null;
+}
+
+/** Die Lücken je Zeile als Gruppen (ab 0): [3, 2] → [[0, 1, 2], [3, 4]]. */
+function gruppenVon(anzahl: number[]): number[][] {
+  let davor = 0;
+  return anzahl.map((n) => {
+    const g = Array.from({ length: n }, (_, i) => davor + i);
+    davor += n;
+    return g;
+  });
 }
 
 /** A list of single words, sorted into the Wortarten. */
@@ -558,9 +569,10 @@ function sortieren(c: Ctx): Made | null {
   return {
     type: "cloze",
     category: "wortarten",
-    prompt: `Sortiere die Wörter nach Wortarten. Schreib sie in der Reihenfolge, in der sie in der Liste stehen.\n${all.join(" – ")}\n${ordered.map((g) => `${WORTART_PLURAL[g.w]}: ${g.list.map(() => GAP).join(", ")}`).join("\n")}`,
+    prompt: `Sortiere die Wörter nach Wortarten.\n${all.join(" – ")}\n${ordered.map((g) => `${WORTART_PLURAL[g.w]}: ${g.list.map(() => GAP).join(", ")}`).join("\n")}`,
     data: {},
-    answer: { blanks: ordered.flatMap((g) => g.list.map((x) => [x])), mode: "text", criteria: ["Jedes Wort steht bei seiner Wortart."] },
+    // innerhalb einer Wortart zählt jede Reihenfolge („klein, freundlich“ wie „freundlich, klein“; niko, 15.12.2026)
+    answer: { blanks: ordered.flatMap((g) => g.list.map((x) => [x])), gruppen: gruppenVon(ordered.map((g) => g.list.length)), mode: "text", criteria: ["Jedes Wort steht bei seiner Wortart."] },
     solution: ordered.map((g) => `${WORTART_PLURAL[g.w]}: ${g.list.join(", ")}`).join("\n"),
     hints: hintsFor(cats),
     errorMap: [],
@@ -914,7 +926,7 @@ export function wortartenPromptRules(setting: WortartSetting): string {
   return [
     "Wortarten-Aufgaben:",
     `- Erlaubte Wortarten: ${names.join(", ")}.${not.length ? ` Andere Wortarten (${not.join(", ")}) kommen in Aufgaben, Antwortmöglichkeiten, Lösungen und Hilfen nicht vor; nur „der, die, das“ als Begleiter des Nomens darf eine Hilfe nennen.` : ""}${setting.unterarten ? " Unterarten (z. B. Personal-, Possessiv-, Relativpronomen; Hilfs- und Modalverb) sind ab „schwer“ erlaubt." : " Keine Unterarten (keine Pronomenarten, Verbarten …)."}`,
-    "- Der Schüler bestimmt echte Wörter: die Wortart eines Wortes in [eckigen Klammern], die Wörter eines Satzes zuordnen (je Zeile „Wort: ___“), alle Wörter einer Wortart aus einem Satz heraussuchen (in der Reihenfolge im Satz), Wörter nach Wortarten sortieren oder falsch bestimmte Wortarten verbessern.",
+    "- Der Schüler bestimmt echte Wörter: die Wortart eines Wortes in [eckigen Klammern], die Wörter eines Satzes zuordnen (je Zeile „Wort: ___“), alle Wörter einer Wortart aus einem Satz heraussuchen, Wörter nach Wortarten sortieren (je Wortart eine Zeile „Nomen: ___, ___“; die Wörter einer Zeile zählen in jeder Reihenfolge, also nie „in der Reihenfolge …“ verlangen) oder falsch bestimmte Wortarten verbessern.",
     "- Keine Erklärungsfragen („Erkläre, wie man …“, „Was ist ein …“), außer der Aufgabentyp ist offen.",
     "- Jede Lösung ist konkret: jedes Wort mit seiner Wortart, z. B. „kleine = Adjektiv, Hund = Nomen, schläft = Verb“. Nie Platzhalter wie „Eine passende Antwort“ oder „Individuelle Schülerlösung“. Bei offenen Aufgaben ein vollständiges Beispiel und Bewertungskriterien.",
     "- Frag nur nach Wörtern mit eindeutiger Wortart. Adjektive, die sagen, wie etwas geschieht („Er läuft schnell.“), sind Adjektive (adverbial gebraucht), keine Adverbien. Adverbien sind z. B. heute, hier, dort, gern, oft, deshalb.",

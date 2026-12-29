@@ -7,7 +7,7 @@
  * suggestion (the app's or the AI's; error_type_suggested_source says which), error_type_by and
  * error_type_at who set it and when.
  */
-import { lueckenZuordnung, normalizeText, parseNumber, reihenfolgeEgal, sameAnswer, type TaskDraft } from "./tasks";
+import { freieGruppen, lueckenZuordnung, normalizeText, parseNumber, sameAnswer, type TaskDraft } from "./tasks";
 
 export const ERROR_TYPES = [
   { key: "rechenfehler", label: "Rechenfehler" },
@@ -183,11 +183,16 @@ export function suggestErrorType(task: Checkable, given: string, label: string |
       values = [given];
     }
     const list = Array.isArray(values) ? values.map((v) => String(v ?? "")) : [given];
-    // die Lösungen einer Gleichung in jeder Reihenfolge: eine falsche Zahl wird mit den Lösungen verglichen, die noch fehlen
-    const hat = lueckenZuordnung(a.blanks, list, (g, alt) => sameAnswer(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), reihenfolgeEgal(task));
-    const frei = a.blanks.filter((_, j) => !hat.includes(j));
+    // die Lösungen einer Gleichung und die Wörter einer Zeile „Nomen: ___, ___“ in jeder Reihenfolge: ein falscher Eintrag wird
+    // mit den Lösungen seiner Gruppe verglichen, die noch fehlen
+    const gruppen = freieGruppen(task);
+    const hat = lueckenZuordnung(a.blanks, list, (g, alt) => sameAnswer(g, alt, a.mode ?? "text", a.contractions, a.satzzeichen), gruppen);
+    const frei = (i: number) => {
+      const g = gruppen.find((x) => x.includes(i));
+      return g ? g.filter((j) => !hat.includes(j)).flatMap((j) => a.blanks![j]) : a.blanks![i];
+    };
     fields = a.blanks
-      .map((alts, i) => ({ given: list[i] ?? "", expected: reihenfolgeEgal(task) ? frei.flat() : alts, falsch: hat[i] < 0 }))
+      .map((_, i) => ({ given: list[i] ?? "", expected: frei(i), falsch: hat[i] < 0 }))
       .filter((f) => f.falsch && f.given.trim() && f.expected.length);
   } else if (a.accepted?.length) {
     fields = [{ given, expected: a.accepted }];
