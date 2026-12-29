@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTeacher } from "@/lib/auth";
 import { NUR_VERWALTUNG, bikoFuer } from "@/lib/biko";
-import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, nimmPraesentation, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
+import { bikoAn, kindAntwort, kindNichtVerstanden, kindWeiter, neuerStoff, nimmArbeitJetzt, nimmPraesentation, schalteAus, schalteEin, schreibBiko, takt, waehleWunsch } from "@/lib/biko-unterricht";
 import { entscheideTipp } from "@/lib/biko-heft-tipps";
 import { deviceContext } from "@/lib/device-context";
 import { notifyUnitTablets, pushLive } from "@/lib/live";
@@ -83,6 +83,17 @@ export async function bikoNeuerStoffAction(unitId: number) {
   if (bikoAn(unitId)) await neuerStoff(unitId);
   revalidatePath(`/einheiten/${unitId}`);
   redirect(`/einheiten/${unitId}#ablauf-stoff`);
+}
+
+/**
+ * „Fehler aus der Schularbeit üben“ auf Bikos Karte (lib/biko-arbeit.ts): die Fehler der eingelesenen Schularbeit werden der Stoff
+ * dieser Einheit, mit Erklärung und Übungen.
+ */
+export async function bikoArbeitAction(unitId: number) {
+  await meineEinheitMitBiko(unitId);
+  if (bikoAn(unitId)) await nimmArbeitJetzt(unitId);
+  revalidatePath(`/einheiten/${unitId}`);
+  redirect(`/einheiten/${unitId}`);
 }
 
 /** Ein Vorschlag zu einem unsicheren Wunsch ist angetippt; `skillId` leer = „keines davon“. */

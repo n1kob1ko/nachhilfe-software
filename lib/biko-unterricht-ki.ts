@@ -185,7 +185,7 @@ export async function erklaereEinfacher(r: Rahmen, s: SchrittFuerKi, schon: stri
  * Die Aufträge, die Biko von der Lehrkraft annimmt; jeder ist eine Handlung, die es im geführten Ablauf schon gibt
  * (lib/biko-unterricht.ts `fuehreAus`). Die KI wählt nur aus dieser Liste: was nicht darin steht, kann Biko nicht.
  */
-export const AUFTRAEGE = ["ueben", "weiter", "zu_den_uebungen", "nochmal_erklaeren", "spiele", "neuer_stoff", "ende", "stopp", "hausuebung", "stand"] as const;
+export const AUFTRAEGE = ["ueben", "arbeit", "weiter", "zu_den_uebungen", "nochmal_erklaeren", "spiele", "neuer_stoff", "ende", "stopp", "hausuebung", "stand"] as const;
 export type Auftrag = { art: (typeof AUFTRAEGE)[number]; themen: string[]; uhrzeit: string };
 export type Verstanden = { auftraege: Auftrag[]; antwort: string; ki: boolean };
 
@@ -206,15 +206,17 @@ export const NACHRICHT_SYSTEM = [
   "Du bist Biko, der Assistent einer Nachhilfe-Lehrkraft in einer Lern-App in Österreich. Du führst gerade eine Einheit am Tablet eines Kindes: Erklärschritte mit Fragen, dann Übungen. Die Lehrkraft schreibt dir in ihrer eigenen Ansicht. Das Kind sieht nichts davon, und du sprichst nie mit dem Kind.",
   "Lies aus der Nachricht, was zu tun ist, als Aufträge aus dieser festen Liste:",
   "ueben: zu bestimmten Themen sollen als Nächstes Übungen kommen („mehr present perfect“, „er tut sich bei unless schwer“). themen: je Thema ein Eintrag. Steht in der Liste der Test-Themen eines, das gemeint ist, nimm genau dessen Namen; sonst die Worte der Lehrkraft ohne Füllwörter.",
+  "arbeit: die Fehler aus der eingelesenen, von der Schule korrigierten Schularbeit, dem Test oder der Arbeit erklären und üben („nimm die Schularbeit“, „übe die Fehler aus der SA“, „ich habe die Schularbeit hochgeladen“, „sie hat eine 3 geschrieben, mach was dazu“). Die App kennt diese Fehler selbst (sie stehen im Stand unter „Eingelesen ist …“); die Lehrkraft muss sie nicht aufzählen. Nennt die Lehrkraft selbst Themen, ist es ueben.",
   "weiter: das, was gerade am Tablet steht, überspringen (der nächste Erklärschritt, die nächste Übung).",
   "zu_den_uebungen: die Erklärung oder den Kurztest beenden und gleich üben.",
   "nochmal_erklaeren: den Erklärschritt, der gerade am Tablet steht, noch einmal einfacher erklären.",
   "spiele: die Lernspiele zum Stoff zeigen statt Übungen.",
-  "neuer_stoff: die Lehrkraft will neuen Stoff hochladen (Fotos oder Text), der dann erklärt wird.",
+  "neuer_stoff: die Lehrkraft will neuen Stoff hochladen (Fotos oder Text vom Buch, Heft oder Stoffzettel), der dann erklärt wird. Geht es um eine korrigierte Schularbeit oder ihre Fehler, ist es arbeit.",
   "ende: bis zu einer anderen Uhrzeit arbeiten („mach bis 12:30“, „10 Minuten länger“, „in 5 Minuten ist Schluss“). Rechne die Uhrzeit aus der jetzigen Zeit oder dem geplanten Ende, die im Stand stehen.",
   "stopp: sofort aufhören, die Lehrkraft macht selbst weiter.",
   "hausuebung: es geht um die Hausübung.",
   "stand: die Lehrkraft fragt allgemein, wie es läuft oder wo das Kind steht.",
+  "Sag nie, dass du eine Schularbeit nicht sehen kannst: steht im Stand eine eingelesene Arbeit, kennst du ihre Fehler; steht dort keine, sag, dass sie im Profil unter Prüfungen › „Gelöstes Blatt einlesen“ eingelesen werden kann.",
   "Ist die Nachricht eine genauere Frage (wo hängt es, was war falsch, was kommt als Nächstes, warum hast du das geschickt), lass auftraege leer und beantworte sie in antwort: 1 bis 3 kurze Sätze, nur aus dem Stand der Einheit, der dabeisteht. Was dort nicht steht, weißt du nicht; dann sag das.",
   "Verlangt die Nachricht etwas, das kein Auftrag der Liste kann (eine eigene Aufgabe schreiben, dem Kind etwas ausrichten, die Einheit beenden), lass auftraege leer und sag in antwort in einem Satz, dass das nicht geht und was stattdessen geht.",
   "Gibt es Aufträge, bleibt antwort leer: die App bestätigt selbst, was sie getan hat. Erfinde nichts dazu.",
@@ -271,6 +273,8 @@ export function auftragOhneKi(nachricht: string, jetzt: { uhr: string; ende: str
     if (min > 0 && min < 24 * 60) return nur("ende", { uhrzeit: `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}` });
   }
   if (/hausübung|hausaufgabe/.test(k)) return nur("hausuebung");
+  // die eingelesene Schularbeit: ihre Fehler kennt die App selbst (lib/biko-arbeit.ts)
+  if (/schularbeit|\bsa\b|lernzielkontrolle|\blzk\b|(korrigierte|eingelesene)\w* (arbeit|test)|fehler (aus|in|von|der) (der |dem )?(arbeit|test)/.test(k)) return nur("arbeit");
   if (/(nochmal|noch einmal|einfacher|anders)\b.*erklär|erklär\w*\b.*(nochmal|noch einmal|einfacher|anders)/.test(k)) return nur("nochmal_erklaeren");
   if (/(zu den|jetzt|gleich|direkt)\s+(übungen|üben)\b|erklärung (überspringen|beenden|weglassen)|kurztest (überspringen|beenden|weglassen)/.test(k)) return nur("zu_den_uebungen");
   if (/^(weiter|überspring\w*|skip|nächste[rs]?)\b|nächste[rsn]? (schritt|übung|aufgabe)/.test(k)) return nur("weiter");
