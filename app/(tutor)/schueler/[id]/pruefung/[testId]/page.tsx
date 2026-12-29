@@ -12,6 +12,7 @@ import { aiEnabled } from "@/lib/ai";
 import { matchSkills, skillsForStudent, stoffVorschlag } from "@/lib/lehrplan";
 import { externDaten, ohneFaehigkeitText } from "@/lib/probe-extern";
 import { probeschularbeitenZu, punkteText, stoffFuerProbe, stoffZeilenAnzahl } from "@/lib/probeschularbeit";
+import { pdfHefteZurPruefung } from "@/lib/pdf-heft";
 import { stoffDerPruefung } from "@/lib/pruefungsstoff";
 import type { Skill } from "@/lib/repo";
 import { auftraegeZurPruefung } from "@/lib/schreibauftrag-store";
@@ -56,6 +57,8 @@ export default async function ExamPrepPage({
   const offered = zuordnen ? [] : [...new Map([...skills.map((s) => s.skill), ...topics.flatMap((t) => matchSkills(t, test.subject, { student, limit: 6 }).map((m) => m.skill))].map((s) => [s.id, s])).values()];
   const zugeordnet = sp.zugeordnet !== undefined ? Number(sp.zugeordnet) : null;
   const proben = probeschularbeitenZu(test.id);
+  // eigene PDFs als Heft, die zu dieser Prüfung gehören (lib/pdf-heft.ts)
+  const pdfHefte = pdfHefteZurPruefung(test.id);
   // a running unit of this student: a Probeschularbeit solved on paper is photographed there (Arbeit fotografieren); without
   // one the same way from here, without a unit (lib/papier-einheit.ts)
   const laufend = runningUnitForStudent(student.id);
@@ -232,6 +235,28 @@ export default async function ExamPrepPage({
             <p role="status" className="mb-3 flex items-start gap-2 rounded-lg bg-green-wash px-3 py-2 text-[14px] font-medium text-green" data-testid="papier-uebernommen">
               <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden /> Übernommen. {papierZeile(papier)}.
             </p>
+          )}
+          {pdfHefte.length > 0 && (
+            <ul className="panel mb-4 divide-y divide-line" data-testid="pruefung-pdf-hefte">
+              {pdfHefte.map((h) => (
+                <li key={h.worksheetId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                  <FileText size={18} className="shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <Link href={`/uebungen/${h.worksheetId}`} className="block font-medium hover:underline">
+                      PDF-Heft: {h.titel}
+                    </Link>
+                    <span className="mt-0.5 block text-[13px] text-ink-2">
+                      {!h.assignmentId ? "liegt bereit" : h.ergebnis && h.ergebnis.bearbeitet > 0 ? probeErgebnisText(h.ergebnis) : "gesendet, noch nicht geprüft"}
+                    </span>
+                  </span>
+                  {h.assignmentId && h.ergebnis && h.ergebnis.bearbeitet > 0 && (
+                    <Link href={`/schueler/${student.id}/ergebnis/${h.assignmentId}`} className="btn btn-ghost btn-sm">
+                      Ergebnis
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
           {proben.length > 0 && (
             <ul className="panel mb-4 divide-y divide-line">

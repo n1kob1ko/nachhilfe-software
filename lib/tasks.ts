@@ -136,6 +136,8 @@ export type TaskDraft = {
     genus?: "m" | "f" | "n";
     /** Eigene Probeschularbeit (lib/probe-extern.ts): die Nummer wie auf dem Blatt („1a“), für „Arbeit fotografieren“. */
     nummer?: string;
+    /** Eigenes PDF als Heft (lib/pdf-heft.ts): wo die Aufgabe beginnt, Seite (0 = erste) und wie weit unten (0–1); dort steht die Korrektur. */
+    lage?: { seite: number; y: number };
     /** Übungsheft zu den Fehlern (lib/uebungsheft.ts): Teil und Übung im Heft (Indizes in worksheets.settings.uebungsheft). */
     heft?: { teil: number; uebung: number };
     /** Vokabeltrainer: a key of the asked word that does not show it (lib/vokabeln.ts wortSchluessel); one word once on a sheet. */

@@ -12,6 +12,16 @@ import { canManageUnit, getUnit } from "@/lib/units";
 
 export const metadata = { title: "Eigenes PDF als Heft" };
 
+/** Die Prüfungen des Schülers, zu denen ein Heft gehören kann: geplante und die der letzten zwei Monate, die nächste zuerst. */
+function pruefungenZurWahl(studentId: number): { id: number; label: string }[] {
+  const ab = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+  return repo
+    .listTests(studentId)
+    .filter((t) => t.status !== "abgesagt" && t.date >= ab)
+    .sort((x, y) => (x.date < y.date ? -1 : 1))
+    .map((t) => ({ id: t.id, label: `${t.title || t.kind || "Prüfung"} ${t.subject} am ${formatDate(t.date, { day: "numeric", month: "short" })}`.replace(/\s+/g, " ") }));
+}
+
 /**
  * **Eigenes PDF als Heft** (lib/pdf-heft.ts; niko, 21.12.2026): ein Blatt aus Claude oder von anderswo hochladen, der Schüler
  * schreibt am Tablet mit dem Stift direkt hinein, die KI prüft beim „Fertig“. Aus der laufenden Einheit (`einheit`) geht es gleich
@@ -52,6 +62,7 @@ export default async function HeftAusPdfPage({ searchParams }: { searchParams: P
         faecher={faecher}
         fach={laeuft?.subject ?? faecher[0] ?? ""}
         einheit={laeuft ? { id: laeuft.id, keinName: keinNameBestaetigt(laeuft), stiftGrund: geht && !geht.ok ? geht.grund : null } : null}
+        pruefungen={student ? pruefungenZurWahl(student.id) : []}
       />
       {hefte.length > 0 && (
         <section className="mt-8" data-testid="pdf-hefte-liste">
@@ -72,9 +83,12 @@ export default async function HeftAusPdfPage({ searchParams }: { searchParams: P
                     </span>
                   </span>
                   {laeuft && geht?.ok && !hier && (
-                    <form action={pdfHeftSendenAction.bind(null, laeuft.id, h.worksheetId)}>
+                    <form action={pdfHeftSendenAction.bind(null, laeuft.id, h.worksheetId)} className="flex flex-wrap gap-2">
                       <button className="btn btn-secondary btn-sm" data-testid="pdf-heft-senden">
                         <Send size={15} aria-hidden /> Ans Tablet
+                      </button>
+                      <button className="btn btn-ghost btn-sm" name="test" value="1" data-testid="pdf-heft-senden-test" title="Leere Aufgaben zählen 0 Punkte, keine Tipps, kein Verbessern">
+                        Als Probe-Schularbeit
                       </button>
                     </form>
                   )}

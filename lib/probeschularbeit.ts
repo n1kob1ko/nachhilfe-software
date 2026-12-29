@@ -23,6 +23,7 @@ import { libraryTask, taskKey } from "./diagnose";
 import { examPrep, dayOf } from "./exams";
 import { generateForSlot, hasBuiltInGenerator } from "./generators";
 import { getSetting, matchSkills, setSetting } from "./lehrplan";
+import { pdfHeftInfo } from "./pdf-heft-info";
 import { istUmfangZeile, nurFuerHeute, stoffDerPruefung } from "./pruefungsstoff";
 import * as repo from "./repo";
 import { klassenLabel, schulstufe } from "./school";
@@ -35,6 +36,7 @@ import {
   DAUER_STANDARD,
   isDauer,
   noteFuer as note,
+  noteNachPunkten,
   notenBereiche,
   papierPunkte,
   planeProbeschularbeit,
@@ -108,15 +110,19 @@ export type ProbeErgebnis = {
 
 /**
  * Punkte und Note einer am Gerät geschriebenen Probeschularbeit: richtig = alle Punkte, vom Lehrer
- * „teilweise richtig“ = die Hälfte, falsch = 0. Solange etwas offen ist, gibt es keine Note.
+ * „teilweise richtig“ = die Hälfte (im PDF-Heft die Teilpunkte der KI), falsch = 0. Solange etwas offen ist, gibt es keine Note.
+ * Ein eigenes PDF als Heft (lib/pdf-heft.ts) gilt nach dem Prüfen als ganz bearbeitet (Leeres = 0 Punkte) und nimmt den
+ * Notenschlüssel von seinem Blatt, wenn dort einer steht.
  */
 export function ergebnis(assignmentId: number): ProbeErgebnis | null {
   const a = repo.getAssignment(assignmentId);
   if (!a) return null;
   const tasks = repo.listTasks(a.worksheet_id);
   const punkte = punkteDerAufgaben(a.worksheet_id, tasks);
+  const w = repo.getWorksheet(a.worksheet_id);
+  const heft = pdfHeftInfo(w?.settings ?? null);
   // auf Papier gelöst: die Punkte, die auf dem Blatt stehen
-  const papier = papierPunkte(repo.getWorksheet(a.worksheet_id)?.settings ?? null);
+  const papier = papierPunkte(w?.settings ?? null);
   const finals = repo.listAttemptsForAssignment(assignmentId).filter((x) => x.final);
   let erreicht = 0;
   let offen = 0;
@@ -126,13 +132,16 @@ export function ergebnis(assignmentId: number): ProbeErgebnis | null {
     const p = punkte.get(t.id) ?? 0;
     if (f.review === "offen") offen++;
     else if (papier && t.id in papier) erreicht += papier[t.id];
-    else if (f.review === "teilweise") erreicht += Math.round(p) / 2;
+    else if (f.review === "teilweise") erreicht += f.punkte != null && f.punkte < p ? f.punkte : Math.round(p) / 2;
     else if (f.correct) erreicht += p;
   }
   const gesamt = [...punkte.values()].reduce((s, p) => s + p, 0);
-  const bearbeitet = new Set(finals.map((x) => x.task_id)).size;
+  const geprueft = heft ? db().prepare("SELECT status FROM hefte WHERE assignment_id = ?").pluck().get(a.id) === "geprueft" : false;
+  const bearbeitet = geprueft ? tasks.length : new Set(finals.map((x) => x.task_id)).size;
   const fertig = bearbeitet >= tasks.length && offen === 0;
-  return { erreicht, gesamt, offen, bearbeitet, aufgaben: tasks.length, note: fertig && gesamt > 0 ? noteFuer(erreicht, gesamt) : null };
+  const schluessel = heft?.schluessel && heft.schluessel[0] <= gesamt ? heft.schluessel : null;
+  const n = fertig && gesamt > 0 ? (schluessel ? noteNachPunkten(erreicht, schluessel) : noteFuer(erreicht, gesamt)) : null;
+  return { erreicht, gesamt, offen, bearbeitet, aufgaben: tasks.length, note: n };
 }
 
 // ---------- Erstellen ----------

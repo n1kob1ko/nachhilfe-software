@@ -16,8 +16,21 @@ const HEFT_BREITE = 1000;
 /** So lange (Tage) wartet ein hochgeladenes PDF-Heft darauf, im Unterricht gesendet zu werden; älteres holt Biko nicht mehr von selbst. */
 export const PDF_HEFT_FRISCH_TAGE = 7;
 
-/** `seiten`: je Seite des Hefts Breite und Höhe des Bildes in Pixeln; `loesungAb`: ab dieser Seite (1 = erste) die Lösungen. */
-export type PdfHeftInfo = { sha: string; datei: number; loesung: number | null; seiten: { b: number; h: number }[]; loesungAb: number | null; quelle: "text" | "ki" | "seiten" };
+/**
+ * `seiten`: je Seite des Hefts Breite und Höhe des Bildes in Pixeln; `loesungAb`: ab dieser Seite (1 = erste) die Lösungen;
+ * `schluessel`: der Notenschlüssel vom Blatt, ab wie vielen Punkten es Sehr gut, Gut, Befriedigend und Genügend gibt.
+ */
+export type PdfHeftInfo = {
+  sha: string;
+  datei: number;
+  loesung: number | null;
+  seiten: { b: number; h: number }[];
+  loesungAb: number | null;
+  quelle: "text" | "ki" | "seiten";
+  schluessel?: [number, number, number, number];
+  /** die Prüfung (Schularbeit, Test), zu der das Heft gehört: dort steht sein Ergebnis */
+  testId?: number;
+};
 
 export function pdfHeftInfo(settings: string | null | undefined): PdfHeftInfo | null {
   const p = json<{ pdfHeft?: PdfHeftInfo }>(settings ?? "", {}).pdfHeft;

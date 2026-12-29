@@ -381,6 +381,8 @@ export type LesungZeile = {
   grund: string;
   /** die erste Zeile von `weg` (ab 1), in der laut Lesung ein Fehler passiert; fehlt bei älteren Lesungen */
   fehlerZeile?: number | null;
+  /** PDF-Heft: die Punkte, die die KI vergeben hat (nur bei „teilweise“ zwischen 0 und dem Höchstwert); fehlt sonst */
+  punkte?: number | null;
 };
 
 /** Die Lesung je Aufgabe des Blatts, in seiner Reihenfolge (Nummer i + 1 der Anfrage); eine Nummer, die nicht auf dem Blatt steht, fällt weg. */
@@ -391,11 +393,18 @@ function lesungZeilen(g: BlattMitAufgabenGelesen, blatt: Pick<PapierBlatt, "aufg
     const weg = (k.rechenweg ?? []).map((z) => eineZeile(z, 200)).filter(Boolean).slice(0, 20);
     const fz = Math.round(Number(k.fehlerzeile));
     const fehlerZeile = (k.bewertung === "teilweise" || k.bewertung === "falsch") && fz >= 1 && fz <= weg.length ? fz : null;
-    return { taskId: a.taskId, antwort: eineZeile(k.antwort, 200), weg, bewertung: k.bewertung, unsicher: k.unsicher, grund: eineZeile(k.grund, 200), fehlerZeile };
+    return { taskId: a.taskId, antwort: eineZeile(k.antwort, 200), weg, bewertung: k.bewertung, unsicher: k.unsicher, grund: eineZeile(k.grund, 200), fehlerZeile, punkte: teilPunkte(k.bewertung, k.punkte, a.max) };
   });
 }
 
 export type { GelesenerWeg };
+
+/** Teilpunkte der Lesung: nur bei „teilweise“, auf halbe Punkte, mehr als 0 und weniger als alle; sonst null (dann gilt die Hälfte). */
+export function teilPunkte(bewertung: string, punkte: number | null | undefined, max: number | null): number | null {
+  if (bewertung !== "teilweise" || max == null || punkte == null || !Number.isFinite(punkte)) return null;
+  const p = Math.round(punkte * 2) / 2;
+  return p > 0 && p < max ? p : null;
+}
 
 /**
  * Die erste falsche Zeile im gelesenen Rechenweg (ab 1). Wo die App den Weg selbst nachrechnen kann (Rechenweg mit Angabe,
@@ -439,10 +448,10 @@ export function urteilAusLesung(l: LesungZeile | undefined, task: Pick<TaskDraft
 }
 
 /** Die laufende Einheit und ihr Schüler, oder ein Satz für die Lehrkraft. */
-function laufend(unitId: number): { unit: UnitView; student: repo.Student } | { error: string } {
+function laufend(unitId: number, beendetOk = false): { unit: UnitView; student: repo.Student } | { error: string } {
   const unit = getUnit(unitId);
   if (!unit) return { error: "Diese Einheit gibt es nicht." };
-  if (unit.status !== "gestartet") return { error: "Die Einheit ist schon beendet." };
+  if (unit.status !== "gestartet" && !beendetOk) return { error: "Die Einheit ist schon beendet." };
   const student = repo.getStudent(unit.student_id);
   if (!student) return { error: "Diesen Schüler gibt es nicht." };
   return { unit, student };
@@ -452,9 +461,10 @@ function laufend(unitId: number): { unit: UnitView; student: repo.Student } | { 
  * Wohin die Papierarbeit gehört: die laufende Einheit (ihre Blätter), oder ohne Einheit der Schüler (nur seine
  * Probeschularbeiten, von der Prüfungskarte aus). Ein Satz für die Lehrkraft, wenn es nicht passt.
  */
-function rahmen(o: { unitId: number | null; studentId?: number }): { unit: UnitView | null; student: repo.Student; blaetter: PapierBlatt[] } | { error: string } {
+function rahmen(o: { unitId: number | null; studentId?: number; beendetOk?: boolean }): { unit: UnitView | null; student: repo.Student; blaetter: PapierBlatt[] } | { error: string } {
   if (o.unitId) {
-    const l = laufend(o.unitId);
+    // ein Heft am Tablet wird auch geprüft, wenn die Einheit inzwischen zu Ende ist (Biko beendet sie, „Neu prüfen“ später)
+    const l = laufend(o.unitId, o.beendetOk);
     if ("error" in l) return l;
     if (o.studentId && o.studentId !== l.student.id) return { error: "Dieser Schüler gehört nicht zu dieser Einheit." };
     return { ...l, blaetter: blaetterDerEinheit(l.unit.id) };
@@ -482,7 +492,7 @@ export function blattFehler(o: { unitId: number | null; studentId?: number; blat
  * Probeschularbeit des Schülers. Wirft einen Fehler mit einem Satz für die Lehrkraft; die Seiten bleiben dann gespeichert.
  * Speichert außer dem Protokoll der KI nur die Lesung selbst (`papier_lesungen`), nie ein Ergebnis.
  */
-export async function liesPapier(o: { unitId: number | null; studentId?: number; blattKey: string; materialIds: number[]; teacherId: number }): Promise<BlattVorschlag> {
+export async function liesPapier(o: { unitId: number | null; studentId?: number; blattKey: string; materialIds: number[]; teacherId: number; beendetOk?: boolean; hinweis?: string }): Promise<BlattVorschlag> {
   const r = rahmen(o);
   if ("error" in r) throw new Error(r.error);
   const blatt = r.blaetter.find((b) => b.key === o.blattKey);
@@ -500,8 +510,11 @@ export async function liesPapier(o: { unitId: number | null; studentId?: number;
   });
   if (r.unit) touchUnit(r.unit.id);
   // ein eigenes PDF als Heft (lib/pdf-heft.ts): die gedruckte Seite und die Schrift des Schülers liegen auf demselben Bild
-  const hinweis = heft && pdfHeftInfo(w.settings) ? PDF_HEFT_HINWEIS : undefined;
-  const gelesen = await leseBlattMitAufgaben(seiten, { fach: r.unit?.subject || w.subject, aufgaben, hinweis }, { teacherId: o.teacherId, studentId: r.student.id, unitId: r.unit?.id, trigger: "papier" });
+  const pdfHeft = heft && Boolean(pdfHeftInfo(w.settings));
+  const hinweis = [pdfHeft ? PDF_HEFT_HINWEIS : "", o.hinweis ?? ""].filter(Boolean).join("\n\n") || undefined;
+  // im PDF-Heft vergibt die KI die Punkte selbst, mit Teilpunkten, wenn das Blatt Punkte hat
+  const punkteVergeben = pdfHeft && blatt.aufgaben.some((a) => a.max != null);
+  const gelesen = await leseBlattMitAufgaben(seiten, { fach: r.unit?.subject || w.subject, aufgaben, hinweis, punkteVergeben }, { teacherId: o.teacherId, studentId: r.student.id, unitId: r.unit?.id, trigger: "papier" });
   if (!gelesen) throw new Error("Die KI hat das Blatt nicht gelesen. Trag die Bewertung bitte selbst ein.");
   // what the reading said stays on the server: „Übernehmen“ counts the unsure rows from it, never from the browser
   const lesungId = Number(
@@ -563,6 +576,8 @@ export type PapierEingabe = {
    * noch als falsch; die Zuweisung ist trotzdem abgeschlossen. Auf Papier (Probeschularbeit, Übung) zählt „leer“ weiter als falsch.
    */
   leerZaehltNicht?: boolean;
+  /** Heft am Tablet: auch wenn die Einheit inzwischen zu Ende ist */
+  beendetOk?: boolean;
 };
 
 const nurEigene = (ids: number[], studentId: number) =>
@@ -662,6 +677,7 @@ export function speicherePapier(e: PapierEingabe): { assignmentId: number; papie
       entschieden,
       info,
       ausgelassen: Boolean(e.leerZaehltNicht) && entschieden && z.bewertung === "leer",
+      teilpunkte: gelesen && gelesen.bewertung === z.bewertung && antwort === gelesen.antwort ? (gelesen.punkte ?? null) : null,
       offen: !entschieden,
       warUnsicher: Boolean(server?.pruefen) || widerspruch,
     };
@@ -704,6 +720,8 @@ export function speicherePapier(e: PapierEingabe): { assignmentId: number; papie
       });
       if (z.entschieden) repo.setAttemptReview(attemptId, review, e.teacherId);
       else db().prepare("UPDATE attempts SET offen_info = ? WHERE id = ?").run(JSON.stringify(z.info), attemptId);
+      // Teilpunkte der Lesung, wenn die Bewertung die der Lesung geblieben ist (teilweise)
+      if (z.entschieden && review === "teilweise" && z.teilpunkte != null) db().prepare("UPDATE attempts SET punkte = ? WHERE id = ?").run(z.teilpunkte, attemptId);
     }
     repo.completeAssignmentIfDone(assignmentId);
     // nicht bearbeitete Aufgaben eines Hefts haben keine Antwort: abgegeben ist es trotzdem
@@ -743,7 +761,8 @@ function ergebnisVon(r: PapierRow): PapierErgebnis {
   const zeilen = ids.map((id) => {
     const f = [...finals].reverse().find((x) => x.task_id === id);
     const bewertung: Bewertung = f?.review === "teilweise" ? "teilweise" : f && f.review !== "offen" && f.correct ? "richtig" : "falsch";
-    return { bewertung, punkte: null, max: punkte.get(id) ?? null, offen: !f || f.review === "offen" };
+    // Teilpunkte (PDF-Heft): nur solange die Bewertung „teilweise“ ist
+    return { bewertung, punkte: bewertung === "teilweise" ? (f?.punkte ?? null) : null, max: punkte.get(id) ?? null, offen: !f || f.review === "offen" };
   });
   return { ...papierErgebnis(r.titel, zeilen), unsicher: r.unsicher, assignmentId: r.assignment_id, ...heft };
 }

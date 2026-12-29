@@ -15,7 +15,7 @@ import { FREIGABE_INFO, FREIGABE_LABEL, FREIGABEN, freigabeVon, type Freigabe } 
 import { isMinitest, quickRoundProblem } from "@/lib/quick-round";
 import { BoardSendButton, SendToBoard } from "@/components/SendToBoard";
 import { FlowSteps } from "@/components/FlowSteps";
-import { PageHeader, Pill, Reveal } from "@/components/ui";
+import { PageHeader, Pill, Reveal, formatDate } from "@/components/ui";
 import { WorksheetEditor } from "@/components/WorksheetEditor";
 import { ReleasePanel, SaveTemplatePanel, type QuickRoundChoice } from "@/components/WorksheetPanels";
 import { aiEnabled } from "@/lib/ai";
@@ -31,12 +31,15 @@ import { klassenLabel, stufeLabel } from "@/lib/school";
 import { GAP } from "@/lib/tasks";
 import { heftInfo } from "@/lib/uebungsheft-ansicht";
 import { lehrerSeitenUrl, pdfHeftInfo } from "@/lib/pdf-heft-info";
+import { aufgabenDesPdfHefts } from "@/lib/pdf-heft";
+import { ErkannteAufgaben } from "@/components/PdfHeftHochladen";
+import { pdfHeftNeuLesenAction, pdfHeftPruefungAction } from "@/app/pdf-heft-actions";
 import { HeftAbschnitt, HeftKontrolle, HeftVorweg } from "@/components/HeftAbschnitt";
 import { wordRange } from "@/lib/textinterpretation";
 import { shortNames } from "@/lib/vornamen";
 import { ownBoardFor, runningBoardsFor } from "@/lib/whiteboard";
 
-export default async function WorksheetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ loesungen?: string; hinweis?: string; gesendet?: string; ausgelassen?: string; anzahl?: string; archiv?: string; fehler?: string; zeilen?: string; aufgaben?: string; ersetzt?: string; ki?: string; grund?: string }> }) {
+export default async function WorksheetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ loesungen?: string; hinweis?: string; gesendet?: string; ausgelassen?: string; anzahl?: string; archiv?: string; fehler?: string; zeilen?: string; aufgaben?: string; ersetzt?: string; ki?: string; grund?: string; meldung?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const teacher = await requireTeacher();
@@ -53,6 +56,8 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   const heft = heftInfo(w.settings);
   // eigenes PDF als Heft (lib/pdf-heft.ts): am Tablet stehen die echten Seiten, die Aufgaben unten braucht nur die KI zum Prüfen
   const pdf = pdfHeftInfo(w.settings);
+  const pdfListe = pdf ? aufgabenDesPdfHefts(w.id) : [];
+  const pdfPunkte = pdfListe.length && pdfListe.every((x) => x.punkte != null) ? pdfListe.reduce((a, x) => a + (x.punkte ?? 0), 0) : null;
   const editable = repo.worksheetAttemptCount(w.id) === 0;
   // drafts are checked with solutions in view; printed sheets usually without
   const showSolutions = sp.loesungen ? sp.loesungen !== "0" : true;
@@ -368,11 +373,54 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
               </Link>
             ))}
           </div>
-          <h2 className="mt-8 mb-1 text-[18px] font-semibold">Aufgaben zum Prüfen</h2>
-          <p className="max-w-[80ch] text-[14px] text-ink-2">
+          <h2 id="pdf-heft-aufgaben" className="mt-8 mb-1 text-[18px] font-semibold">Aufgaben zum Prüfen</h2>
+          <p className="mb-3 max-w-[80ch] text-[14px] text-ink-2">
             So hat die App die Aufgaben aus deinem PDF gelesen. Der Schüler sieht diese Liste nicht. Beim „Fertig“ liest die KI die Seiten mit der
-            Handschrift und ordnet sie diesen Aufgaben zu.
+            Handschrift und ordnet sie diesen Aufgaben zu, mit deinen Punkten und Lösungen.
           </p>
+          {sp.meldung && (
+            <p role="status" className="mb-3 rounded-lg bg-green-wash px-3 py-2 text-[14px] font-medium text-green" data-testid="pdf-heft-meldung">
+              {sp.meldung}
+            </p>
+          )}
+          <ErkannteAufgaben liste={pdfListe} punkte={pdfPunkte} schluessel={pdf.schluessel ?? null} />
+          {w.student_id != null && (
+            <div className="mt-4 grid gap-3 rounded-xl border border-line px-4 py-3">
+              <form action={pdfHeftPruefungAction.bind(null, w.id)} className="flex flex-wrap items-end gap-2">
+                <label className="grid min-w-[240px] flex-1 gap-1">
+                  <span className="text-[13.5px] font-semibold">Gehört zur Prüfung</span>
+                  <select name="pruefung" className="input" defaultValue={pdf.testId ?? ""} data-testid="pdf-heft-pruefung-wahl">
+                    <option value="">keiner</option>
+                    {repo
+                      .listTests(w.student_id)
+                      .filter((t) => t.status !== "abgesagt")
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {`${t.title || t.kind || "Prüfung"} ${t.subject} am ${formatDate(t.date, { day: "numeric", month: "short" })}`}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button className="btn btn-secondary btn-sm">Speichern</button>
+              </form>
+              <details>
+                <summary className="cursor-pointer text-[14px] font-medium text-accent">Aufgaben stimmen nicht? Neu aus dem PDF lesen</summary>
+                <form action={pdfHeftNeuLesenAction.bind(null, w.id)} className="mt-2 grid gap-2 text-[14px]">
+                  <input type="hidden" name="pruefung" value={pdf.testId ?? ""} />
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" name="ki" value="1" defaultChecked className="mt-1 h-4 w-4" />
+                    <span>Von der KI lesen lassen (ein paar Cent)</span>
+                  </label>
+                  <p className="text-ink-3">
+                    Die Aufgaben dieser Übung werden ersetzt.{assignments.length ? " Ein schon abgegebenes Heft wird danach gegen die neuen Aufgaben neu geprüft (die bisherige Bewertung fällt weg)." : ""}
+                  </p>
+                  <button className="btn btn-secondary btn-sm w-fit" data-testid="pdf-heft-neu-lesen">
+                    Neu lesen{assignments.length ? " und neu prüfen" : ""}
+                  </button>
+                </form>
+              </details>
+            </div>
+          )}
         </section>
       )}
 

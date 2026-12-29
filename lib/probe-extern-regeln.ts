@@ -43,7 +43,7 @@ export type ProbeVorschlag = { titel: string; zeilen: ProbeZeile[]; hinweise: st
 /** Was eine Lesung der Angabe ergibt (KI oder Text), vor der Zuordnung der Lösungen. */
 export type AngabeGelesen = {
   titel: string | null;
-  aufgaben: { nr: string; einleitung: string; teile: { teil: string; text: string; punkte: number | null; faehigkeit?: string | null; unsicher?: boolean }[]; unsicher: boolean; grund: string }[];
+  aufgaben: { nr: string; einleitung: string; teile: { teil: string; text: string; punkte: number | null; faehigkeit?: string | null; unsicher?: boolean; zeile?: number }[]; unsicher: boolean; grund: string }[];
   unsicher: string[];
 };
 /** Was eine Lesung der Musterlösung ergibt (KI oder Text). */
@@ -259,18 +259,31 @@ function markiere(z: ProbeZeile, grund: string) {
 // ---------- ohne KI: Text mit Nummern ----------
 
 const AUFGABE_WORT = /^(?:aufgabe|aufg\.|beispiel|bsp\.?|nr\.)\s*(\d{1,2})\s*[.:)]?\s*(.*)$/i;
-const AUFGABE_ZAHL = /^(\d{1,2})\s*[.)]\s+(.*)$/;
-const AUFGABE_MIT_TEIL = /^(\d{1,2})\s*\.?\s*([a-h])\)\s*(.*)$/i;
+/** „2. …“, „2) …“ und „2.) …“ (wie auf vielen Schularbeiten); nach „.)“ darf der Text gleich folgen */
+const AUFGABE_ZAHL = /^(\d{1,2})\s*(?:\.\s*\)\s*|[.)]\s+)(.*)$/;
+/** „2a) …“, „2. a) …“, „2.) a) …“ */
+const AUFGABE_MIT_TEIL = /^(\d{1,2})\s*\.?\s*\)?\s*([a-h])\)\s*(.*)$/i;
+/** die Nummer im Stil „2.)“: hat ein Blatt mindestens zwei davon, beginnt eine Aufgabe nur so (oder mit „Aufgabe 2“) */
+const PUNKT_KLAMMER = /^\d{1,2}\s*\.\s*\)/;
 const TEIL = /^\(?([a-h])\)\s*(.*)$/i;
 const PUNKTE_KLAMMER = /[([]\s*(\d{1,2}(?:[,.]5)?)\s*(?:p|pkt|punkte?)\.?\s*[)\]]/i;
 const PUNKTE_ENDE = /(?:^|\s)(\d{1,2}(?:[,.]5)?)\s*(?:p|pkt|punkte?)\.?\s*$/i;
+/**
+ * Punkte als Kästchen „/ 3“ am Zeilenende (erreicht … von 3), wie auf vielen Schularbeiten: nur allein in der Zeile oder nach
+ * „Ergebnis:“, „D =“, einem Satzende oder einer Klammer, damit ein Bruch („x / 2“) nie als Punkte gilt.
+ */
+const PUNKTE_SCHRAEG = /(^|[:=.!?)…_]\s*)\/\s*(\d{1,2}(?:[,.]5)?)\s*(?:p|pkt|punkte?)?\.?\s*$/i;
+/** Eine Zeile wie „2. Schularbeit, am 16.12.“ vor der ersten Aufgabe ist der Kopf, keine Aufgabe. */
+const KOPF_WORT = /^(?:schularbeit|klassenarbeit|test|lernzielkontrolle|wiederholung|haus(?:ü|ue)bung|probe|mathematik|deutsch|englisch|klasse|semester|pr(?:ü|ue)fung|mitarbeit|lernkontrolle|stunden?wiederholung|kompetenzcheck)/i;
 
-/** Punkte am Ende oder in Klammern („(3 P)“, „[2 Punkte]“, „… 4 Pkt.“) heraus; der Rest ist Text. */
+/** Punkte am Ende oder in Klammern („(3 P)“, „[2 Punkte]“, „… 4 Pkt.“, „Ergebnis: / 3“) heraus; der Rest ist Text. */
 export function punkteAusZeile(zeile: string): { text: string; punkte: number | null } {
   const k = PUNKTE_KLAMMER.exec(zeile);
   if (k) return { text: (zeile.slice(0, k.index) + zeile.slice(k.index + k[0].length)).replace(/\s{2,}/g, " ").trim(), punkte: punkteVon(k[1]) };
   const e = PUNKTE_ENDE.exec(zeile);
   if (e) return { text: zeile.slice(0, e.index).trim(), punkte: punkteVon(e[1]) };
+  const s = PUNKTE_SCHRAEG.exec(zeile);
+  if (s) return { text: (zeile.slice(0, s.index) + s[1]).trim(), punkte: punkteVon(s[2]) };
   return { text: zeile, punkte: null };
 }
 
@@ -283,20 +296,73 @@ function fuege(alt: string, neu: string): string {
   return `${alt} ${neu}`;
 }
 
+/** Die Punktetabelle eines Deckblatts: „Aufgabe 1 2 3 … 8“, darunter „Punkte 3 1 6 … (24)“; Nummer → Punkte. */
+export type PunkteTabelle = Map<number, number>;
+
+/** „Aufgabe 1 2 3 4“ (mindestens drei Nummern ab 1 der Reihe nach, am Ende vielleicht „Summe“): die Nummern, sonst null. */
+function tabellenKopf(z: string): number[] | null {
+  const m = /^(?:aufgaben?|aufg\.|beispiele?|bsp\.?|nr\.?)\s*((?:\d{1,2}\s*){3,})(?:\s*(?:summe|gesamt|ges\.?|σ|Σ))?\s*$/iu.exec(z);
+  if (!m) return null;
+  const n = m[1].trim().split(/\s+/).map(Number);
+  return n.every((x, i) => x === i + 1) ? n : null;
+}
+
+/** „Punkte 3 1 6 2“ (vielleicht mit der Summe am Ende): die Punkte je Nummer, sonst null. */
+function tabellenPunkte(z: string, nummern: number[]): PunkteTabelle | null {
+  const m = /^(?:punkte|pkt\.?|max(?:imal)?\.?(?:\s+punkte)?|m(?:ö|oe)gliche\s+punkte)\s*[:]?\s*((?:\d{1,2}(?:[,.]5)?\s*){2,})$/i.exec(z);
+  if (!m) return null;
+  const p = m[1].trim().split(/\s+/).map((x) => Number(x.replace(",", ".")));
+  if (p.length !== nummern.length && p.length !== nummern.length + 1) return null;
+  if (p.length === nummern.length + 1 && Math.abs(p.slice(0, -1).reduce((s, x) => s + x, 0) - p[p.length - 1]) > 1e-9) return null;
+  const out: PunkteTabelle = new Map();
+  nummern.forEach((nr, i) => {
+    const v = punkteVon(p[i]);
+    if (v != null) out.set(nr, v);
+  });
+  return out.size ? out : null;
+}
+
+/**
+ * Der Notenschlüssel eines Blatts in Punkten („Sehr gut: ab 22 Punkten, Gut: ab 19 …, Genügend: ab 12“): ab wie vielen Punkten
+ * es Sehr gut, Gut, Befriedigend und Genügend gibt. Steht er nicht vollständig und absteigend da, null (dann gilt der eigene).
+ */
+export function liesPunkteSchluessel(zeilen: string[]): [number, number, number, number] | null {
+  const text = zeilen.join(" ").replace(/\s+/g, " ");
+  const namen = [/sehr\s+gut/i, /(?<!sehr\s)(?<![\p{L}])gut(?![\p{L}])/iu, /befriedigend/i, /(?<!nicht\s)(?<![\p{L}])gen(?:ü|ue)gend/iu];
+  const out: number[] = [];
+  for (const n of namen) {
+    const m = n.exec(text);
+    if (!m) return null;
+    // the numbers right after the name („ab 22“, „24–22“, „22 – 24 Punkte“): the smallest is where the grade starts
+    const nach = text.slice(m.index + m[0].length, m.index + m[0].length + 30);
+    const zahlen = [...nach.replace(/^[\s:(\-–]*/, "").matchAll(/^(?:ab\s*)?(\d{1,3}(?:[,.]5)?)(?:\s*(?:[-–]|bis)\s*(\d{1,3}(?:[,.]5)?))?/gi)][0];
+    if (!zahlen) return null;
+    const werte = [zahlen[1], zahlen[2]].filter(Boolean).map((x) => Number(x.replace(",", ".")));
+    out.push(Math.min(...werte));
+  }
+  return out.every((x, i) => i === 0 || x < out[i - 1]) ? (out as [number, number, number, number]) : null;
+}
+
 /**
  * Ein Text mit Nummern (aus einem PDF mit Textebene oder eingefügt) → Aufgaben mit Teilaufgaben, ohne KI. Eine Aufgabe beginnt
- * mit „Aufgabe 2“, „2.“ oder „2)“, eine Teilaufgabe mit „a)“ oder „2a)“; Punkte („(3 P)“) werden herausgelesen. Eine Zahl am
- * Zeilenanfang gilt nur als neue Aufgabe, wenn sie die nächste ist; sonst gehört die Zeile zum Text davor. Was vor der ersten
- * Aufgabe steht (Kopf mit Name, Klasse, Datum), fällt weg; die erste Zeile ist der Titel. `bekannt`: die Nummern der Angabe
- * (für die Musterlösung): eine davon gilt auch nach einer Lücke als neue Aufgabe („1a) … 3) …“, wenn die Lösung zu 2 fehlt).
+ * mit „Aufgabe 2“, „2.“, „2)“ oder „2.)“, eine Teilaufgabe mit „a)“, „2a)“ oder „2.) a)“; Punkte („(3 P)“, „/ 3“) werden
+ * herausgelesen. Eine Zahl am Zeilenanfang gilt nur als neue Aufgabe, wenn sie die nächste ist; sonst gehört die Zeile zum Text
+ * davor. Hat das Blatt Nummern wie „2.)“, zählt nur dieser Stil (ein „2. Schularbeit“ im Kopf ist dann keine Aufgabe). Was vor der
+ * ersten Aufgabe steht (Kopf mit Name, Klasse, Datum, die Punktetabelle des Deckblatts), fällt weg; die erste Zeile ist der Titel.
+ * `bekannt`: die Nummern der Angabe (für die Musterlösung): eine davon gilt auch nach einer Lücke als neue Aufgabe („1a) … 3) …“,
+ * wenn die Lösung zu 2 fehlt). `tabelle`: die Punkte je Aufgabe aus der Tabelle des Deckblatts; `zeile` je Teil: die Zeile (Index
+ * in `zeilen`), in der er beginnt.
  */
-export function liesTextMitNummern(zeilen: string[], bekannt?: Set<number>): AngabeGelesen {
-  type Teil = { teil: string; text: string; punkte: number | null };
-  type Aufgabe = { nr: string; einleitung: string; teile: Teil[]; unsicher: boolean; grund: string; punkte: number | null };
+export function liesTextMitNummern(zeilen: string[], bekannt?: Set<number>): AngabeGelesen & { tabelle: PunkteTabelle | null } {
+  type Teil = { teil: string; text: string; punkte: number | null; zeile: number };
+  type Aufgabe = { nr: string; einleitung: string; teile: Teil[]; unsicher: boolean; grund: string; punkte: number | null; zeile: number };
   const aufgaben: Aufgabe[] = [];
   let titel: string | null = null;
   let akt: Aufgabe | null = null;
   let teil: Teil | null = null;
+  let tabelle: PunkteTabelle | null = null;
+  let tabellenNummern: number[] | null = null;
+  const nurPunktKlammer = zeilen.filter((z) => PUNKT_KLAMMER.test(z.replace(/\s+/g, " ").trim())).length >= 2;
   const zuText = (roh: string) => {
     const { text, punkte } = punkteAusZeile(roh);
     if (teil) {
@@ -308,51 +374,91 @@ export function liesTextMitNummern(zeilen: string[], bekannt?: Set<number>): Ang
       if (punkte != null) akt.punkte = punkte;
     }
   };
-  const neueAufgabe = (nr: number, rest: string, sicher: boolean) => {
-    akt = { nr: String(nr), einleitung: "", teile: [], unsicher: !sicher, grund: sicher ? "" : "Die Nummer folgt nicht auf die vorige.", punkte: null };
+  const neueAufgabe = (nr: number, rest: string, sicher: boolean, zeile: number) => {
+    akt = { nr: String(nr), einleitung: "", teile: [], unsicher: !sicher, grund: sicher ? "" : "Die Nummer folgt nicht auf die vorige.", punkte: null, zeile };
     aufgaben.push(akt);
     teil = null;
     zuText(rest);
   };
-  const neuerTeil = (a: Aufgabe, t: string, rest: string) => {
-    teil = { teil: t.toLowerCase(), text: "", punkte: null };
+  const neuerTeil = (a: Aufgabe, t: string, rest: string, zeile: number) => {
+    teil = { teil: t.toLowerCase(), text: "", punkte: null, zeile };
     a.teile.push(teil);
     zuText(rest);
   };
-  for (const roh of zeilen) {
+  zeilen.forEach((roh, i) => {
     const z = roh.replace(/\s+/g, " ").trim();
     const a = akt as Aufgabe | null;
     if (!z) {
       zuText("");
-      continue;
+      return;
+    }
+    // the point table of a cover page: „Aufgabe 1 2 3 …“, then „Punkte 3 1 6 …“
+    const kopf = tabellenKopf(z);
+    if (kopf) {
+      tabellenNummern = kopf;
+      return;
+    }
+    if (tabellenNummern) {
+      const p = tabellenPunkte(z, tabellenNummern);
+      tabellenNummern = null;
+      if (p) {
+        tabelle ??= p;
+        return;
+      }
     }
     const erwartet = a ? Number(a.nr) + 1 : null;
     const naechste = (n: number) => erwartet === null || n === erwartet || Boolean(bekannt?.has(n) && n > Number(a!.nr));
+    const stil = !nurPunktKlammer || PUNKT_KLAMMER.test(z);
     const wort = AUFGABE_WORT.exec(z);
-    const mitTeil = AUFGABE_MIT_TEIL.exec(z);
-    const zahl = AUFGABE_ZAHL.exec(z);
+    const mitTeil = stil ? AUFGABE_MIT_TEIL.exec(z) : null;
+    const zahl = stil ? AUFGABE_ZAHL.exec(z) : null;
     const teilM = TEIL.exec(z);
-    if (wort) neueAufgabe(Number(wort[1]), wort[2], naechste(Number(wort[1])));
+    if (wort) neueAufgabe(Number(wort[1]), wort[2], naechste(Number(wort[1])), i);
     else if (mitTeil && (naechste(Number(mitTeil[1])) || Number(mitTeil[1]) === Number(a?.nr))) {
-      if (!a || Number(mitTeil[1]) !== Number(a.nr)) neueAufgabe(Number(mitTeil[1]), "", true);
-      neuerTeil(akt!, mitTeil[2], mitTeil[3]);
-    } else if (zahl && naechste(Number(zahl[1]))) neueAufgabe(Number(zahl[1]), zahl[2], true);
-    else if (teilM && a && naechsterTeil(a.teile, teilM[1])) neuerTeil(a, teilM[1], teilM[2]);
+      if (!a || Number(mitTeil[1]) !== Number(a.nr)) neueAufgabe(Number(mitTeil[1]), "", true, i);
+      neuerTeil(akt!, mitTeil[2], mitTeil[3], i);
+    } else if (zahl && naechste(Number(zahl[1])) && !(!a && KOPF_WORT.test(zahl[2]))) neueAufgabe(Number(zahl[1]), zahl[2], true, i);
+    else if (teilM && a && naechsterTeil(a.teile, teilM[1])) neuerTeil(a, teilM[1], teilM[2], i);
     else if (a) zuText(z);
     else titel ??= z;
-  }
+  });
   return {
     titel,
+    tabelle,
     aufgaben: aufgaben.map((x) => {
       const einleitung = x.einleitung.trim();
       const teile = x.teile.map((t) => ({ ...t, text: t.text.trim() }));
-      // a task without parts: one row with its whole text and its points
+      const ausTabelle = tabelle?.get(Number(x.nr)) ?? null;
+      // a task without parts: one row with its whole text and its points (or those of the cover page's table)
       return teile.length
-        ? { nr: x.nr, einleitung, teile, unsicher: x.unsicher, grund: x.grund }
-        : { nr: x.nr, einleitung: "", teile: einleitung ? [{ teil: "", text: einleitung, punkte: x.punkte }] : [], unsicher: x.unsicher, grund: x.grund };
+        ? { nr: x.nr, einleitung, teile: teilPunkte(teile, ausTabelle, x.punkte), unsicher: x.unsicher, grund: x.grund }
+        : { nr: x.nr, einleitung: "", teile: einleitung ? [{ teil: "", text: einleitung, punkte: x.punkte ?? ausTabelle, zeile: x.zeile }] : [], unsicher: x.unsicher, grund: x.grund };
     }),
     unsicher: [],
   };
+}
+
+/**
+ * Die Punkte der Teilaufgaben, wenn die Tabelle des Deckblatts die Summe der Aufgabe nennt (`gesamt`): stimmen die gelesenen schon
+ * mit ihr überein und fehlen welche, war das letzte Kästchen die Summe der ganzen Aufgabe (sie wird gleich verteilt); fehlen welche
+ * und bleibt etwas übrig, bekommen die fehlenden den Rest zu gleichen Teilen. Halbe Punkte; was nicht aufgeht, bleibt leer.
+ */
+function teilPunkte<T extends { punkte: number | null }>(teile: T[], gesamt: number | null, aufgabe: number | null): T[] {
+  // points next to the task's number line, before its parts: the sum of the whole task
+  const summe = gesamt ?? aufgabe;
+  if (summe == null || teile.every((t) => t.punkte != null)) return teile;
+  const bekannt = teile.reduce((s, t) => s + (t.punkte ?? 0), 0);
+  const fehlen = teile.filter((t) => t.punkte == null).length;
+  const halb = (x: number) => Math.round(x * 2) / 2;
+  if (Math.abs(bekannt - summe) < 1e-9 || bekannt === 0) {
+    const je = halb(summe / teile.length);
+    return je * teile.length === summe && je >= 0.5 ? teile.map((t) => ({ ...t, punkte: je })) : teile;
+  }
+  if (bekannt < summe) {
+    const je = halb((summe - bekannt) / fehlen);
+    return je * fehlen === summe - bekannt && je >= 0.5 ? teile.map((t) => (t.punkte == null ? { ...t, punkte: je } : t)) : teile;
+  }
+  return teile;
 }
 
 /** Ob `t` die nächste Teilaufgabe ist (a, dann b …); ein „a)“ mitten im Text einer Teilaufgabe b ist keine neue. */

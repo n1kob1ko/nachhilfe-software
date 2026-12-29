@@ -22,6 +22,7 @@ import { englischFormat, ENGLISCH_TEIL } from "@/lib/englisch-matura-formate";
 import { antwortAnzeige as shownAnswer } from "@/lib/antwort-text";
 import { noteFolgt } from "@/lib/abschluss";
 import { ergebnis, punkteText } from "@/lib/probeschularbeit";
+import { pdfHeftInfo } from "@/lib/pdf-heft-info";
 import * as repo from "@/lib/repo";
 import { buchstabe, GAP, HINT_LABELS, REVIEWS, TEACHER_GRADED, isReview, kreisZahl } from "@/lib/tasks";
 import { MathText } from "@/components/MathText";
@@ -61,7 +62,9 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const reading = readingSet(tasks);
   // Probeschularbeit (lib/probeschularbeit.ts): Punkte und Note statt Hilfen (sie läuft ohne Tipps)
   const probe = w.probe_test_id ? repo.getTest(w.probe_test_id) : null;
-  const pe = probe ? ergebnis(assignment.id) : null;
+  // ein eigenes PDF als Heft mit Punkten auf dem Blatt (lib/pdf-heft.ts): Punkte und Note wie bei einer Schularbeit
+  const pdfMitPunkten = !probe && pdfHeftInfo(w.settings) ? ergebnis(assignment.id) : null;
+  const pe = probe ? ergebnis(assignment.id) : pdfMitPunkten && pdfMitPunkten.gesamt > 0 ? pdfMitPunkten : null;
   const metrics: [string, string][] = [
     ...(pe
       ? ([

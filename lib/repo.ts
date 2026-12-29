@@ -247,6 +247,8 @@ export type Attempt = {
   error_type_at?: string | null;
   /** Lehrerbewertung: offen (waits for the teacher), richtig, teilweise, falsch; null = checked by the app. */
   review?: string | null;
+  /** Teilpunkte bei „teilweise“ (PDF-Heft, von der KI vergeben); null = die Hälfte. */
+  punkte?: number | null;
   review_by?: number | null;
   review_at?: string | null;
 };
