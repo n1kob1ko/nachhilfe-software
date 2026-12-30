@@ -76,3 +76,38 @@ test("hatFragestellung: lange Angabe ohne Frage und ohne Auftrag fehlt; kurze Re
   assert.equal(hatFragestellung("A rectangle is 8 cm long and 5 cm wide. Calculate its area."), true);
   assert.equal(hatFragestellung(""), false);
 });
+
+// niko, 30.12.2026: William (4. Kl. VS, „Sätze schreiben“) sah am Tablet nur den Auftrag eines Lückentexts und ein leeres Feld
+const LUECKEN_AUFTRAG = "Ergänze die Lücken so, dass vollständige Sätze entstehen. Schreibe Satzzeichen, wo sie fehlen.";
+
+test("lueckenFehlen: ein Auftrag zu Lücken ohne Lücken fehlt; mit Lücken, Text oder ohne Lücken-Auftrag gilt er", async () => {
+  const { lueckenFehlen } = await import("./fragestellung");
+  assert.equal(lueckenFehlen(LUECKEN_AUFTRAG), true);
+  assert.equal(lueckenFehlen("Fill in the gaps with the right word."), true);
+  assert.equal(lueckenFehlen(`${LUECKEN_AUFTRAG}\nIm Park spielt Lea mit dem ___ ___ Wer spielt mit ___`), false);
+  assert.equal(lueckenFehlen("Ergänze die Lücke: Der Hund … laut."), false);
+  assert.equal(lueckenFehlen("Ergänze die Lücken im Text.", "Am Morgen ___ (gehen) Tim zur Schule."), false, "Lücken im Lesetext");
+  assert.equal(lueckenFehlen("Mache aus dem Satzteil einen vollständigen Satz: „Im Park mit dem Ball.“"), false);
+  assert.equal(lueckenFehlen("Wie heißt die Hauptstadt von Österreich?"), false);
+});
+
+test("KI-Aufgabe: ein Lücken-Auftrag ohne Satz mit Lücken wird nicht als Freitext verwendet", async () => {
+  const { aiTaskToDraft } = await import("./ai");
+  const { categoriesFor } = await import("./curriculum");
+  const cats = categoriesFor("Deutsch");
+  const sk = { id: "deutsch.vs.schreiben.saetze", name: "Sätze schreiben", area: "Schreiben", difficulty: "schwer" as const };
+  const ki = (prompt: string) => ({
+    category: "rechtschreibung", format: "cloze" as const, skill_ids: [sk.id], topic: "Sätze schreiben", difficulty: "schwer" as const, prompt, passage: null, options: null, correct_option: null,
+    accepted_answers: null, numeric: false, blanks: null, sample_answer: "Im Park spielt Lea mit dem Ball. Wer spielt mit?", steps: null, case_sensitive: null,
+    faulty_text: null, corrected_text: null, text_errors: null, answer_lines: 3, math_start: null, variable: null, result_unit: null, result_form: null, round_to: null, parts: null,
+    criteria: ["Lücke 1: Nomen Ball groß", "Lücke 2: Punkt am Satzende"], solution: "Im Park spielt Lea mit dem Ball.", solution_steps: [], estimated_time_sec: 90, hints: [], common_errors: [],
+  });
+  const gruende: string[] = [];
+  assert.equal(aiTaskToDraft(ki(LUECKEN_AUFTRAG), { subject: "Deutsch", skills: [sk], categories: cats }, Math.random, undefined, (r) => gruende.push(r)), null, "vorher: Freitext mit nur dem Auftrag");
+  assert.match(gruende[0], /spricht von Lücken/);
+  const offen = cats.find((c) => c.formats.includes("free"))!;
+  assert.equal(aiTaskToDraft({ ...ki(LUECKEN_AUFTRAG), format: "free" }, { subject: "Deutsch", skills: [sk], categories: cats }, Math.random, offen), null, "auch als Freitext im Plan");
+  // mit dem Satz und seinen Lücken bleibt es ein Lückentext
+  const gut = aiTaskToDraft({ ...ki(`${LUECKEN_AUFTRAG}\nIm Park spielt Lea mit dem ___`), blanks: [["Ball."]] }, { subject: "Deutsch", skills: [sk], categories: cats });
+  assert.equal(gut?.type, "cloze");
+});

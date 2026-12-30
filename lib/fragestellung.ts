@@ -19,3 +19,19 @@ export function hatFragestellung(angabe: string): boolean {
   if (woerter < AB_WOERTERN) return true;
   return AUFTRAG.test(s);
 }
+
+/**
+ * niko, 30.12.2026 (William, 4. Kl. VS, „Sätze schreiben“): am Tablet stand „Ergänze die Lücken so, dass vollständige Sätze
+ * entstehen. Schreibe Satzzeichen, wo sie fehlen.“ und darunter nur ein leeres Antwortfeld. Die KI hatte den Auftrag eines
+ * Lückentexts geschrieben, aber keinen Satz mit Lücken dazu; die Aufgabe wurde als Freitext gesendet.
+ *
+ * Wahr, wenn die Angabe von Lücken spricht, aber nirgends eine Lücke steht (in der Angabe, im Lesetext, im Text mit Fehlern
+ * oder in den Antwortmöglichkeiten). Lücken zählen in jeder Schreibweise: ___, __, …, ..., [ ], ( ).
+ */
+const SPRICHT_VON_LUECKEN = /lücke|(?<![\p{L}])(?:gaps?|blanks?)(?![\p{L}])/iu;
+const LUECKE = /_{2,}|\.{3,}|…|\[\s*\]|\(\s*\)/;
+
+export function lueckenFehlen(angabe: string, ...weitere: (string | null | undefined)[]): boolean {
+  if (!SPRICHT_VON_LUECKEN.test(angabe)) return false;
+  return ![angabe, ...weitere].some((s) => s && LUECKE.test(s));
+}
