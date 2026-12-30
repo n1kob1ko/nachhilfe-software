@@ -9,7 +9,7 @@ import { ERROR_TYPES, type ErrorType } from "../error-types";
 import { typischeFehler } from "../themen";
 import type { TaskDraft } from "../tasks";
 import { GAP, gapCount, kreisZahl } from "../tasks";
-import { hatFragestellung } from "../fragestellung";
+import { hatFragestellung, lueckenFehlen } from "../fragestellung";
 import { istMaturaKategorie, MATURA_AUFTRAG, MATURA_FORM, pruefeMatura, type MaturaKategorie } from "../matura-formate";
 import { istEnglischMatura, TEXTSORTEN, type Textsorte } from "../englisch-matura-formate";
 import { englischAusKI, ENGLISCH_MATURA_RULES } from "./englisch-matura-ki";
@@ -165,7 +165,7 @@ export const FORMAT_RULES = `Formate:
 - grammar: accepted_answers (kurzer Text)
 - cloze: zusammenhängender Satz oder kurzer Text mit ${GAP} pro Lücke (1–6 Lücken) + blanks (pro Lücke ALLE richtigen Schreibweisen) + case_sensitive; keine options
 - fix: faulty_text (1 bis 5 Sätze mit 1–4 eingebauten, typischen Fehlern zum Thema) + corrected_text (nur die Fehler verbessert, sonst gleich) + text_errors; prompt sagt, worauf der Schüler achten soll, ohne die Fehler zu verraten; keine options
-- free: sample_answer (Musterlösung bzw. Erwartungshorizont) + criteria + answer_lines; offene Frage, auf die es verschieden formulierte richtige Antworten gibt
+- free: sample_answer (Musterlösung bzw. Erwartungshorizont) + criteria + answer_lines; offene Frage, auf die es verschieden formulierte richtige Antworten gibt; der prompt enthält alles, was der Schüler braucht (den Satz, den Text, die Wörter). Lücken zum Ergänzen gibt es nur im Format cloze
 - reading: passage + options + correct_option (oder sample_answer für offene Fragen)
 - order: steps (richtige Reihenfolge); prompt sagt, was geordnet wird
 - rechenweg: prompt sagt, was zu tun ist und dass der Rechenweg Zeile für Zeile aufgeschrieben wird; math_start (Gleichung oder Term) oder bei Textaufgaben null (dann bei Gleichungen variable); accepted_answers = Endergebnis (Zahl, Bruch, ggf. mit Einheit, z. B. 5, 11/12, 72 €; mehrere Lösungen mit ; getrennt); result_unit, result_form; solution_steps = der Lösungsweg als reine Rechenzeilen ohne Wörter (z. B. "3x = 15", "x = 5"), jede Zeile mathematisch richtig – die App prüft jede Zeile
@@ -304,6 +304,8 @@ function aiTaskToDraftRaw(t: AITask, req: Pick<AIGenerateRequest, "skills" | "ca
     const d = englischAusKI(t, base, category, rng, no);
     return d && category !== "matura-writing" ? withCriteria(d) : d;
   }
+  // „Ergänze die Lücken …“ ohne einen Satz mit Lücken (William, 30.12.2026): als Freitext stünde am Tablet nur der Auftrag
+  if (lueckenFehlen(base.prompt, t.passage, t.faulty_text, ...(t.options ?? []))) return no(`${t.format}: spricht von Lücken, aber kein Text mit Lücken („${base.prompt.slice(0, 80)}“)`);
   const caseMode = t.case_sensitive === false ? ("text" as const) : ("exact" as const);
   const options = t.options && t.options.length >= 2 && t.correct_option !== null && t.correct_option >= 0 && t.correct_option < t.options.length ? t.options : null;
 
