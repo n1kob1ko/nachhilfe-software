@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Eraser, Hand, Loader2, PenLine, Plus, Undo2, X } from "lucide-react";
+import { Check, Eraser, Hand, Loader2, PenLine, Plus, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HeftAbschnitt, HeftKontrolle, HeftVorweg } from "@/components/HeftAbschnitt";
@@ -27,6 +27,14 @@ const TINTE_NEU = "#0b8a3e";
 const ROT = "#d21f2a";
 /** So breit gehen die Seiten eines PDF-Hefts beim „Fertig“ ab (wie gerendert, lib/pdf-heft-info.ts SEITE_PX). */
 const PDF_SEITE_PX = 1240;
+/**
+ * Zoom im PDF-Heft (niko, 30.12.2026: „man sollte zoomen können“): so groß höchstens, und die Stufen der Knöpfe. Mehr als 200 %
+ * nicht: die Zeichenflächen werden sonst so groß, dass ein iPad sie nicht mehr anlegt (leere Seite).
+ */
+const ZOOM_MAX = 2;
+const ZOOM_STUFEN = [1, 1.5, 2];
+/** So viele Pixel hat eine Zeichenfläche höchstens (ein iPad legt keine über ~16 Mio. an, und zehn Seiten brauchen Speicher). */
+const MAX_PIXEL = 6_000_000;
 /** So nah (in Heft-Einheiten) muss der Radierer an einen Strich, damit er ihn wegnimmt. */
 const RADIUS = 14;
 
@@ -79,8 +87,16 @@ export function Heft({
   const [speichern, setSpeichern] = useState<"" | "laeuft" | "ok" | "fehler">("");
   const [fragen, setFragen] = useState(false);
   const [abgeben, setAbgeben] = useState<"" | "laeuft" | string>("");
-  const [breite, setBreite] = useState(0);
+  const [basis, setBasis] = useState(0);
+  // Zoom nur im PDF-Heft: die Seiten werden breiter, der Rahmen darum scrollt seitwärts
+  const [zoom, setZoom] = useState(1);
+  const breite = Math.round(basis * (pdf ? zoom : 1));
+  const rahmen = useRef<HTMLDivElement>(null);
   const liste = useRef<HTMLDivElement>(null);
+  // zwei Finger zoomen: während der Geste nur ein CSS-Zoom der Seiten (flüssig), beim Loslassen die neue Größe
+  const finger2 = useRef(new Map<number, { x: number; y: number }>());
+  const geste = useRef<{ pinch: { d0: number; z0: number; s: number; ox: number; oy: number; mx: number; my: number } | null }>({ pinch: null });
+  const anker = useRef<{ ox: number; oy: number; f: number; mx: number; my: number } | null>(null);
   const geaendert = useRef(false);
   const offen = status === "schreibt" && abgeben !== "laeuft";
 
@@ -98,12 +114,85 @@ export function Heft({
     });
 
   useLayoutEffect(() => {
-    const el = liste.current;
+    const el = rahmen.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setBreite(el.clientWidth));
+    const ro = new ResizeObserver(() => setBasis(el.clientWidth));
     ro.observe(el);
-    setBreite(el.clientWidth);
+    setBasis(el.clientWidth);
     return () => ro.disconnect();
+  }, []);
+
+  /** Auf `z` zoomen; der Punkt (mx, my) am Bildschirm bleibt, wo er ist. */
+  const zoomeAuf = useCallback(
+    (z: number, mx: number, my: number) => {
+      const neu = Math.min(ZOOM_MAX, Math.max(1, Math.round(z * 100) / 100));
+      const el = liste.current;
+      if (!el || neu === zoom) return;
+      const r = el.getBoundingClientRect();
+      anker.current = { ox: mx - r.left, oy: my - r.top, f: neu / zoom, mx, my };
+      setZoom(neu);
+    },
+    [zoom],
+  );
+  const zoomKnopf = (richtung: 1 | -1) => {
+    const r = rahmen.current?.getBoundingClientRect();
+    const z = richtung > 0 ? (ZOOM_STUFEN.find((x) => x > zoom + 0.01) ?? ZOOM_MAX) : ([...ZOOM_STUFEN].reverse().find((x) => x < zoom - 0.01) ?? 1);
+    zoomeAuf(z, r ? r.left + r.width / 2 : 0, window.innerHeight / 2);
+  };
+  useLayoutEffect(() => {
+    const a = anker.current;
+    const el = liste.current;
+    if (!a || !el) return;
+    anker.current = null;
+    const r = el.getBoundingClientRect();
+    if (rahmen.current) rahmen.current.scrollLeft += r.left + a.ox * a.f - a.mx;
+    window.scrollBy(0, r.top + a.oy * a.f - a.my);
+  }, [zoom]);
+
+  // zwei Finger auf den Seiten (nur „Finger blättert“): auseinander = größer, zusammen = kleiner
+  const abstand = () => {
+    const [a, b] = [...finger2.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const gesteStart = (e: React.PointerEvent) => {
+    if (!pdf || e.pointerType !== "touch" || finger) return;
+    finger2.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (finger2.current.size !== 2 || !liste.current) return;
+    const [a, b] = [...finger2.current.values()];
+    const r = liste.current.getBoundingClientRect();
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    geste.current.pinch = { d0: Math.max(1, abstand()), z0: zoom, s: 1, ox: mx - r.left, oy: my - r.top, mx, my };
+    liste.current.style.transformOrigin = `${mx - r.left}px ${my - r.top}px`;
+  };
+  const gesteZieht = (e: React.PointerEvent) => {
+    if (!finger2.current.has(e.pointerId)) return;
+    finger2.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = geste.current.pinch;
+    if (!p || finger2.current.size < 2 || !liste.current) return;
+    const z = Math.min(ZOOM_MAX, Math.max(1, (p.z0 * abstand()) / p.d0));
+    p.s = z / p.z0;
+    liste.current.style.transform = `scale(${p.s})`;
+  };
+  const gesteEnde = (e: React.PointerEvent) => {
+    if (!finger2.current.delete(e.pointerId)) return;
+    const p = geste.current.pinch;
+    if (!p || finger2.current.size >= 2) return;
+    geste.current.pinch = null;
+    if (liste.current) {
+      liste.current.style.transform = "";
+      liste.current.style.transformOrigin = "";
+    }
+    const neu = Math.min(ZOOM_MAX, Math.max(1, Math.round(p.z0 * p.s * 100) / 100));
+    if (neu !== zoom) {
+      anker.current = { ox: p.ox, oy: p.oy, f: neu / zoom, mx: p.mx, my: p.my };
+      setZoom(neu);
+    }
+  };
+  // ein Finger blättert: rauf und runter mit der Seite, seitwärts im gezoomten Rahmen
+  const blaettere = useCallback((dx: number, dy: number) => {
+    window.scrollBy(0, dy);
+    if (rahmen.current && dx) rahmen.current.scrollLeft += dx;
   }, []);
 
   const sichern = useCallback(
@@ -255,6 +344,7 @@ export function Heft({
             <Undo2 size={19} aria-hidden /> Zurück
           </Knopf>
           <span className="flex-1" />
+          {pdf && <ZoomKnoepfe zoom={zoom} knopf={zoomKnopf} />}
           <Knopf an={finger} onClick={fingerUmschalten} testid="heft-finger">
             <Hand size={19} aria-hidden /> {finger ? "Finger schreibt" : "Finger blättert"}
           </Knopf>
@@ -269,7 +359,21 @@ export function Heft({
         </p>
       )}
       {pdf && <PdfErgebnis aufgaben={aufgaben} />}
-      <div ref={liste} className="grid gap-5">
+      {pdf && !offen && (
+        <div className="flex justify-end">
+          <ZoomKnoepfe zoom={zoom} knopf={zoomKnopf} />
+        </div>
+      )}
+      <div
+        ref={rahmen}
+        className={pdf ? "overflow-x-auto" : undefined}
+        onPointerDownCapture={gesteStart}
+        onPointerMoveCapture={gesteZieht}
+        onPointerUpCapture={gesteEnde}
+        onPointerCancelCapture={gesteEnde}
+        data-testid="heft-rahmen"
+      >
+      <div ref={liste} className="grid gap-5" style={pdf && basis ? { width: breite } : undefined} data-zoom={pdf ? zoom : undefined}>
         {pdf &&
           pdf.seiten.map((seite, i) => (
             <section key={seite.url} className="overflow-hidden rounded-2xl border border-line bg-white" aria-label={`Seite ${i + 1}`} data-testid="heft-pdf-seite">
@@ -284,6 +388,8 @@ export function Heft({
                   seite={seite}
                   tinte={tinte}
                   marken={aufgaben.flatMap((a) => (a.marke && a.marke.seite === i ? [{ y: a.marke.y, text: a.marke.text }] : []))}
+                  blaettere={blaettere}
+                  geste={geste}
                   aendere={(s, radiert) => aendere(i, s, radiert)}
                 />
               )}
@@ -333,6 +439,7 @@ export function Heft({
           </Fragment>
         ))}
       </div>
+      </div>
       <HeftKontrolle punkte={kontrolle} />
 
       {offen &&
@@ -373,6 +480,23 @@ function Knopf({ an = false, onClick, disabled = false, testid, children }: { an
   );
 }
 
+/** Kleiner, größer und wie groß gerade: nur im PDF-Heft. Zwei Finger zoomen auch. */
+function ZoomKnoepfe({ zoom, knopf }: { zoom: number; knopf: (richtung: 1 | -1) => void }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-xl bg-panel/60" role="group" aria-label="Zoom">
+      <button type="button" onClick={() => knopf(-1)} disabled={zoom <= 1} className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl text-ink-2 hover:bg-panel disabled:opacity-35" aria-label="Kleiner" data-testid="heft-zoom-kleiner">
+        <ZoomOut size={20} aria-hidden />
+      </button>
+      <span className="num min-w-[3.2em] text-center text-[14px] font-semibold text-ink-2" data-testid="heft-zoom-wert">
+        {Math.round(zoom * 100)} %
+      </span>
+      <button type="button" onClick={() => knopf(1)} disabled={zoom >= ZOOM_MAX} className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl text-ink-2 hover:bg-panel disabled:opacity-35" aria-label="Größer" data-testid="heft-zoom-groesser">
+        <ZoomIn size={20} aria-hidden />
+      </button>
+    </span>
+  );
+}
+
 /** Ein Feld unter einer Aufgabe: karierter (Mathe) oder linierter Hintergrund, darauf die Striche. */
 function Feld({
   feld,
@@ -385,6 +509,8 @@ function Feld({
   seite,
   tinte,
   marken = [],
+  blaettere,
+  geste,
   aendere,
 }: {
   feld: HeftFeld;
@@ -399,6 +525,9 @@ function Feld({
   tinte: string;
   /** PDF-Heft nach dem Prüfen: die rote Korrektur am rechten Rand, y in Heft-Einheiten */
   marken?: { y: number; text: string }[];
+  /** PDF-Heft: ein Finger blättert auch seitwärts (gezoomt), und während zwei Finger zoomen, blättert keiner */
+  blaettere?: (dx: number, dy: number) => void;
+  geste?: React.RefObject<{ pinch: unknown }>;
   aendere: (s: Strich[], radiert?: boolean) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -407,13 +536,14 @@ function Feld({
   const massstab = breite / BREITE;
   const hoehe = feld.hoehe * massstab;
   const strich = useRef<number[] | null>(null);
-  const blaettern = useRef<{ id: number; y: number } | null>(null);
+  const blaettern = useRef<{ id: number; x: number; y: number } | null>(null);
   const radiert = useRef<Strich[] | null>(null);
 
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    // gezoomt wird die Fläche groß: höchstens MAX_PIXEL, sonst legt das iPad sie nicht an
+    const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXEL / Math.max(1, breite * hoehe)));
     c.width = Math.round(breite * dpr);
     c.height = Math.round(hoehe * dpr);
     const ctx = c.getContext("2d")!;
@@ -425,9 +555,12 @@ function Feld({
   const stiftTinte = feld.alt != null ? TINTE_NEU : tinte;
   const alt = feld.alt ?? 0;
 
+  // der Maßstab aus der echten Breite der Fläche (der Rand der Seite nimmt ein paar Pixel): so landet der Strich genau unter dem Stift
+  const echt = (r: DOMRect) => (r.width > 0 ? r.width / BREITE : massstab);
   const punkt = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
-    return [Math.round(((e.clientX - r.left) / massstab) * 10) / 10, Math.round(((e.clientY - r.top) / massstab) * 10) / 10] as const;
+    const m = echt(r);
+    return [Math.round(((e.clientX - r.left) / m) * 10) / 10, Math.round(((e.clientY - r.top) / m) * 10) / 10] as const;
   };
   const radiere = (x: number, y: number) => {
     const vorher = radiert.current ?? feld.striche;
@@ -443,7 +576,7 @@ function Feld({
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!offen) return;
     if (e.pointerType === "touch" && !finger) {
-      blaettern.current = { id: e.pointerId, y: e.clientY };
+      if (!geste?.current.pinch) blaettern.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (strich.current || radiert.current) return;
@@ -466,7 +599,14 @@ function Feld({
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const b = blaettern.current;
     if (b && b.id === e.pointerId) {
-      window.scrollBy(0, b.y - e.clientY);
+      // ein zweiter Finger ist dazugekommen: jetzt wird gezoomt, nicht geblättert
+      if (geste?.current.pinch) {
+        blaettern.current = null;
+        return;
+      }
+      if (blaettere) blaettere(b.x - e.clientX, b.y - e.clientY);
+      else window.scrollBy(0, b.y - e.clientY);
+      b.x = e.clientX;
       b.y = e.clientY;
       return;
     }
@@ -484,9 +624,10 @@ function Feld({
     ctx.beginPath();
     ctx.moveTo(s[s.length - 2], s[s.length - 1]);
     const r = ref.current!.getBoundingClientRect();
+    const m = echt(r);
     for (const ev of events.length ? events : [e.nativeEvent]) {
-      const x = Math.round(((ev.clientX - r.left) / massstab) * 10) / 10;
-      const y = Math.round(((ev.clientY - r.top) / massstab) * 10) / 10;
+      const x = Math.round(((ev.clientX - r.left) / m) * 10) / 10;
+      const y = Math.round(((ev.clientY - r.top) / m) * 10) / 10;
       s.push(x, y);
       ctx.lineTo(x, y);
     }

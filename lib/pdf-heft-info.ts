@@ -9,8 +9,8 @@ import { uploadsDir } from "./materials";
 
 /** So viele Seiten bekommt der Schüler höchstens (wie jedes Heft, lib/blatt-regeln.ts). */
 export const PDF_HEFT_MAX_SEITEN = MAX_SEITEN;
-/** So breit wird eine Seite gerendert (150 dpi bei A4): am Tablet scharf genug, für die KI gut lesbar. */
-export const SEITE_PX = 1240;
+/** So breit wird eine Seite gerendert (225 dpi bei A4): auch gezoomt am Tablet scharf. Ältere Hefte haben 1240 (150 dpi). */
+export const SEITE_PX = 1860;
 /** Breite einer Heftseite in Heft-Einheiten (wie lib/heft.ts HEFT_BREITE). */
 const HEFT_BREITE = 1000;
 /** So lange (Tage) wartet ein hochgeladenes PDF-Heft darauf, im Unterricht gesendet zu werden; älteres holt Biko nicht mehr von selbst. */
